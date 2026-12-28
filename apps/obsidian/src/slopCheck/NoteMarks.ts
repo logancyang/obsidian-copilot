@@ -23,6 +23,7 @@ const isSamePlace = (a: MarkedPlace, b: MarkedPlace) =>
   a.mark.id === b.mark.id && a.piece.from === b.piece.from;
 
 const setMarks = StateEffect.define<ShownMarks>();
+const keepOnlyMarks = StateEffect.define<ReadonlySet<string>>();
 
 function decorate({ marks, openId }: ShownMarks): DecorationSet {
   return Decoration.set(
@@ -55,6 +56,11 @@ export const slopMarksField = StateField.define<DecorationSet>({
     });
     for (const effect of transaction.effects) {
       if (effect.is(setMarks)) next = decorate(effect.value);
+      if (effect.is(keepOnlyMarks)) {
+        next = next.update({
+          filter: (_from, _to, mark) => effect.value.has(placeOf(mark).mark.id),
+        });
+      }
     }
     return next;
   },
@@ -130,8 +136,12 @@ export class NoteMarks {
   show(marks: readonly SlopMark[], belongTo: (markdown: string) => boolean, openId?: string): void {
     this.shown = { marks, openId };
     const { cm } = this.view.editor;
-    if (cm?.state.field(slopMarksField, false) && belongTo(cm.state.doc.toString())) {
-      cm.dispatch({ effects: setMarks.of(this.shown) });
+    if (cm?.state.field(slopMarksField, false)) {
+      cm.dispatch({
+        effects: belongTo(cm.state.doc.toString())
+          ? setMarks.of(this.shown)
+          : keepOnlyMarks.of(new Set(marks.map(({ id }) => id))),
+      });
     }
     this.markRenderedText();
   }

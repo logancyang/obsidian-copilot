@@ -44,14 +44,14 @@ export function isCovered(text: string): boolean {
 
 const SKIPPED_BLOCKS = [
   /^---\n[\s\S]*?\n(?:---|\.\.\.)(?=\n|$)/g,
-  /^(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:\n\1[`~]*(?=\n|$)|$(?![\s\S]))/gm,
+  /^[ \t>]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(`{3,}(?!.*`)|~{3,}).*(?:\n(?![ \t>]*\1[`~]*[ \t]*$).*)*(?:\n.*)?/gm,
   /\$\$[\s\S]*?\$\$/g,
   /%%[\s\S]*?%%/g,
   /<!--[\s\S]*?-->/g,
 ];
 
 const SKIPPED_LINES =
-  /^(?: {0,3}#{1,6}\s.*| *\|.*| {0,3}(?:[-*_] *){3,}|\[\^[^\]]+\]:.*|\[[^\]]+\]: *\S+.*)$/gm;
+  /^[ \t>]*(?:#{1,6}[ \t].*|\|.*|(?:[-*_] *){3,}|\[\^[^\]]+\]:.*|\[[^\]]+\]: *\S+.*)$/gm;
 
 const SKIPPED_INLINE = [
   /!\[\[[^\]]*\]\]/g,
@@ -151,7 +151,11 @@ export function splitSentences(text: string): Span[] {
   return out;
 }
 
-const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)、]|[a-z][.)])\s+(?:\[[ xX]\]\s+)?/;
+const LIST_ITEM = /^(\s*(?:[-*+]|\d+[.)、]|[a-z][.)])\s+)(?:\[[ xX]\]\s+)?/;
+const CODE_INDENT = 4;
+
+const columnsOf = (space: string) =>
+  [...space].reduce((at, ch) => at + (ch === "\t" ? 4 - (at % 4) : 1), 0);
 
 export function toProse(markdown: string): Prose {
   const keep = visible(markdown);
@@ -182,6 +186,7 @@ export function toProse(markdown: string): Prose {
   };
 
   let inCallout = false;
+  let listIndent = 0;
   for (const line of markdown.matchAll(/[^\n]*(?:\n|$)/g)) {
     if (!line[0]) continue;
     const raw = line[0].replace(/\n$/, "");
@@ -200,8 +205,17 @@ export function toProse(markdown: string): Prose {
     } else {
       inCallout = false;
     }
-    const item = raw.slice(skip).match(LIST_ITEM);
+    const content = raw.slice(skip);
+    if (!open && content.trim()) {
+      const indent = columnsOf(content.match(/^[ \t]*/)![0]);
+      // Text indented this far is a code block, which is never sent, unless the indent belongs to the list item above it.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1185
+      if (indent >= listIndent + CODE_INDENT) continue;
+      listIndent = Math.min(listIndent, indent);
+    }
+    const item = content.match(LIST_ITEM);
     if (item) {
+      listIndent = columnsOf(item[1]);
       skip += item[0].length;
       kind = "list";
     }

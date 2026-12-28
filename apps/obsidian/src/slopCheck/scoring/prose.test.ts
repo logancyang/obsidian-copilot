@@ -49,6 +49,42 @@ describe("prose", () => {
       ]);
     });
 
+    it.each([
+      ["a list item", "- Run this.\n  ```js\n  key = one\n  ```\n- Done."],
+      ["a numbered item, indented by a tab", "1. Run this.\n\t~~~\n\tkey = one\n\t~~~\n2. Done."],
+      ["the first line of a list item", "Run this.\n- ```\n  key = one\n  ```\n- Done."],
+      ["a callout", "> [!tip] T\n> Run this.\n> ```js\n> key = one\n> ```\n> Done."],
+      [
+        "a paragraph's place, indented by four spaces",
+        "Run this.\n\n    key = one\n\n    two\n\nDone.",
+      ],
+      ["a paragraph's place, indented by a tab", "Run this.\n\n\tkey = one\n\nDone."],
+      ["a list item, indented past its text", "- Run this.\n\n      key = one\n\nDone."],
+      [
+        "a longer fence that shows a shorter one",
+        "Run this.\n````\n```\nkey = one\n```\n````\nDone.",
+      ],
+    ])(`never takes code for sentences when it stands in %s (${ISSUE})`, (_place, markdown) => {
+      expect(blocksOf(markdown).flat()).toEqual(["Run this.", "Done."]);
+    });
+
+    it("keeps rating after an empty code block and after inline code between three backticks", () => {
+      expect(blocksOf("```\n```\nMine.")).toEqual([["Mine."]]);
+      expect(blocksOf("```run()``` starts it.\n\nMine.")).toEqual([["starts it."], ["Mine."]]);
+    });
+
+    it("leaves out headings and tables inside a callout", () => {
+      expect(
+        blocksOf("> [!note] T\n> ## Heading\n> Mine.\n> | a | b |\n> |---|---|\n> | c | d |")
+      ).toEqual([["Mine."]]);
+    });
+
+    it("rates paragraphs and nested items that are indented because they belong to a list item", () => {
+      expect(
+        blocksOf("1. First.\n\n    More on it.\n\n    - Nested.\n\n        More on that.\n\nMine.")
+      ).toEqual([["First."], ["More on it."], ["Nested."], ["More on that."], ["Mine."]]);
+    });
+
     it("rates the writer's own words in callouts and list items", () => {
       expect(blocksOf("> [!note] Title\n> My own words.")).toEqual([["My own words."]]);
       expect(blocksOf("- first item\n- second item")).toEqual([["first item"], ["second item"]]);

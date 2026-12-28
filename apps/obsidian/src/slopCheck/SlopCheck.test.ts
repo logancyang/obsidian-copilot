@@ -156,6 +156,39 @@ describe("SlopCheck", () => {
         await check.read(`${NOTE} The projector stays in the reading room until the end of June.`);
         expect(readingOf(check).marks).toEqual([]);
       });
+
+      it(`keeps saying that the last recheck failed, so Try again stays within reach (${ISSUE})`, async () => {
+        const { check, broca } = setUp();
+        await check.read(NOTE);
+        broca.mockRejectedValueOnce(new Error("offline"));
+        await check.read(`${NOTE} It changes everything.`);
+        check.dismiss(readingOf(check).marks[0]);
+        expect(check.getState()).toMatchObject({ recheck: "unreachable", reading: { marks: [] } });
+        expect(check.isScoreOf(`${NOTE} It changes everything.`)).toBe(false);
+        check.restoreDismissed();
+        expect(check.getState()).toMatchObject({
+          recheck: "unreachable",
+          reading: { dismissed: 0 },
+        });
+        expect(readingOf(check).marks).toHaveLength(1);
+        await check.retry();
+        expect(check.getState()).toMatchObject({ recheck: "none" });
+        expect(readingOf(check).marks).toHaveLength(2);
+      });
+
+      it(`keeps showing that a recheck is running (${ISSUE})`, async () => {
+        const { check, broca } = setUp();
+        await check.read(NOTE);
+        const slow = deferred<Answers>();
+        broca.mockReturnValueOnce(slow.promise);
+        const reading = check.read(`${NOTE} It changes everything.`);
+        check.dismiss(readingOf(check).marks[0]);
+        expect(check.getState()).toMatchObject({ recheck: "running", reading: { dismissed: 1 } });
+        slow.resolve({ L4: choiceOf({ plain: 0, weighty: 1 }) });
+        await reading;
+        expect(check.getState()).toMatchObject({ recheck: "none", reading: { dismissed: 1 } });
+        expect(readingOf(check).marks.map(({ pattern }) => pattern)).toEqual(["weighty"]);
+      });
     });
 
     describe("restoreDismissed()", () => {

@@ -2,17 +2,21 @@ import { logWarn } from "@/logger";
 import { askJev, failureOf, SENTENCES_PER_REQUEST, type JevClient } from "@/slopCheck/jev";
 import { isCovered, toProse, type Prose } from "@/slopCheck/scoring/prose";
 import { scoreNote, type Answer } from "@/slopCheck/scoring/scoreNote";
-import type { SlopCheckState, SlopMark } from "@/slopCheck/ui/slopCheckState";
+import type { SlopCheckState, SlopMark, SlopReading } from "@/slopCheck/ui/slopCheckState";
 
 const REQUESTS_AT_ONCE = 4;
 const NOTHING_TO_CHECK: SlopCheckState = Object.freeze({ kind: "nothingToCheck" });
 const OTHER_LANGUAGE: SlopCheckState = Object.freeze({ kind: "otherLanguage" });
 
+interface NoteText {
+  markdown: string;
+  prose: Prose;
+}
+
 export class SlopCheck {
   private state: SlopCheckState = NOTHING_TO_CHECK;
-  private markdown: string | null = null;
-  private prose: Prose | null = null;
-  private scoredMarkdown: string | null = null;
+  private latest: NoteText | null = null;
+  private scored: NoteText | null = null;
   private readonly answers = new Map<string, Answer>();
   private readonly dismissed = new Set<string>();
   private readonly listeners = new Set<() => void>();
@@ -30,13 +34,12 @@ export class SlopCheck {
   // While changed sentences are being checked the marks still belong to the earlier text, so their places fit only that text.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1185
   isScoreOf(markdown: string): boolean {
-    return this.scoredMarkdown === markdown;
+    return this.scored?.markdown === markdown;
   }
 
   async read(markdown: string): Promise<void> {
-    if (this.markdown === markdown) return;
-    this.markdown = markdown;
-    this.prose = toProse(markdown);
+    if (this.latest?.markdown === markdown) return;
+    this.latest = { markdown, prose: toProse(markdown) };
     await this.askAboutNewSentences();
   }
 
@@ -44,27 +47,28 @@ export class SlopCheck {
 
   readonly dismiss = ({ id }: SlopMark): void => {
     this.dismissed.add(id);
-    this.score();
+    this.rescore();
   };
 
   readonly restoreDismissed = (): void => {
     this.dismissed.clear();
-    this.score();
+    this.rescore();
   };
 
   stop(): void {
     this.run += 1;
-    this.markdown = null;
+    this.latest = null;
   }
 
   private async askAboutNewSentences(): Promise<void> {
     const run = ++this.run;
-    const prose = this.prose!;
+    const latest = this.latest!;
+    const { prose } = latest;
     if (prose.lines.length === 0) return this.show(NOTHING_TO_CHECK);
     if (!isCovered(prose.text)) return this.show(OTHER_LANGUAGE);
 
     const requests = this.requestsFor(prose);
-    if (requests.length === 0) return this.score();
+    if (requests.length === 0) return this.score(latest);
     const sentences = prose.lines.length;
     if (this.state.kind === "ready") this.show({ ...this.state, recheck: "running" });
     else this.show({ kind: "checking", checked: 0, sentences });
@@ -91,7 +95,7 @@ export class SlopCheck {
       else this.show({ kind: "failed", failure });
       return;
     }
-    if (run === this.run) this.score();
+    if (run === this.run) this.score(latest);
   }
 
   private requestsFor({ lines }: Prose): Array<{ texts: string[]; which: number[] }> {
@@ -102,14 +106,24 @@ export class SlopCheck {
     }).filter(({ which }) => which.length > 0);
   }
 
-  private score(): void {
-    this.scoredMarkdown = this.markdown;
-    const reading = scoreNote({
-      prose: this.prose!,
+  private score(text: NoteText): void {
+    this.scored = text;
+    this.show({ kind: "ready", reading: this.readingOf(text), recheck: "none" });
+  }
+
+  // Sentences changed since the last score may still have no answer, so a dismissal rescores the text that has them all and leaves a running or failed recheck as it is.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1185
+  private rescore(): void {
+    if (this.state.kind !== "ready") return;
+    this.show({ ...this.state, reading: this.readingOf(this.scored!) });
+  }
+
+  private readingOf({ prose }: NoteText): SlopReading {
+    return scoreNote({
+      prose,
       answerTo: (sentence) => this.answers.get(sentence),
       dismissed: this.dismissed,
     });
-    this.show({ kind: "ready", reading, recheck: "none" });
   }
 
   private show(state: SlopCheckState): void {

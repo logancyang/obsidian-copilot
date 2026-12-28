@@ -123,10 +123,20 @@ describe("NoteMarks", () => {
         expect(cm.contentDOM.querySelector("[data-open]")?.textContent).toBe("That is the **point");
       });
 
-      it(`leaves the editor alone when the marks belong to an earlier text (${ISSUE})`, () => {
+      it(`adds nothing to the editor when the marks belong to an earlier text (${ISSUE})`, () => {
         const { marks, underlined } = openNote(NOTE);
         marks.show([markOf(NOTE, "threes", "light", "Rest")], () => false);
         expect(underlined()).toEqual([]);
+      });
+
+      it(`takes a dismissed mark out of the editor even when the text has changed since the check (${ISSUE})`, () => {
+        const { cm, marks, underlined } = openNote(NOTE);
+        const threes = markOf(NOTE, "threes", "light", "Rest");
+        const line = markOf(NOTE, "line", "medium", "That is the **point");
+        marks.show([threes, line], always);
+        cm.dispatch({ changes: { from: 0, insert: "Hello. " } });
+        marks.show([line], () => false);
+        expect(underlined()).toEqual([["That is the **point", "medium"]]);
       });
 
       it("finds the marked words in reading view across bold text and leaves the page itself unchanged", () => {
