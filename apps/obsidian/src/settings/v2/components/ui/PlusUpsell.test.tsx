@@ -6,15 +6,29 @@ describe("PlusUpsell", () => {
   describe("PlusUpsell()", () => {
     it("pitches Plus and opens the plans from its button", () => {
       const onSeePlans = jest.fn();
-      render(<PlusUpsell hasInactiveKey={false} onSeePlans={onSeePlans} keyField="key field" />);
+      render(
+        <PlusUpsell
+          hasInactiveKey={false}
+          isCheckingKey={false}
+          onSeePlans={onSeePlans}
+          keyField="key field"
+        />
+      );
 
       expect(screen.getByText("Current plan: Free")).toBeTruthy();
-      fireEvent.click(screen.getByRole("button", { name: "See everything in Plus" }));
+      fireEvent.click(screen.getByRole("button", { name: "Upgrade to Plus" }));
       expect(onSeePlans).toHaveBeenCalledTimes(1);
     });
 
     it("keeps the key field out of a free user's way until they ask for it", () => {
-      render(<PlusUpsell hasInactiveKey={false} onSeePlans={jest.fn()} keyField="key field" />);
+      render(
+        <PlusUpsell
+          hasInactiveKey={false}
+          isCheckingKey={false}
+          onSeePlans={jest.fn()}
+          keyField="key field"
+        />
+      );
 
       expect(screen.queryByText("key field")).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "Enter a key" }));
@@ -22,7 +36,14 @@ describe("PlusUpsell", () => {
     });
 
     it("shows the key field right away when the stored key grants nothing", () => {
-      render(<PlusUpsell hasInactiveKey onSeePlans={jest.fn()} keyField="key field" />);
+      render(
+        <PlusUpsell
+          hasInactiveKey
+          isCheckingKey={false}
+          onSeePlans={jest.fn()}
+          keyField="key field"
+        />
+      );
 
       expect(screen.getByText("Inactive")).toBeTruthy();
       expect(screen.getByText("key field")).toBeTruthy();

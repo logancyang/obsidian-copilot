@@ -10,6 +10,7 @@ const meta = {
   parameters: { gallery: { host: "settings-tab", layout: "padded" } },
   args: {
     hasInactiveKey: false,
+    isCheckingKey: false,
     onSeePlans: () => {},
     keyField: (
       <div className="tw-flex tw-items-center tw-gap-2">

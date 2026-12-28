@@ -5,18 +5,24 @@ import React, { useState } from "react";
 
 export interface PlusUpsellProps {
   hasInactiveKey: boolean;
+  isCheckingKey: boolean;
   onSeePlans: () => void;
   keyField: React.ReactNode;
 }
 
-export function PlusUpsell({ hasInactiveKey, onSeePlans, keyField }: PlusUpsellProps) {
+export function PlusUpsell({
+  hasInactiveKey,
+  isCheckingKey,
+  onSeePlans,
+  keyField,
+}: PlusUpsellProps) {
   const [isEnteringKey, setIsEnteringKey] = useState(false);
 
   return (
     <section className="tw-flex tw-flex-col tw-gap-3 tw-rounded-xl tw-border tw-border-solid tw-border-border tw-p-4 tw-shadow-sm tw-bg-interactive-accent/10">
       <div className="tw-flex tw-items-center tw-justify-between tw-gap-2 tw-text-sm">
         <span className="tw-font-semibold tw-text-accent">Copilot Plus</span>
-        {hasInactiveKey ? (
+        {hasInactiveKey && !isCheckingKey ? (
           <Badge className="tw-rounded-full tw-bg-error tw-text-error">Inactive</Badge>
         ) : (
           <span className="tw-text-muted">Current plan: Free</span>
@@ -28,7 +34,7 @@ export function PlusUpsell({ hasInactiveKey, onSeePlans, keyField }: PlusUpsellP
         teammates, then share the result with OpenArtifacts.
       </div>
       <Button className="tw-self-start" onClick={onSeePlans}>
-        See everything in Plus <ExternalLink className="tw-size-4" />
+        Upgrade to Plus <ExternalLink className="tw-size-4" />
       </Button>
       <div className="tw-flex tw-flex-col tw-gap-2 tw-border-0 tw-border-t tw-border-solid tw-border-border tw-pt-3">
         {isEnteringKey || hasInactiveKey ? (

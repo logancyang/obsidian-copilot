@@ -51,7 +51,7 @@ describe("PlusSettings", () => {
 
       expect(screen.getByText("Current plan: Free")).toBeTruthy();
       expect(screen.queryByText("Copilot license")).toBeNull();
-      screen.getByRole("button", { name: "See everything in Plus" }).click();
+      screen.getByRole("button", { name: "Upgrade to Plus" }).click();
       expect(navigateToPlusPage).toHaveBeenCalledWith("settings");
     });
 
@@ -102,7 +102,7 @@ describe("PlusSettings", () => {
       render(<PlusSettings />);
 
       expect(screen.getByText("Inactive")).toBeTruthy();
-      expect(screen.getByRole("button", { name: "See everything in Plus" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Upgrade to Plus" })).toBeTruthy();
       expect(screen.getByPlaceholderText("Enter your license key")).toBeTruthy();
     });
 
@@ -122,6 +122,7 @@ describe("PlusSettings", () => {
 
       expect(checkIsPaidUser).toHaveBeenCalledWith(mockApp, { trigger: "manual" });
       expect(screen.queryByText("Inactive")).toBeNull();
+      expect(screen.getByPlaceholderText("Enter your license key")).toBeTruthy();
 
       await act(async () => {
         resolveValidation(true);

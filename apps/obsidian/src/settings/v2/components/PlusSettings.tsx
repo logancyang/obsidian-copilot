@@ -24,7 +24,6 @@ export function PlusSettings() {
   const [isChecking, setIsChecking] = useState(false);
   const isPaidUser = useIsPaidUser();
   const license = useLicenseState();
-  const licenseStatus = isChecking ? "none" : license.status;
   const [localLicenseKey, setLocalLicenseKey] = useState(settings.plusLicenseKey);
   const usageData = getPlusUsageMock();
 
@@ -65,7 +64,8 @@ export function PlusSettings() {
   if (license.status !== "active") {
     return (
       <PlusUpsell
-        hasInactiveKey={licenseStatus === "inactive"}
+        hasInactiveKey={license.status === "inactive"}
+        isCheckingKey={isChecking}
         onSeePlans={() => navigateToPlusPage("settings")}
         keyField={keyField}
       />
@@ -76,7 +76,7 @@ export function PlusSettings() {
     <section className="tw-flex tw-flex-col tw-gap-4 tw-rounded-xl tw-border tw-border-solid tw-border-border tw-p-4 tw-shadow-sm tw-bg-interactive-accent/10">
       <div className="tw-flex tw-items-center tw-justify-between tw-gap-2 tw-text-lg tw-font-semibold">
         <span>Copilot license</span>
-        {licenseStatus === "active" && (
+        {!isChecking && (
           <Badge className="tw-rounded-full tw-bg-success tw-capitalize tw-text-success">
             {license.plan === LIFETIME_PLAN ? "Lifetime" : (license.plan ?? "Active")}
           </Badge>
