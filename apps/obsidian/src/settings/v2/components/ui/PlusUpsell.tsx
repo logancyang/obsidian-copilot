@@ -31,8 +31,7 @@ export function PlusUpsell({
       </div>
       <div className="tw-text-lg tw-font-semibold">Give your agent better tools and a team</div>
       <div className="tw-text-sm tw-text-muted">
-        Ask it to research a topic across the web, YouTube and X. Hand bigger jobs to your AI
-        teammates, then share the result with{" "}
+        Research the web, YouTube and X with AI teammates. Works with{" "}
         <a
           href={createProductUrl(PRODUCT_URLS.OPENARTIFACTS, "license_settings")}
           target="_blank"
@@ -40,8 +39,8 @@ export function PlusUpsell({
           className="tw-text-accent"
         >
           OpenArtifacts
-        </a>
-        . Pair it with{" "}
+        </a>{" "}
+        and{" "}
         <a
           href={createProductUrl(PRODUCT_URLS.MIYO, "license_settings")}
           target="_blank"
@@ -49,8 +48,8 @@ export function PlusUpsell({
           className="tw-text-accent"
         >
           Miyo
-        </a>{" "}
-        to find notes by meaning.
+        </a>
+        .
       </div>
       <Button className="tw-self-start" onClick={onSeePlans}>
         Upgrade to Plus <ExternalLink className="tw-size-4" />
@@ -60,8 +59,10 @@ export function PlusUpsell({
           keyField
         ) : (
           <div className="tw-text-sm tw-text-muted">
-            <div>You don&apos;t need a license key to use the free features.</div>
-            <div>Get a license key by upgrading to a paid plan.</div>
+            <div>
+              You don&apos;t need a license key for free features. Upgrade to a paid plan to get
+              one.
+            </div>
             Already have one?{" "}
             <Button
               variant="ghost2"
