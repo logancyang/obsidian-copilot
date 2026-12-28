@@ -1,6 +1,11 @@
 import { AllChatsLink } from "@/agentMode/ui/home/CopilotHomeAllChats";
 import { CopilotHomeChats, type CopilotHomeChatsProps } from "@/agentMode/ui/home/CopilotHomeChats";
-import { CopilotHomeFrame, CopilotHomeLayout } from "@/agentMode/ui/home/CopilotHomeFrame";
+import { CopilotChatBarChats } from "@/agentMode/ui/home/CopilotChatBarChats";
+import {
+  CopilotHomeFrame,
+  CopilotHomeLayout,
+  CopilotHomeSidebar,
+} from "@/agentMode/ui/home/CopilotHomeFrame";
 import type { RecentChatCardTeammate } from "@/agentMode/ui/RecentChatCard";
 import { inertChatActions } from "@/agentMode/ui/testing/recentChatFixtures";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
@@ -127,6 +132,7 @@ interface HomeStoryProps {
   selectByClick: readonly string[];
   archived: number;
   oneLine: boolean;
+  sidebar: boolean;
   focusTitle?: string;
 }
 
@@ -138,6 +144,7 @@ function HomeStory({
   selectByClick,
   archived,
   oneLine,
+  sidebar,
   focusTitle,
 }: HomeStoryProps) {
   const ref = useRef<HTMLDivElement>(null);
@@ -202,7 +209,21 @@ function HomeStory({
   return (
     <TooltipProvider>
       <div ref={ref} className="tw-size-full">
-        <CopilotHomeFrame header={homeHeader()}>
+        <CopilotHomeFrame
+          header={homeHeader()}
+          sidebar={
+            sidebar && (
+              <CopilotHomeSidebar>
+                <CopilotChatBarChats
+                  {...props}
+                  candidates={candidates}
+                  oneLine
+                  onOpenAllChats={() => {}}
+                />
+              </CopilotHomeSidebar>
+            )
+          }
+        >
           <LandingFixture>
             <CopilotHomeLayout
               centered
@@ -219,7 +240,8 @@ function HomeStory({
                 />
               }
               below={
-                picks.showAllChats && (
+                picks.showAllChats &&
+                !sidebar && (
                   <div className={cn("tw-flex tw-min-h-0 tw-flex-col", !oneLine && "tw-mt-9")}>
                     {items.length > 0 && (
                       <div className="tw-min-h-0 tw-overflow-y-auto">
@@ -251,6 +273,7 @@ const meta = {
     selectByClick: [],
     archived: 0,
     oneLine: false,
+    sidebar: false,
   },
   parameters: { gallery: { host: "leaf", layout: "fullscreen" } },
 } satisfies Meta<HomeStoryProps>;
@@ -364,4 +387,12 @@ export const PinnedChatNeedsYouFocused: Story = {
 
 export const EveryChatArchived: Story = {
   args: { archived: 3 },
+};
+
+export const WidePaneSidebar: Story = {
+  args: { ...TwoNeedYou.args, sidebar: true },
+};
+
+export const WidePaneSidebarManyChats: Story = {
+  args: { ...ManyChatsToday.args, sidebar: true },
 };

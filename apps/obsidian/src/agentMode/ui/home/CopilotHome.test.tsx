@@ -309,10 +309,12 @@ function reachListEnd() {
 
 const ISSUE_1140 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1140";
 let paneHeight = 800;
+let paneWidth = 400;
 let resizeObservers: Array<() => void> = [];
 
 const ISSUE_1146 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1146";
 const ISSUE_1162 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1162";
+const ISSUE_1182 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1182";
 
 function allChatsLink(): HTMLElement {
   return screen.getByRole("button", { name: "All chats" });
@@ -323,7 +325,8 @@ function openAllChats() {
 }
 
 function homeHeader(): HTMLElement {
-  return document.querySelector("[data-copilot-home]")!.firstElementChild as HTMLElement;
+  return document.querySelector("[data-copilot-home] > :not(nav)")!
+    .firstElementChild as HTMLElement;
 }
 
 function backButton(): HTMLElement {
@@ -365,9 +368,14 @@ const TAB_CHATS = ["A", "B", "C", "D"].map((title, i) =>
   repliedChat(`chats/${title.toLowerCase()}.md`, title, NOW - (i + 1) * HOUR)
 );
 
-function resizePane(height: number) {
+function resizePane(height: number, width = paneWidth) {
   paneHeight = height;
+  paneWidth = width;
   act(() => resizeObservers.forEach((callback) => callback()));
+}
+
+function chatsSidebar(): HTMLElement | null {
+  return screen.queryByRole("navigation", { name: "Chats" });
 }
 
 describe("CopilotHome", () => {
@@ -375,6 +383,7 @@ describe("CopilotHome", () => {
 
   beforeEach(() => {
     paneHeight = 800;
+    paneWidth = 400;
     resizeObservers = [];
     (window as { ResizeObserver?: unknown }).ResizeObserver = jest.fn((callback: () => void) => ({
       observe: () => resizeObservers.push(callback),
@@ -383,6 +392,10 @@ describe("CopilotHome", () => {
     Object.defineProperty(HTMLElement.prototype, "clientHeight", {
       configurable: true,
       get: () => paneHeight,
+    });
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", {
+      configurable: true,
+      get: () => paneWidth,
     });
     observed = [];
     window.IntersectionObserver = jest.fn((callback: IntersectionObserverCallback) => ({
@@ -420,6 +433,7 @@ describe("CopilotHome", () => {
     window.IntersectionObserver = RealIntersectionObserver;
     delete (window as { ResizeObserver?: unknown }).ResizeObserver;
     delete (HTMLElement.prototype as { clientHeight?: number }).clientHeight;
+    delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth;
   });
 
   describe("CopilotHome()", () => {
@@ -832,6 +846,50 @@ describe("CopilotHome", () => {
       HISTORY.historyLoaded = true;
       rerender(false);
       expect(screen.getByRole("button", { name: /Launch plan/ })).toBeTruthy();
+    });
+
+    it(`lists the home's chats in a Chats sidebar on a pane 880px or wider, one line each with All chats under them, and none under the input, and puts them back under the input once the pane is narrower (${ISSUE_1182})`, () => {
+      HISTORY.chatHistoryItems = [
+        listedChat({
+          ...repliedChat("chats/read.md", "Roadmap", NOW - HOUR),
+          reply: { kind: "reply", text: "Move search to Q2.", images: [] },
+        }),
+      ];
+      paneWidth = 880;
+      renderHome(false);
+
+      const sidebar = chatsSidebar()!;
+      expect(within(sidebar).getByRole("button", { name: /Roadmap/ })).toBeTruthy();
+      expect(within(sidebar).getByRole("button", { name: "All chats" })).toBe(allChatsLink());
+      expect(screen.queryByText("Move search to Q2.")).toBeNull();
+      expect(document.querySelectorAll("[data-recent-chat-card]")).toHaveLength(1);
+
+      fireEvent.click(allChatsLink());
+      expect(screen.getByRole("heading", { name: "All chats" })).toBeTruthy();
+      expect(chatsSidebar()).toBe(sidebar);
+
+      fireEvent.keyDown(screen.getByRole("heading", { name: "All chats" }), { key: "Escape" });
+      resizePane(800, 879);
+      expect(chatsSidebar()).toBeNull();
+      expect(screen.getByText("Move search to Q2.")).toBeTruthy();
+    });
+
+    it(`shows no Chats sidebar on a wide pane until the chats are known, nor on a home with no chats, and keeps All chats under the input when every chat is archived (${ISSUE_1182})`, () => {
+      paneWidth = 1200;
+      HISTORY.historyLoaded = false;
+      HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
+      const { rerender } = renderHome(false);
+      expect(chatsSidebar()).toBeNull();
+
+      HISTORY.historyLoaded = true;
+      HISTORY.chatHistoryItems = [];
+      rerender(false);
+      expect(chatsSidebar()).toBeNull();
+
+      HISTORY.archivedChatItems = [listedChat({ id: "chats/old.md", title: "Old plan" })];
+      rerender(false);
+      expect(chatsSidebar()).toBeNull();
+      expect(allChatsLink()).toBeTruthy();
     });
 
     it(`greets and lists nothing on a home with no chats, with no All chats link or Archive row (${ISSUE_1146})`, () => {
@@ -1405,6 +1463,21 @@ describe("CopilotHome", () => {
       }
     });
 
+    it(`in a chat on a pane 880px or wider, lists the chats in the Chats sidebar with the open chat marked and drops Chats from the top bar, and opens a chat picked there (${ISSUE_1182})`, () => {
+      listOtherChats();
+      paneWidth = 1200;
+      renderHome(true);
+
+      const sidebar = within(chatsSidebar()!);
+      expect(sidebar.getByRole("button", { current: true })).toBe(
+        sidebar.getByText("Pricing page copy").closest("button")
+      );
+      expect(screen.queryByRole("button", { name: /^Chats/ })).toBeNull();
+
+      fireEvent.click(sidebar.getByRole("button", { name: /Meeting notes/ }));
+      expect(mockOpenChat).toHaveBeenCalledWith("chats/notes.md");
+    });
+
     it(`keeps chats needing the user compact below 600px (${ISSUE_1136})`, async () => {
       listOtherChats();
       paneHeight = 400;
@@ -1840,7 +1913,11 @@ describe("CopilotHome", () => {
       beforeEach(() => {
         CHAT.label = null;
         HISTORY.chatHistoryItems = TAB_CHATS;
-        stripWidth = jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
+        stripWidth = jest
+          .spyOn(HTMLElement.prototype, "clientWidth", "get")
+          .mockImplementation(function (this: HTMLElement) {
+            return this.hasAttribute("data-copilot-home") ? paneWidth : 1000;
+          });
       });
       afterEach(() => stripWidth.mockRestore());
 
