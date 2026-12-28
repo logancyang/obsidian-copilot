@@ -24,8 +24,8 @@ prompts; review its terms before sending sensitive content.
 
 A Copilot Plus license, including the Plus that comes with Supporter, provides
 Copilot-hosted models. You do not need an API key from an AI provider. Enter
-your license under **Settings → Copilot → Basic → Copilot license**, then
-select **Apply**.
+your license under **Settings → Copilot → Basic → Copilot Plus → Enter a key**,
+then select **Apply**.
 
 Without a license, Copilot models appear with a lock. Click a locked row or its
 lock icon in a model picker or model settings to open the
