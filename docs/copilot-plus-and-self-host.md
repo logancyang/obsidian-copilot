@@ -85,7 +85,7 @@ Self-Host Mode lets you use your own search provider and puts local models first
 ## Add or change a license
 
 1. Open **Settings → Copilot → Basic**.
-2. Paste your license key under **Copilot license**.
+2. In the **Copilot Plus** box, select **Enter a key** and paste your license key. If a key is already active, the box is called **Copilot license** and shows the key field.
 3. Select **Apply**.
 4. Choose which [premium models](premium-models.md#add-or-hide-models) to show.
 

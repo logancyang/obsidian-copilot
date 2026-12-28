@@ -61,7 +61,7 @@ Open **Basic → Agents → Quick Chat**, enable a model, and choose a **Default
 
 - **Add API key:** edit that provider under **BYOK**.
 - **Not offered by agent:** the active agent no longer advertises that saved model. Select one it currently offers.
-- A locked Copilot-hosted model requires an active license under **Basic → Copilot license**. **Invalid license key** means that key was not accepted.
+- A locked Copilot-hosted model requires an active license under **Basic → Copilot Plus → Enter a key**. **Invalid license key** means that key was not accepted.
 
 Claude and Codex models come from their CLI accounts; BYOK serves OpenCode and Quick Chat. See [Choose models and effort](models-and-parameters.md) and [API keys and local models](llm-providers.md).
 

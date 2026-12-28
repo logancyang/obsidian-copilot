@@ -10,7 +10,7 @@ In a few minutes you'll be asking Copilot about your notes with **Copilot Plus F
 ## 2. Add your license
 
 1. Open **Settings → Copilot → Basic**.
-2. Paste your key under **Copilot license** and click **Apply**.
+2. In the **Copilot Plus** box, click **Enter a key**, paste your key and click **Apply**.
 
 ![The Copilot license field and Apply button on the Basic tab](https://images.brevilabs.com/newsletters/copilot-docs/plus-getting-started/enter-license-121d9d1d.png)
 

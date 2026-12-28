@@ -13,6 +13,7 @@ jest.mock("@/settings/model", () => ({
 
 let mockLicenseState: { status: string; plan?: string } = { status: "none" };
 let mockIsPaidUser: boolean | undefined = false;
+const navigateToPlusPage = jest.fn<void, unknown[]>();
 const checkIsPaidUser = jest.fn<Promise<boolean | undefined>, unknown[]>();
 jest.mock("@/plusUtils", () => ({
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real hook
@@ -20,7 +21,7 @@ jest.mock("@/plusUtils", () => ({
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real hook
   useIsPaidUser: () => mockIsPaidUser,
   checkIsPaidUser: (...a: unknown[]) => checkIsPaidUser(...a),
-  navigateToPlusPage: jest.fn(),
+  navigateToPlusPage: (...a: unknown[]) => navigateToPlusPage(...a),
 }));
 
 jest.mock("@/context", () => ({
@@ -45,18 +46,30 @@ describe("PlusSettings", () => {
   });
 
   describe("PlusSettings()", () => {
-    it("attributes the license link and pairing CTA to distinct Copilot surfaces", () => {
+    it("sells Plus to a free user and opens pricing with settings attribution", () => {
+      render(<PlusSettings />);
+
+      expect(screen.getByText("Current plan: Free")).toBeTruthy();
+      expect(screen.queryByText("Copilot license")).toBeNull();
+      screen.getByRole("button", { name: "Upgrade to Plus" }).click();
+      expect(navigateToPlusPage).toHaveBeenCalledWith("settings");
+    });
+
+    it("tags the Miyo link in the license section with its surface", () => {
+      mockLicenseState = { status: "active", plan: "plus" };
+      mockIsPaidUser = true;
+
       render(<PlusSettings />);
 
       expect(screen.getByRole("link", { name: "Miyo" }).getAttribute("href")).toBe(
         "https://www.miyo.md/?utm_source=obsidian_copilot&utm_medium=license_settings"
       );
-      expect(
-        screen.getByRole("link", { name: "New: pair Copilot with Miyo" }).getAttribute("href")
-      ).toBe("https://www.miyo.md/?utm_source=obsidian_copilot&utm_medium=pairing");
     });
 
     it("sends the paid plans link to pricing with settings attribution — https://github.com/Brevilabs/obsidian-copilot-private/issues/640", () => {
+      mockLicenseState = { status: "active", plan: "plus" };
+      mockIsPaidUser = true;
+
       render(<PlusSettings />);
 
       expect(screen.getByRole("link", { name: "Copilot paid plans" }).getAttribute("href")).toBe(
@@ -89,7 +102,8 @@ describe("PlusSettings", () => {
       render(<PlusSettings />);
 
       expect(screen.getByText("Inactive")).toBeTruthy();
-      expect(screen.getByText("All of it for a few dollars a month.")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Upgrade to Plus" })).toBeTruthy();
+      expect(screen.getByPlaceholderText("Enter your license key")).toBeTruthy();
     });
 
     it("says nothing about a key while its validation is still in flight", async () => {
@@ -108,7 +122,7 @@ describe("PlusSettings", () => {
 
       expect(checkIsPaidUser).toHaveBeenCalledWith(mockApp, { trigger: "manual" });
       expect(screen.queryByText("Inactive")).toBeNull();
-      expect(screen.queryByText("All of it for a few dollars a month.")).toBeNull();
+      expect(screen.getByPlaceholderText("Enter your license key")).toBeTruthy();
 
       await act(async () => {
         resolveValidation(true);
