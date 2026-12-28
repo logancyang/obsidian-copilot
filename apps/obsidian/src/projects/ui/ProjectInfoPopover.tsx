@@ -241,13 +241,16 @@ export const ChatProjectTrigger = React.forwardRef<HTMLButtonElement, ChatProjec
 );
 ChatProjectTrigger.displayName = "ChatProjectTrigger";
 
+const HOME_PROJECT_ICON_BUTTON_CLASS =
+  "clickable-icon tw-flex tw-size-6 tw-shrink-0 tw-items-center tw-justify-center tw-rounded-[6px] tw-p-0 tw-text-muted tw-opacity-100 tw-shadow-none [corner-shape:round] hover:tw-bg-modifier-hover hover:tw-text-normal focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring data-[state=open]:tw-bg-modifier-hover data-[state=open]:tw-text-normal";
+
 export const HomeProjectTrigger = React.forwardRef<HTMLButtonElement, TriggerProps>(
   (props, ref) => (
     <button
       ref={ref}
       type="button"
       aria-label="Project files"
-      className="clickable-icon tw-flex tw-size-6 tw-shrink-0 tw-items-center tw-justify-center tw-rounded-[6px] tw-p-0 tw-text-muted tw-opacity-100 tw-shadow-none [corner-shape:round] hover:tw-bg-modifier-hover hover:tw-text-normal focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring data-[state=open]:tw-bg-modifier-hover data-[state=open]:tw-text-normal"
+      className={HOME_PROJECT_ICON_BUTTON_CLASS}
       {...props}
     >
       <Files className="tw-size-3.5" />
@@ -301,15 +304,27 @@ export function HomeProjectButton({
   const app = useApp();
   const actions = projectRowActions({ app, project });
   return (
-    <ChatProjectMenu
-      projectName={project.name}
-      trigger={<HomeProjectTrigger />}
-      container={container}
-      span={span}
-      onOpenSettings={actions.edit}
-      onRevealFolder={actions.reveal}
-    >
-      {() => <ProjectFilesView projectId={project.id} />}
-    </ChatProjectMenu>
+    <>
+      <ChatProjectMenu
+        projectName={project.name}
+        trigger={<HomeProjectTrigger />}
+        container={container}
+        span={span}
+        onOpenSettings={actions.edit}
+        onRevealFolder={actions.reveal}
+      >
+        {() => <ProjectFilesView projectId={project.id} />}
+      </ChatProjectMenu>
+      {/* The gear beside the picked project tells the user the project can be set up from the home.
+          https://github.com/Brevilabs/obsidian-copilot-private/issues/1183 */}
+      <button
+        type="button"
+        aria-label="Project settings"
+        className={HOME_PROJECT_ICON_BUTTON_CLASS}
+        onClick={actions.edit}
+      >
+        <Settings className="tw-size-3.5" />
+      </button>
+    </>
   );
 }

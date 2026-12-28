@@ -16,6 +16,7 @@ import React from "react";
 const PROJECT_FOLDER = "copilot/projects/Q4 Launch";
 const ISSUE_1137 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1137";
 const ISSUE_1170 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1170";
+const ISSUE_1183 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1183";
 const mockRowActions = {
   edit: jest.fn(),
   reveal: jest.fn(),
@@ -342,6 +343,20 @@ describe("ProjectInfoPopover", () => {
       fireEvent.click(screen.getByRole("button", { name: "Project files" }));
       fireEvent.click(await screen.findByRole("button", { name: "Reveal in vault" }));
       await waitFor(() => expect(mockRowActions.reveal).toHaveBeenCalled());
+    });
+
+    it(`puts a Project settings gear right after Project files, which opens the project's settings without opening the list (${ISSUE_1183})`, () => {
+      mockRowActions.edit.mockClear();
+      const { app } = makeApp([projectFolderFixture()]);
+      renderHomeButton(app);
+      const files = screen.getByRole("button", { name: "Project files" });
+      const gear = screen.getByRole("button", { name: "Project settings" });
+
+      expect(files.nextElementSibling).toBe(gear);
+      fireEvent.click(gear);
+
+      expect(mockRowActions.edit).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole("dialog")).toBeNull();
     });
 
     it(`spans the list across the home's line, as wide as the input, rather than across the whole pane (${ISSUE_1170})`, async () => {
