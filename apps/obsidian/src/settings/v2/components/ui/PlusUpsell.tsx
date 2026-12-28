@@ -1,5 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { createProductUrl, PRODUCT_URLS } from "@/lib/productLinks";
 import { ExternalLink } from "lucide-react";
 import React, { useState } from "react";
 
@@ -31,7 +32,25 @@ export function PlusUpsell({
       <div className="tw-text-lg tw-font-semibold">Give your agent better tools and a team</div>
       <div className="tw-text-sm tw-text-muted">
         Ask it to research a topic across the web, YouTube and X. Hand bigger jobs to your AI
-        teammates, then share the result with OpenArtifacts.
+        teammates, then share the result with{" "}
+        <a
+          href={createProductUrl(PRODUCT_URLS.OPENARTIFACTS, "license_settings")}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="tw-text-accent"
+        >
+          OpenArtifacts
+        </a>
+        . Pair it with{" "}
+        <a
+          href={createProductUrl(PRODUCT_URLS.MIYO, "license_settings")}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="tw-text-accent"
+        >
+          Miyo
+        </a>
+        , our free desktop app, to find notes by meaning.
       </div>
       <Button className="tw-self-start" onClick={onSeePlans}>
         Upgrade to Plus <ExternalLink className="tw-size-4" />

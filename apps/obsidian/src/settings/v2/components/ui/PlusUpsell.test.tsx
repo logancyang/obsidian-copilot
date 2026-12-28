@@ -20,6 +20,24 @@ describe("PlusUpsell", () => {
       expect(onSeePlans).toHaveBeenCalledTimes(1);
     });
 
+    it("links OpenArtifacts and Miyo to their sites", () => {
+      render(
+        <PlusUpsell
+          hasInactiveKey={false}
+          isCheckingKey={false}
+          onSeePlans={jest.fn()}
+          keyField="key field"
+        />
+      );
+
+      expect(screen.getByRole("link", { name: "OpenArtifacts" }).getAttribute("href")).toBe(
+        "https://openartifacts.ai/?utm_source=obsidian_copilot&utm_medium=license_settings"
+      );
+      expect(screen.getByRole("link", { name: "Miyo" }).getAttribute("href")).toBe(
+        "https://www.miyo.md/?utm_source=obsidian_copilot&utm_medium=license_settings"
+      );
+    });
+
     it("keeps the key field out of a free user's way until they ask for it", () => {
       render(
         <PlusUpsell
