@@ -167,6 +167,7 @@ function useMinuteNow(): number {
 
 type HomePage = "home" | "all" | "archive" | "project-archive";
 const NO_CHAT_IDS: ReadonlySet<string> = new Set();
+const NO_PROJECT_NAMES: Readonly<Record<string, string>> = Object.freeze({});
 const NO_TAB_CHAT_IDS: readonly string[] = Object.freeze([]);
 // The home's input is larger than a chat's, in 16px type, so it styles the shared input through its own box.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
@@ -571,7 +572,9 @@ function CopilotHomeInternal({
             {...chatData}
             items={projectChats.listed}
             getTeammate={getTeammate}
-            projectNamesById={projectNamesById}
+            // Every chat in a project's own list is in that project, so its rows name none.
+            // https://github.com/Brevilabs/obsidian-copilot-private/issues/1183
+            projectNamesById={NO_PROJECT_NAMES}
             onOpen={openListedChat}
             onFocusLost={focusAllChats}
             oneLine={oneLine}

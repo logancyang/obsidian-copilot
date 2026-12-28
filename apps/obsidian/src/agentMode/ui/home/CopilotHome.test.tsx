@@ -738,7 +738,7 @@ describe("CopilotHome", () => {
       expect(chatViewProps().projectControl).toBeUndefined();
     });
 
-    it(`lists every chat of the project picked for the next chat as All chats does, those that need the user first, then its pinned ones, then the rest newest first however old, with no other project's chats and Archive in place of All chats, and lists today's home again with No project picked (${ISSUE_1183})`, () => {
+    it(`lists every chat of the project picked for the next chat as All chats does, those that need the user first, then its pinned ones, then the rest newest first however old, with no other project's chats, no project badge on any row and Archive in place of All chats, and lists today's home again with No project picked (${ISSUE_1183})`, () => {
       const DAY = 24 * HOUR;
       HISTORY.chatHistoryItems = [
         repliedChat("chats/reading.md", "Reading list", NOW - HOUR),
@@ -778,6 +778,7 @@ describe("CopilotHome", () => {
         "chats/launch.md",
         "chats/old-launch.md",
       ]);
+      expect(screen.queryByLabelText("Project: Fall launch")).toBeNull();
       expect(screen.getByRole("button", { name: "Archive" })).toBeTruthy();
       expect(screen.queryByRole("button", { name: "All chats" })).toBeNull();
       cleanup();
