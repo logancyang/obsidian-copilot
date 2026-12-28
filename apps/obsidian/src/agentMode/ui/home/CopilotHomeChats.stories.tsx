@@ -2,6 +2,7 @@ import { AllChatsLink } from "@/agentMode/ui/home/CopilotHomeAllChats";
 import { CopilotHomeChats, type CopilotHomeChatsProps } from "@/agentMode/ui/home/CopilotHomeChats";
 import { CopilotChatBarChats } from "@/agentMode/ui/home/CopilotChatBarChats";
 import {
+  ChatsSidebarToggle,
   CopilotHomeFrame,
   CopilotHomeLayout,
   CopilotHomeSidebar,
@@ -11,7 +12,7 @@ import { inertChatActions } from "@/agentMode/ui/testing/recentChatFixtures";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Meta, StoryObj } from "@/lib/story";
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { homeHeader } from "@/agentMode/ui/testing/homeTopRow";
 import { useRecentChatPicks } from "@/agentMode/ui/home/useRecentChatPicks";
 import { cn } from "@/lib/utils";
@@ -133,6 +134,7 @@ interface HomeStoryProps {
   archived: number;
   oneLine: boolean;
   sidebar: boolean;
+  sidebarHidden?: boolean;
   focusTitle?: string;
 }
 
@@ -144,10 +146,14 @@ function HomeStory({
   selectByClick,
   archived,
   oneLine,
-  sidebar,
+  sidebar: wide,
+  sidebarHidden = false,
   focusTitle,
 }: HomeStoryProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const [hidden, setHidden] = useState(sidebarHidden);
+  const sidebar = wide && !hidden;
+  const toggle = wide && <ChatsSidebarToggle shown={sidebar} onToggle={() => setHidden(sidebar)} />;
   useEffect(() => {
     const root = ref.current;
     if (!root) return;
@@ -210,10 +216,10 @@ function HomeStory({
     <TooltipProvider>
       <div ref={ref} className="tw-size-full">
         <CopilotHomeFrame
-          header={homeHeader()}
+          header={homeHeader(undefined, !sidebar && toggle)}
           sidebar={
             sidebar && (
-              <CopilotHomeSidebar>
+              <CopilotHomeSidebar toggle={toggle}>
                 <CopilotChatBarChats
                   {...props}
                   candidates={candidates}
@@ -395,4 +401,8 @@ export const WidePaneSidebar: Story = {
 
 export const WidePaneSidebarManyChats: Story = {
   args: { ...ManyChatsToday.args, sidebar: true },
+};
+
+export const WidePaneSidebarHidden: Story = {
+  args: { ...TwoNeedYou.args, sidebar: true, sidebarHidden: true },
 };

@@ -627,6 +627,18 @@ describe("model", () => {
       ).toBe(true);
     });
 
+    it("shows the Chats sidebar for settings written before the field existed, and keeps a saved choice to hide it (https://github.com/Brevilabs/obsidian-copilot-private/issues/1184)", () => {
+      const withoutField = { ...DEFAULT_SETTINGS } as unknown as Record<string, unknown>;
+      delete withoutField.chatsSidebarHidden;
+
+      expect(sanitizeSettings(withoutField as unknown as CopilotSettings).chatsSidebarHidden).toBe(
+        false
+      );
+      expect(
+        sanitizeSettings({ ...DEFAULT_SETTINGS, chatsSidebarHidden: true }).chatsSidebarHidden
+      ).toBe(true);
+    });
+
     it("drops a persisted global output cap so it cannot truncate answers again (https://github.com/logancyang/obsidian-copilot-preview/issues/312)", () => {
       const withRetiredCap = {
         ...DEFAULT_SETTINGS,

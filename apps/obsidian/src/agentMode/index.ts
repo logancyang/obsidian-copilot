@@ -182,6 +182,8 @@ export const copilotHomeFeatures: CopilotHomeFeatures = {
   useProject: useChatProject,
   useProjectNames: useProjectNamesById,
   useTabManagement: () => useSettingsValue().enableTabManagement,
+  useChatsSidebarHidden: () => useSettingsValue().chatsSidebarHidden,
+  setChatsSidebarHidden: (hidden) => updateSetting("chatsSidebarHidden", hidden),
   useChatTabsOnboarding,
   teammateTitle: agentTitle,
 };

@@ -41,6 +41,7 @@ export interface CopilotChatBarProps {
   needYouCount: number;
   othersRunning: boolean;
   chats?: (closeList: () => void) => React.ReactNode;
+  leading?: React.ReactNode;
 }
 
 export function CopilotChatBar({
@@ -52,6 +53,7 @@ export function CopilotChatBar({
   needYouCount,
   othersRunning,
   chats,
+  leading,
 }: CopilotChatBarProps): React.ReactElement {
   const AgentIcon = chatBackendIcon({ backendId });
   const [chatsOpen, setChatsOpen] = useState(false);
@@ -70,6 +72,7 @@ export function CopilotChatBar({
             ref={setBarEl}
             className="tw-flex tw-h-[42px] tw-shrink-0 tw-items-center tw-gap-2 tw-border-0 tw-border-b tw-border-solid tw-border-border tw-px-3 tw-text-ui-small tw-text-normal"
           >
+            {leading}
             <Button
               variant="ghost2"
               size="icon"

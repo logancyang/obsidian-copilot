@@ -1096,6 +1096,18 @@ describe("agentMode", () => {
     });
   });
 
+  describe("copilotHomeFeatures.useChatsSidebarHidden()", () => {
+    it("reads whether the Chats sidebar was hidden, which setChatsSidebarHidden saves (https://github.com/Brevilabs/obsidian-copilot-private/issues/1184)", () => {
+      mockSettings = { ...mockSettings, chatsSidebarHidden: false };
+      copilotHomeFeatures.setChatsSidebarHidden(true);
+
+      expect(mockSettings.chatsSidebarHidden).toBe(true);
+      expect(renderHook(() => copilotHomeFeatures.useChatsSidebarHidden()).result.current).toBe(
+        true
+      );
+    });
+  });
+
   describe("startCustomAgentChat()", () => {
     function startWith(model: { baseModelId: string; effort: string | null } | null) {
       const manager = {

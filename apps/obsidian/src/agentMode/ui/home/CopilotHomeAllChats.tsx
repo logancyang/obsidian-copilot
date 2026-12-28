@@ -36,15 +36,18 @@ interface CopilotHomePageHeaderProps {
   title: string;
   backRef: React.Ref<HTMLButtonElement>;
   onBack: () => void;
+  leading?: React.ReactNode;
 }
 
 export function CopilotHomePageHeader({
   title,
   backRef,
   onBack,
+  leading,
 }: CopilotHomePageHeaderProps): React.ReactElement {
   return (
     <div className={cn(CHAT_HEADER_CLASS, "tw-gap-1.5")}>
+      {leading}
       <Button
         ref={backRef}
         variant="ghost2"

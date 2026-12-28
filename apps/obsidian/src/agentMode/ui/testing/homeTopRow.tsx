@@ -12,13 +12,15 @@ export function homeHeader(
     <RelevantNotesListButton onOpenPane={() => {}} container={null}>
       {null}
     </RelevantNotesListButton>
-  )
+  ),
+  leading?: React.ReactNode
 ): React.ReactElement {
   return (
     <AgentChatHeader
       onOpenCopilotSearch={() => {}}
       onOpenSettings={() => {}}
       actions={relevantNotes}
+      leading={leading}
     />
   );
 }

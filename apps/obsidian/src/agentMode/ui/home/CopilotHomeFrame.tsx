@@ -1,5 +1,7 @@
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import React, { useId } from "react";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import React, { forwardRef, useId } from "react";
 
 export interface CopilotHomeFrameProps {
   header: React.ReactNode;
@@ -35,23 +37,50 @@ export function CopilotHomeFrame({
   );
 }
 
+interface ChatsSidebarToggleProps {
+  shown: boolean;
+  onToggle: () => void;
+}
+
+export const ChatsSidebarToggle = forwardRef<HTMLButtonElement, ChatsSidebarToggleProps>(
+  function ChatsSidebarToggle({ shown, onToggle }, ref) {
+    const Icon = shown ? PanelLeftClose : PanelLeftOpen;
+    return (
+      <Button
+        ref={ref}
+        variant="ghost2"
+        size="icon"
+        aria-label={shown ? "Hide chats sidebar" : "Show chats sidebar"}
+        className={TOP_LINE_BUTTON}
+        onClick={onToggle}
+      >
+        <Icon className="tw-size-4" />
+      </Button>
+    );
+  }
+);
+
 interface CopilotHomeSidebarProps {
+  toggle: React.ReactNode;
   children: React.ReactNode;
 }
 
-export function CopilotHomeSidebar({ children }: CopilotHomeSidebarProps): React.ReactElement {
+export function CopilotHomeSidebar({
+  toggle,
+  children,
+}: CopilotHomeSidebarProps): React.ReactElement {
   const headingId = useId();
   return (
     <nav
       aria-labelledby={headingId}
       className="tw-flex tw-w-64 tw-shrink-0 tw-flex-col tw-border-0 tw-border-r tw-border-solid tw-border-border tw-bg-secondary"
     >
-      <h2
-        id={headingId}
-        className="tw-m-0 tw-flex tw-h-[42px] tw-shrink-0 tw-items-center tw-px-4 tw-text-ui-small tw-font-semibold tw-text-muted"
-      >
-        Chats
-      </h2>
+      <div className="tw-flex tw-h-[42px] tw-shrink-0 tw-items-center tw-gap-1 tw-px-2">
+        {toggle}
+        <h2 id={headingId} className="tw-m-0 tw-text-ui-small tw-font-semibold tw-text-muted">
+          Chats
+        </h2>
+      </div>
       <div className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col">{children}</div>
     </nav>
   );

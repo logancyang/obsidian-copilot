@@ -7,7 +7,7 @@ import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPo
 import type { ChatReply } from "@/agentMode/session/types";
 import type CopilotPlugin from "@/main";
 import { useChatInput } from "@/context/ChatInputContext";
-import { setSettings, useSettingsValue } from "@/settings/model";
+import { getSettings, setSettings, useSettingsValue } from "@/settings/model";
 import { CHAT_TABS_STORAGE_KEY } from "@/agentMode/ui/home/chatTabs";
 import { installRadixMenuPolyfills } from "@/agentMode/ui/testing/radixMenuPolyfills";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
@@ -134,6 +134,8 @@ const FEATURES: CopilotHomeFeatures = {
       : { project: undefined, folderPath: undefined },
   useProjectNames: () => ({ "fall-launch": "Fall launch", archived: "Old trip" }),
   useTabManagement: () => useSettingsValue().enableTabManagement,
+  useChatsSidebarHidden: () => useSettingsValue().chatsSidebarHidden,
+  setChatsSidebarHidden: (hidden) => setSettings({ chatsSidebarHidden: hidden }),
   useChatTabsOnboarding: () => mockShowChatTabsOnboarding,
 };
 const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
@@ -315,6 +317,7 @@ let resizeObservers: Array<() => void> = [];
 const ISSUE_1146 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1146";
 const ISSUE_1162 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1162";
 const ISSUE_1182 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1182";
+const ISSUE_1184 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1184";
 
 function allChatsLink(): HTMLElement {
   return screen.getByRole("button", { name: "All chats" });
@@ -428,7 +431,7 @@ describe("CopilotHome", () => {
   });
 
   afterEach(() => {
-    act(() => setSettings({ enableTabManagement: false }));
+    act(() => setSettings({ enableTabManagement: false, chatsSidebarHidden: false }));
     jest.useRealTimers();
     window.IntersectionObserver = RealIntersectionObserver;
     delete (window as { ResizeObserver?: unknown }).ResizeObserver;
@@ -872,6 +875,54 @@ describe("CopilotHome", () => {
       resizePane(800, 879);
       expect(chatsSidebar()).toBeNull();
       expect(screen.getByText("Move search to Q2.")).toBeTruthy();
+    });
+
+    it(`hides the Chats sidebar from the button at its left, leaving Show chats sidebar first in the home's top row with the keyboard on it, the chats back under the input and the choice saved, and shows it again from there (${ISSUE_1184})`, () => {
+      HISTORY.chatHistoryItems = [
+        listedChat({
+          ...repliedChat("chats/read.md", "Roadmap", NOW - HOUR),
+          reply: { kind: "reply", text: "Move search to Q2.", images: [] },
+        }),
+      ];
+      paneWidth = 880;
+      renderHome(false);
+
+      const hide = within(chatsSidebar()!).getByRole("button", { name: "Hide chats sidebar" });
+      expect(screen.queryByRole("button", { name: "Show chats sidebar" })).toBeNull();
+      fireEvent.click(hide);
+
+      expect(chatsSidebar()).toBeNull();
+      expect(getSettings().chatsSidebarHidden).toBe(true);
+      expect(screen.getByText("Move search to Q2.")).toBeTruthy();
+      const show = screen.getByRole("button", { name: "Show chats sidebar" });
+      expect(homeHeader().firstElementChild).toBe(show);
+      expect(document.activeElement).toBe(show);
+
+      fireEvent.click(allChatsLink());
+      expect(backButton().previousElementSibling).toBe(
+        screen.getByRole("button", { name: "Show chats sidebar" })
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Show chats sidebar" }));
+
+      expect(getSettings().chatsSidebarHidden).toBe(false);
+      expect(document.activeElement).toBe(
+        within(chatsSidebar()!).getByRole("button", { name: "Hide chats sidebar" })
+      );
+      expect(screen.queryByRole("button", { name: "Show chats sidebar" })).toBeNull();
+    });
+
+    it(`starts with the Chats sidebar hidden on a wide pane once it was hidden, and offers no sidebar button on a pane narrower than 880px (${ISSUE_1184})`, () => {
+      HISTORY.chatHistoryItems = [listedChat({ id: "chats/launch.md", title: "Launch plan" })];
+      act(() => setSettings({ chatsSidebarHidden: true }));
+      paneWidth = 1200;
+      renderHome(false);
+
+      expect(chatsSidebar()).toBeNull();
+      expect(screen.getByRole("button", { name: "Show chats sidebar" })).toBeTruthy();
+
+      resizePane(800, 879);
+      expect(screen.queryByRole("button", { name: "Show chats sidebar" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Hide chats sidebar" })).toBeNull();
     });
 
     it(`shows no Chats sidebar on a wide pane until the chats are known, nor on a home with no chats, and keeps All chats under the input when every chat is archived (${ISSUE_1182})`, () => {
@@ -1476,6 +1527,28 @@ describe("CopilotHome", () => {
 
       fireEvent.click(sidebar.getByRole("button", { name: /Meeting notes/ }));
       expect(mockOpenChat).toHaveBeenCalledWith("chats/notes.md");
+    });
+
+    it(`in a chat on a pane 880px or wider with the Chats sidebar hidden, puts Show chats sidebar before Back in the top bar, or first in the chat tabs strip, with Chats back in the bar (${ISSUE_1184})`, () => {
+      listOtherChats();
+      act(() => setSettings({ chatsSidebarHidden: true }));
+      paneWidth = 1200;
+      renderHome(true);
+
+      expect(chatsSidebar()).toBeNull();
+      expect(screen.getByRole("button", { name: /^Chats/ })).toBeTruthy();
+      expect(backButton().previousElementSibling).toBe(
+        screen.getByRole("button", { name: "Show chats sidebar" })
+      );
+
+      enableTabs(true);
+      const show = screen.getByRole("button", { name: "Show chats sidebar" });
+      expect(
+        show.compareDocumentPosition(screen.getAllByRole("tab")[0]) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+      fireEvent.click(show);
+      expect(within(chatsSidebar()!).getByRole("button", { current: true })).toBeTruthy();
     });
 
     it(`keeps chats needing the user compact below 600px (${ISSUE_1136})`, async () => {

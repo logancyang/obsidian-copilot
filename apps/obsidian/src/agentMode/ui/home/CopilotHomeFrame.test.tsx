@@ -1,4 +1,5 @@
 import {
+  ChatsSidebarToggle,
   CopilotHomeFrame,
   CopilotHomeGreeting,
   CopilotHomeLayout,
@@ -69,7 +70,7 @@ describe("CopilotHomeFrame", () => {
   describe("CopilotHomeSidebar()", () => {
     it("is a 256px navigation named by its Chats heading, on the sidebar background with a border on its right, holding the list it is given under the heading (https://github.com/Brevilabs/obsidian-copilot-private/issues/1182)", () => {
       render(
-        <CopilotHomeSidebar>
+        <CopilotHomeSidebar toggle={<button type="button">Hide chats sidebar</button>}>
           <button type="button">Launch plan</button>
         </CopilotHomeSidebar>
       );
@@ -84,6 +85,31 @@ describe("CopilotHomeFrame", () => {
           .compareDocumentPosition(screen.getByRole("button", { name: "Launch plan" })) &
           Node.DOCUMENT_POSITION_FOLLOWING
       ).toBeTruthy();
+    });
+
+    it("puts the toggle it is given before the Chats heading (https://github.com/Brevilabs/obsidian-copilot-private/issues/1184)", () => {
+      render(
+        <CopilotHomeSidebar toggle={<button type="button">Hide chats sidebar</button>}>
+          <div />
+        </CopilotHomeSidebar>
+      );
+
+      expect(screen.getByRole("heading", { name: "Chats" }).previousElementSibling).toBe(
+        screen.getByRole("button", { name: "Hide chats sidebar" })
+      );
+    });
+  });
+
+  describe("ChatsSidebarToggle()", () => {
+    it("is Hide chats sidebar while the sidebar shows and Show chats sidebar while it is hidden, calling the handler it is given when pressed (https://github.com/Brevilabs/obsidian-copilot-private/issues/1184)", () => {
+      const onToggle = jest.fn();
+      const { rerender } = render(<ChatsSidebarToggle shown onToggle={onToggle} />);
+
+      fireEvent.click(screen.getByRole("button", { name: "Hide chats sidebar" }));
+      rerender(<ChatsSidebarToggle shown={false} onToggle={onToggle} />);
+      fireEvent.click(screen.getByRole("button", { name: "Show chats sidebar" }));
+
+      expect(onToggle).toHaveBeenCalledTimes(2);
     });
   });
 

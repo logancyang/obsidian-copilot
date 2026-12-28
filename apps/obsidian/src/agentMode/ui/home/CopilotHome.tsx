@@ -23,6 +23,7 @@ import {
   useHomeChatFilter,
 } from "@/agentMode/ui/home/CopilotHomeFilter";
 import {
+  ChatsSidebarToggle,
   CopilotHomeFrame,
   CopilotHomeLayout,
   CopilotHomeSidebar,
@@ -128,6 +129,8 @@ export interface CopilotHomeFeatures {
   };
   useProjectNames: () => Readonly<Record<string, string>>;
   useTabManagement: () => boolean;
+  useChatsSidebarHidden: () => boolean;
+  setChatsSidebarHidden: (hidden: boolean) => void;
   useChatTabsOnboarding: () => (() => void) | null;
   teammateTitle: (teammate: Teammate) => string;
 }
@@ -215,6 +218,8 @@ function CopilotHomeInternal({
     useProject,
     useProjectNames,
     useTabManagement,
+    useChatsSidebarHidden,
+    setChatsSidebarHidden,
     useChatTabsOnboarding,
     teammateTitle,
   },
@@ -402,7 +407,30 @@ function CopilotHomeInternal({
   // A wide pane lists the chats beside the home and the chat instead of under the input or behind Chats; with only
   // archived chats there is nothing to list, so All chats stays under the input.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1182
-  const sidebar = wide && listsChats && chatHistoryItems.length > 0;
+  const sidebarFits = wide && listsChats && chatHistoryItems.length > 0;
+  const chatsSidebarHidden = useChatsSidebarHidden();
+  const sidebar = sidebarFits && !chatsSidebarHidden;
+  const sidebarToggledRef = useRef(false);
+  // Hiding or showing the sidebar removes the button just pressed, so the keyboard moves to the one that replaces it.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1184
+  const focusMovedToggle = useCallback((button: HTMLButtonElement | null) => {
+    if (!button || !sidebarToggledRef.current) return;
+    sidebarToggledRef.current = false;
+    button.focus();
+  }, []);
+  const sidebarToggle = sidebarFits && (
+    <ChatsSidebarToggle
+      ref={focusMovedToggle}
+      shown={sidebar}
+      onToggle={() => {
+        sidebarToggledRef.current = true;
+        setChatsSidebarHidden(sidebar);
+      }}
+    />
+  );
+  // A hidden sidebar leaves its toggle at the left end of the bar above the pane.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1184
+  const barToggle = !sidebar && sidebarToggle;
   const openTeammate = profile.openLocked ?? profile.open;
   const { closeSession } = history;
   const [chatId] = chatIds;
@@ -600,7 +628,13 @@ function CopilotHomeInternal({
   return (
     <CopilotHomeFrame
       rootRef={setRootEl}
-      sidebar={sidebar && <CopilotHomeSidebar>{chatsList(() => {}, true)}</CopilotHomeSidebar>}
+      sidebar={
+        sidebar && (
+          <CopilotHomeSidebar toggle={sidebarToggle}>
+            {chatsList(() => {}, true)}
+          </CopilotHomeSidebar>
+        )
+      }
       header={
         isLanding && (
           <>
@@ -609,12 +643,14 @@ function CopilotHomeInternal({
                 onOpenCopilotSearch={openSearch}
                 onOpenSettings={openSettings}
                 actions={relevantNotes}
+                leading={barToggle}
               />
             ) : (
               <CopilotHomePageHeader
                 title={view === "all" ? "All chats" : "Archive"}
                 backRef={backRef}
                 onBack={goBack}
+                leading={barToggle}
               />
             )}
             <CopilotChatTabs
@@ -644,6 +680,7 @@ function CopilotHomeInternal({
             title={view === "all" ? "All chats" : "Archive"}
             backRef={backRef}
             onBack={goBack}
+            leading={barToggle}
           />
           <div className="tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-px-2">
             {allChatsPage(null)}
@@ -696,6 +733,7 @@ function CopilotHomeInternal({
                 onClose={(key) => closeTab(key, () => void startNewChat())}
                 onRename={renameTab}
                 onNewChat={() => void startNewChat()}
+                leading={barToggle}
               />
             ) : (
               // A chat link or command swaps the chat without a pick from the list, so each chat gets a fresh bar with its list closed.
@@ -710,6 +748,7 @@ function CopilotHomeInternal({
                 needYouCount={others.needYou.length}
                 othersRunning={others.anyRunning}
                 chats={sidebar ? undefined : (closeList) => chatsList(closeList, oneLine)}
+                leading={barToggle}
               />
             ))
           }

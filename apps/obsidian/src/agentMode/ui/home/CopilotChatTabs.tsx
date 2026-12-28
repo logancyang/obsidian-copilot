@@ -35,6 +35,7 @@ export interface CopilotChatTabsProps {
   onClose: (key: string) => void;
   onRename: (key: string, title: string) => void;
   onNewChat?: () => void;
+  leading?: React.ReactNode;
 }
 
 const TAB_GAP_PX = 4;
@@ -50,6 +51,7 @@ export function CopilotChatTabs({
   onClose,
   onRename,
   onNewChat,
+  leading,
 }: CopilotChatTabsProps): React.ReactElement | null {
   const [renamingKey, setRenamingKey] = React.useState<string | null>(null);
   const stripRef = React.useRef<HTMLDivElement | null>(null);
@@ -87,6 +89,7 @@ export function CopilotChatTabs({
 
   return (
     <div className="tw-flex tw-w-full tw-shrink-0 tw-items-stretch">
+      {leading && <div className="tw-flex tw-shrink-0 tw-items-center tw-pl-2">{leading}</div>}
       <div
         ref={stripRef}
         className="tw-relative tw-flex tw-min-w-0 tw-flex-1 tw-items-stretch tw-gap-1 tw-overflow-hidden tw-px-2"
