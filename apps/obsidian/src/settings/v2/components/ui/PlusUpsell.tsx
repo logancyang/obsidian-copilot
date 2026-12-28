@@ -49,8 +49,8 @@ export function PlusUpsell({
           className="tw-text-accent"
         >
           Miyo
-        </a>
-        , our free desktop app, to find notes by meaning.
+        </a>{" "}
+        to find notes by meaning.
       </div>
       <Button className="tw-self-start" onClick={onSeePlans}>
         Upgrade to Plus <ExternalLink className="tw-size-4" />
@@ -59,8 +59,10 @@ export function PlusUpsell({
         {isEnteringKey || hasInactiveKey ? (
           keyField
         ) : (
-          <div className="tw-flex tw-flex-wrap tw-items-center tw-gap-1 tw-text-sm tw-text-muted">
-            License keys come with paid plans.
+          <div className="tw-text-sm tw-text-muted">
+            <div>You don&apos;t need a license key to use the free features.</div>
+            <div>Get a license key by upgrading to a paid plan.</div>
+            Already have one?{" "}
             <Button
               variant="ghost2"
               size="fit"

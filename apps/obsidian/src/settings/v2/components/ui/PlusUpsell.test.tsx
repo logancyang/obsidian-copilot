@@ -49,6 +49,10 @@ describe("PlusUpsell", () => {
       );
 
       expect(screen.queryByText("key field")).toBeNull();
+      expect(
+        screen.getByText("You don't need a license key to use the free features.")
+      ).toBeTruthy();
+      expect(screen.getByText("Get a license key by upgrading to a paid plan.")).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: "Enter a key" }));
       expect(screen.getByText("key field")).toBeTruthy();
     });
