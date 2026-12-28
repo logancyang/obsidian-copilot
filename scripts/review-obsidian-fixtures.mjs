@@ -11,7 +11,7 @@ import {
 } from "./review-obsidian-package.mjs";
 
 const repositoryRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const reviewSourceRoots = ["src", "dev/gallery"];
+const reviewSourceRoots = ["apps/obsidian/src", "packages", "dev/gallery"];
 const reviewSourceExtensions = new Set([".cjs", ".js", ".jsx", ".mjs", ".ts", ".tsx"]);
 
 const invalidSourceFixture = `import "node:fs";
@@ -144,15 +144,23 @@ async function main() {
     await expectOutsideTypeAwareScope(target);
   }
 
-  const invalidSourceResult = await lintSourceFixture(invalidSourceFixture, "src/utils.ts");
-  assert(invalidSourceResult.errorCount > 0, "ESLint accepted its invalid source fixture");
-  expectEslintRules(invalidSourceResult, [
-    "obsidianmd/no-nodejs-modules",
-    "copilot/no-direct-node-imports",
-    "no-restricted-globals",
-    "eslint-comments/require-description",
-    "eslint-comments/no-restricted-disable",
-  ]);
+  const invalidSourceResult = await lintSourceFixture(
+    invalidSourceFixture,
+    "apps/obsidian/src/utils.ts"
+  );
+  for (const result of [
+    invalidSourceResult,
+    await lintSourceFixture(invalidSourceFixture, "packages/core/src/index.ts"),
+  ]) {
+    assert(result.errorCount > 0, "ESLint accepted its invalid source fixture");
+    expectEslintRules(result, [
+      "obsidianmd/no-nodejs-modules",
+      "copilot/no-direct-node-imports",
+      "no-restricted-globals",
+      "eslint-comments/require-description",
+      "eslint-comments/no-restricted-disable",
+    ]);
+  }
   assert(
     ["node:fs", "node:util", "path", "node:os"].every((moduleName) =>
       invalidSourceResult.messages.some(
@@ -164,7 +172,10 @@ async function main() {
     ),
     "direct Node access guidance did not cover imports, re-exports, and require() calls"
   );
-  const validNodeBoundaryResult = await lintSourceFixture(validNodeBoundaryFixture, "src/utils.ts");
+  const validNodeBoundaryResult = await lintSourceFixture(
+    validNodeBoundaryFixture,
+    "apps/obsidian/src/utils.ts"
+  );
   assert(
     validNodeBoundaryResult.messages.every(
       (message) => message.ruleId !== "copilot/no-direct-node-imports"
@@ -183,7 +194,7 @@ async function main() {
     "// Explains the next line\nexport const a = 1; // https://github.com/o/r/issues/1",
   ];
   for (const code of issuelessComments) {
-    const result = await lintSourceFixture(code, "src/utils.ts");
+    const result = await lintSourceFixture(code, "apps/obsidian/src/utils.ts");
     assert(
       result.messages.some((message) => message.ruleId === "copilot/issue-linked-comments"),
       `issue-less comment was accepted: ${code}`
@@ -198,7 +209,7 @@ async function main() {
     "/* global activeWindow */\nexport const a = 1;",
   ];
   for (const code of allowedComments) {
-    const result = await lintSourceFixture(code, "src/utils.ts");
+    const result = await lintSourceFixture(code, "apps/obsidian/src/utils.ts");
     assert(
       result.messages.every(
         (message) => !["copilot/issue-linked-comments", "no-empty"].includes(message.ruleId)
@@ -206,9 +217,51 @@ async function main() {
       `issue-linked comment or tool directive was rejected: ${code}`
     );
   }
+  const tooltipRule = "copilot/tooltips-only-on-icon-controls";
+  const rejectedTooltips = [
+    'export const A = () => <div aria-label="Panel">Body</div>;',
+    'export const A = () => <span title="Full name">Name</span>;',
+    'export const A = () => <button type="button" aria-label="Save">Save</button>;',
+    'import { Button } from "@/components/ui/button";\nexport const A = () => <Button title="Run">{"Run"}</Button>;',
+    'import { Lock } from "lucide-react";\nexport const A = () => <Lock aria-label="Locked" />;',
+    'import { Input } from "@/components/ui/input";\nexport const A = () => <Input aria-label="Name" />;',
+    'export const A = () => <input type="text" title="Name" />;',
+    'export const A = () => <div className="tw-flex tw-min-w-0" title="Full name"><span className="tw-truncate">Name</span></div>;',
+    'export const A = () => <button type="button" title="Save"><span>Save</span></button>;',
+    'export const A = () => <button type="button" aria-label="Save"><>{"Save"}</></button>;',
+    'import { X } from "lucide-react";\nexport const A = () => <button type="button" aria-label="Close" title="Close"><X /></button>;',
+    'import { X } from "lucide-react";\nexport const A = () => <button type="button" title="Close"><X /></button>;',
+  ];
+  for (const code of rejectedTooltips) {
+    const result = await lintSourceFixture(code, "apps/obsidian/src/components/ui/button.tsx");
+    assert(
+      result.messages.some(
+        (message) => message.ruleId === tooltipRule && message.message.includes("icon-only")
+      ),
+      `hover tooltip outside an icon-only control was accepted: ${code}`
+    );
+  }
+  const allowedTooltips = [
+    'import { X } from "lucide-react";\nexport const A = () => <button type="button" aria-label="Close"><X /></button>;',
+    'export const A = () => <div role="button" tabIndex={0} aria-label="Enable"><svg /></div>;',
+    'export const A = () => <div role={"button"} tabIndex={0} aria-label="Close"><svg /></div>;',
+    'export const A = () => <button type="button" aria-label="Close"><svg /><span className="tw-sr-only">Close</span></button>;',
+    'export const A = () => <button type="button" aria-label="Dismiss"><span aria-hidden="true">×</span></button>;',
+    'export const A = () => <input type="checkbox" aria-label="Select row" />;',
+    'const Card = (props: { title: string }) => <div>{props.title}</div>;\nexport const A = () => <Card title="Model" />;',
+    'export const A = () => <span className="tw-min-w-0 tw-truncate" title="Full name">Name</span>;',
+    'import { cn } from "@/lib/utils";\nexport const A = (props: { muted: boolean }) => <div className={cn("tw-truncate", props.muted && "tw-text-muted")} aria-label="Full name">Name</div>;',
+  ];
+  for (const code of allowedTooltips) {
+    const result = await lintSourceFixture(code, "apps/obsidian/src/components/ui/button.tsx");
+    assert(
+      result.messages.every((message) => message.ruleId !== tooltipRule),
+      `icon-only control or non-DOM title prop was rejected: ${code}`
+    );
+  }
   const emptyCatchResult = await lintSourceFixture(
     "export function parse(text: string): unknown {\n  try {\n    return JSON.parse(text);\n  } catch {}\n  return undefined;\n}",
-    "src/utils.ts"
+    "apps/obsidian/src/utils.ts"
   );
   assert(
     emptyCatchResult.messages.some(
@@ -227,7 +280,7 @@ async function main() {
     'const { ["sessionStorage"]: storage } = globalThis; void storage',
   ];
   for (const access of browserStorageAccesses) {
-    const result = await lintSourceFixture(`${access};`, "src/utils.ts");
+    const result = await lintSourceFixture(`${access};`, "apps/obsidian/src/utils.ts");
     assert(
       result.messages.some(
         (message) =>
@@ -244,7 +297,7 @@ export function savePreference(app: App): unknown {
   app.saveLocalStorage("key", "value");
   return app.loadLocalStorage("key");
 }`,
-    "src/utils.ts"
+    "apps/obsidian/src/utils.ts"
   );
   assert(
     !vaultStorageResult.messages.some((message) =>
@@ -265,7 +318,7 @@ export function savePreference(app: App): unknown {
       resolve(repositoryRoot, "node_modules/stylelint/bin/stylelint.mjs"),
       "--stdin",
       "--stdin-filename",
-      "src/review-fixtures/invalid-review.css",
+      "apps/obsidian/src/review-fixtures/invalid-review.css",
       "--config",
       "stylelint.config.mjs",
       "--max-warnings",
@@ -280,7 +333,7 @@ export function savePreference(app: App): unknown {
       resolve(repositoryRoot, "node_modules/stylelint/bin/stylelint.mjs"),
       "--stdin",
       "--stdin-filename",
-      "src/review-fixtures/invalid-review.css",
+      "apps/obsidian/src/review-fixtures/invalid-review.css",
       "--config",
       "stylelint.config.mjs",
     ],
@@ -293,7 +346,7 @@ export function savePreference(app: App): unknown {
       resolve(repositoryRoot, "node_modules/stylelint/bin/stylelint.mjs"),
       "--stdin",
       "--stdin-filename",
-      "src/review-fixtures/invalid-review-error.css",
+      "apps/obsidian/src/review-fixtures/invalid-review-error.css",
       "--config",
       "stylelint.config.mjs",
     ],

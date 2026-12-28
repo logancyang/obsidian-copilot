@@ -1,5 +1,237 @@
 # Release Notes
 
+# v4.2.0 - Teammates & Connectors Now in Plus; Copilot Search & a New Home
+
+[![Demo video: Obsidian Copilot 4.2.0: New Home, Teammates & Connectors for Plus Subscribers](https://images.brevilabs.com/newsletters/copilot-releases/4.2.0/github-thumbnail-3ad40361.png)](https://youtube.com/shorts/JRV1t5h2_gw)
+
+All our Supporter previews are graduating. **Copilot Teammates** and **Connectors** are moving to **Plus**. Ask Venkat, your project management teammate, to prepare your weekly review using your notes and upcoming Todoist tasks. ([#4954](https://github.com/logancyang/obsidian-copilot/pull/4954), [#4958](https://github.com/logancyang/obsidian-copilot/pull/4958), @zeroliu)
+
+**Copilot Navigator has become the new home for Copilot Chat. It’s free for everyone.** On desktop, **Copilot search** is also free, with optional **AI boost** for Plus.
+
+## 🏠 The new Copilot home
+
+When you come back to five conversations, you shouldn’t have to open all five to see who’s waiting for you. We’ve redesigned the whole Copilot home so you can manage your chats in one place.
+
+Chats that need your attention now sit in the middle of the home screen, so you can catch up on unread replies, answer questions and review approval requests. Your pinned and recent chats are right below.
+
+![Venkat has a weekly review request in the message box. Two chats need you, with Pinned and Recent chats and their last replies below.](https://images.brevilabs.com/newsletters/copilot-releases/4.2.0/home-09823467.png)
+
+If you use Copilot Teammates, you can choose who to work with above the message box and set a favorite as your default. ([#4927](https://github.com/logancyang/obsidian-copilot/pull/4927), [#4912](https://github.com/logancyang/obsidian-copilot/pull/4912), [#4913](https://github.com/logancyang/obsidian-copilot/pull/4913), @zeroliu)
+
+You can also switch chats without going back home. Open **Chats** at the top of any conversation to see what else needs you and jump straight to another chat. For older conversations, filter **All chats** by project or teammate. ([#4963](https://github.com/logancyang/obsidian-copilot/pull/4963), [#4938](https://github.com/logancyang/obsidian-copilot/pull/4938), [#4940](https://github.com/logancyang/obsidian-copilot/pull/4940), [#4924](https://github.com/logancyang/obsidian-copilot/pull/4924), [#4917](https://github.com/logancyang/obsidian-copilot/pull/4917), @zeroliu)
+
+![The Chats switcher is open over a kitchen renovation chat. A Kyoto restaurants reply needs you, with a pinned itinerary and recent chats showing their last replies below.](https://images.brevilabs.com/newsletters/copilot-releases/4.2.0/switcher-1b55abd5.png)
+
+## 🔍 Copilot search
+
+You remember a tip about beating the crowds in Kyoto. Was it in a note or a chat? With **Copilot search**, you can now find a note, a chat, a project or a teammate in one place.
+
+On desktop, click the **magnifying glass** at the top right of the Copilot Chat home screen, or run **Open Copilot search** from the command palette.
+
+![The magnifying glass at the top right of Copilot Chat home shows the Open Copilot search tooltip.](https://images.brevilabs.com/newsletters/copilot-releases/4.2.0/entry-df40bd0d.png)
+
+Search for “Kyoto” and you can spot the tip right in the preview, alongside matching notes and chats. ([#4937](https://github.com/logancyang/obsidian-copilot/pull/4937), [#4948](https://github.com/logancyang/obsidian-copilot/pull/4948), [#4964](https://github.com/logancyang/obsidian-copilot/pull/4964), [#4968](https://github.com/logancyang/obsidian-copilot/pull/4968), @zeroliu)
+
+![A search for Kyoto shows notes and chats beside a preview of a spring itinerary with cherry blossoms, a pagoda and a tip for visiting the Philosopher’s Path.](https://images.brevilabs.com/newsletters/copilot-releases/4.2.0/search-a4a580ef.png)
+
+Copilot searches file names and the text of Markdown notes on your device. With Miyo installed and connected, you can also find notes by meaning, even when you can’t remember the exact words.
+
+### AI boost for Copilot Plus
+
+With Copilot Plus, you can turn on **AI boost** for your Miyo searches to bring the most relevant notes to the top and see how closely each one matches. ([#4931](https://github.com/logancyang/obsidian-copilot/pull/4931), [#4964](https://github.com/logancyang/obsidian-copilot/pull/4964), [#4975](https://github.com/logancyang/obsidian-copilot/pull/4975), [#4976](https://github.com/logancyang/obsidian-copilot/pull/4976), @zeroliu)
+
+![The AI boost dialog shows Release dates moving to the top for the question “When do we launch?” and explains what Brevilabs receives for scoring and that it does not retain the data.](https://images.brevilabs.com/newsletters/copilot-releases/4.2.0/boost-95f99f43.png)
+
+## ✨ Enhancements
+
+- Press **Cmd+F** on Mac or **Ctrl+F** on Windows and Linux to open **Find in chat**. Use **Enter** and **Shift+Enter** to move between matches, even in older messages. ([#4869](https://github.com/logancyang/obsidian-copilot/pull/4869), @zeroliu)
+  ![Find in chat shows 1 of 6 for Stonecraft. The current match is orange and the next one is yellow.](https://images.brevilabs.com/newsletters/copilot-releases/4.2.0/find-9b5f3c50.png)
+- Select text in a **Live Preview table** or a **PDF** and choose **Add to chat** to comment on it. Click the quote in chat to jump back to the highlighted passage and edit your comment. ([#4898](https://github.com/logancyang/obsidian-copilot/pull/4898), [#4942](https://github.com/logancyang/obsidian-copilot/pull/4942), [#4896](https://github.com/logancyang/obsidian-copilot/pull/4896), [#4944](https://github.com/logancyang/obsidian-copilot/pull/4944), @zeroliu)
+  ![The comment “Backsplash included?” appears on the $6,400 table cell and in the chat input.](https://images.brevilabs.com/newsletters/copilot-releases/4.2.0/table-245d79d3.png)
+  ![The comment “How much extra?” points to the highlighted PDF line “Backsplash quoted separately.” Both comments are ready in chat.](https://images.brevilabs.com/newsletters/copilot-releases/4.2.0/pdf-18c9234f.png)
+- You can also comment on LaTeX source by selecting a line in a `.tex` file in **LaTeX Live** and choosing **Add to chat**. ([#4897](https://github.com/logancyang/obsidian-copilot/pull/4897), @zeroliu)
+  ![Add to chat above the selected budget formula in a LaTeX Live source file.](https://images.brevilabs.com/newsletters/copilot-releases/4.2.0/latex-0818fea5.png)
+- You can now turn on **GPT-6.3 Astra** in the model settings for Codex. ([#4949](https://github.com/logancyang/obsidian-copilot/pull/4949), @zeroliu)
+- Copilot asks before stopping work when you archive an active chat. A late reply won’t bring it back out of the archive. ([#4961](https://github.com/logancyang/obsidian-copilot/pull/4961), @zeroliu)
+- Prefer chat tabs? Turn on **Enable tab management** in Copilot settings → **Advanced** to keep a tab for each chat you open. ([#4984](https://github.com/logancyang/obsidian-copilot/pull/4984), @zeroliu)
+
+## 🛠️ Bug Fixes
+
+- You can open links in a reply while the agent is still writing it. ([#4951](https://github.com/logancyang/obsidian-copilot/pull/4951), @zeroliu)
+- When you change a teammate’s model, it will take effect immediately in the next task. ([#4966](https://github.com/logancyang/obsidian-copilot/pull/4966), @zeroliu)
+- The Claude Code models you turn on stay selected when Claude changes which version a name points to. ([#4962](https://github.com/logancyang/obsidian-copilot/pull/4962), @zeroliu)
+- Quoted passages in notes and chat replies are easier to see in dark mode. ([#4900](https://github.com/logancyang/obsidian-copilot/pull/4900), @zeroliu)
+
+## ⚠️ Compatibility Notes
+
+- **AI boost** is off by default, even if you used the preview. Turning it on sends your search and [details and excerpts from matching notes](https://docs.obsidiancopilot.com/copilot-search/#what-gets-shared) to Brevilabs for ranking. ([#4964](https://github.com/logancyang/obsidian-copilot/pull/4964), @zeroliu)
+- If Copilot installed Codex for you, it updates the Codex adapter to 2.14.1 automatically. Your own installation stays as it is. ([#4949](https://github.com/logancyang/obsidian-copilot/pull/4949), @zeroliu)
+- Copilot now reads the context size reported by each **Ollama** model. If you added Ollama before this update, re-add it using the Ollama template to get the correct size. ([#4711](https://github.com/logancyang/obsidian-copilot/pull/4711), @paulosincos)
+
+## 🧰 Troubleshoot
+
+- If models are missing, navigate to Copilot settings -> Models tab and click "Refresh Built-in Models".
+- Please report any issue you see in the member channel!
+
+---
+
+# v4.1.2 - Comments on notes, Copilot search, Activity view
+
+[![Demo video: Obsidian Copilot 4.1.2: Comment on Notes, Copilot Search, Activity View](https://images.brevilabs.com/newsletters/copilot-releases/4.1.2/wyneKfQhtas-horizontal-addf9caf.png)](https://www.youtube.com/shorts/wyneKfQhtas)
+
+Talking to an agent about part of a note used to mean copying the text and pasting it into the message box. Now you select the passage, choose **Add to chat**, and write your comment right on it. The passage stays highlighted in your note, so you can see what you added and click it to change your comment.
+
+Supporters also get three previews that help you find things faster. **Copilot search** finds a note by what it is about, without waiting on a chat. **Copilot Navigator** now opens right inside the chat, and the new **Activity** view shows which chats need you. Claude and Codex chats also get short titles written by the agent.
+
+## 💬 Comments on notes
+
+Select any passage in a note and choose **Add to chat** on the toolbar with the Copilot logo. Add a comment to say what you want the agent to do with it, or leave it blank. Add as many passages as you need and send them together. Each comment stays next to its passage, so the agent knows exactly which part you mean.
+
+![The Kitchen renovation plan note with three highlighted passages, a comment box open on the Stonecraft quartz quote asking whether the backsplash slab is included, and three matching quote badges above the Copilot message box](https://images.brevilabs.com/newsletters/copilot-releases/4.1.2/A-note-quotes-c68c0df7.png)
+
+Every passage you add stays highlighted in the note until you send. Click a highlight to change its comment, or click its badge in the message box to scroll back to it. Quotes from agent replies work the same way now: the quoted text stays highlighted in the reply, and a click reopens its comment. ([#4844](https://github.com/logancyang/obsidian-copilot/pull/4844), [#4847](https://github.com/logancyang/obsidian-copilot/pull/4847), [#4848](https://github.com/logancyang/obsidian-copilot/pull/4848), [#4849](https://github.com/logancyang/obsidian-copilot/pull/4849), [#4852](https://github.com/logancyang/obsidian-copilot/pull/4852), [#4802](https://github.com/logancyang/obsidian-copilot/pull/4802), [#4892](https://github.com/logancyang/obsidian-copilot/pull/4892), @zeroliu)
+
+## 🧪 Supporter previews
+
+These features are previews for Supporters.
+
+- Find a note by what it is about, even when you don't remember its name. Describe it in **Copilot search**, and AI puts the best matches first, with a preview of each one. Open it from the new search button at the top of Copilot Chat. ([#4771](https://github.com/logancyang/obsidian-copilot/pull/4771), [#4792](https://github.com/logancyang/obsidian-copilot/pull/4792), [#4808](https://github.com/logancyang/obsidian-copilot/pull/4808), [#4810](https://github.com/logancyang/obsidian-copilot/pull/4810), [#4811](https://github.com/logancyang/obsidian-copilot/pull/4811), [#4812](https://github.com/logancyang/obsidian-copilot/pull/4812), [#4862](https://github.com/logancyang/obsidian-copilot/pull/4862), [#4864](https://github.com/logancyang/obsidian-copilot/pull/4864), [#4870](https://github.com/logancyang/obsidian-copilot/pull/4870), [#4875](https://github.com/logancyang/obsidian-copilot/pull/4875), [#4881](https://github.com/logancyang/obsidian-copilot/pull/4881), [#4885](https://github.com/logancyang/obsidian-copilot/pull/4885), [#4890](https://github.com/logancyang/obsidian-copilot/pull/4890), [#4895](https://github.com/logancyang/obsidian-copilot/pull/4895), @zeroliu)
+  ![Copilot search ranks the Renovation budget note first at 84% for "how far over our 38k target is the kitchen", and its preview shows the $48,400 total and the line that it is $10,400 over the $38,000 target.](https://images.brevilabs.com/newsletters/copilot-releases/4.1.2/E-copilot-search-451efd67.png)
+- Every chat is one click away. Copilot Navigator now opens inside Copilot Chat from the button at the top, and your chat tabs stay where they were. ([#4845](https://github.com/logancyang/obsidian-copilot/pull/4845), [#4846](https://github.com/logancyang/obsidian-copilot/pull/4846), [#4886](https://github.com/logancyang/obsidian-copilot/pull/4886), [#4887](https://github.com/logancyang/obsidian-copilot/pull/4887), @zeroliu)
+  ![Copilot Navigator open as a panel inside Copilot Chat with the chat tabs still visible, listing a pinned Kyoto April itinerary chat, a Kitchen renovation project chat, and recent chats with bells on unread ones](https://images.brevilabs.com/newsletters/copilot-releases/4.1.2/C-navigator-bbfae842.png)
+- See which chats need you. Press the bell in the Navigator for **Activity**: each chat is a card with its last reply, its images and the notes it changed, with the latest reply on top. A chat waiting for your approval stays marked until you answer. ([#4747](https://github.com/logancyang/obsidian-copilot/pull/4747), [#4748](https://github.com/logancyang/obsidian-copilot/pull/4748), [#4749](https://github.com/logancyang/obsidian-copilot/pull/4749), [#4752](https://github.com/logancyang/obsidian-copilot/pull/4752), [#4753](https://github.com/logancyang/obsidian-copilot/pull/4753), @zeroliu)
+  ![The Activity view in the Navigator: a Kyoto and Nara packing list chat waiting for approval to edit files, a renovation charts chat with two chart thumbnails and new-file chips, an offsite follow-up checklist chat with file chips, and a kitchen plan review with its last reply](https://images.brevilabs.com/newsletters/copilot-releases/4.1.2/D-activity-f6a99a9b.png)
+
+## ✨ Enhancements
+
+- Claude and Codex chats are named by the agent, such as "Kyoto April itinerary", instead of by your first message cut off mid-sentence. ([#4871](https://github.com/logancyang/obsidian-copilot/pull/4871), @zeroliu)
+  ![A long first message about a Kyoto trip beside the Navigator, where the chat is titled "Kyoto April itinerary" and other Claude and Codex chats have short titles such as "Contractor quotes vs renovation budget" and "Create offsite follow-up checklist"](https://images.brevilabs.com/newsletters/copilot-releases/4.1.2/F-agent-titles-799ec4c9.png)
+- Select cards, groups or connections in a Canvas to attach them to the chat. ([#4797](https://github.com/logancyang/obsidian-copilot/pull/4797), @zeroliu)
+  ![The Kitchen walkthrough canvas with the Order cabinets and Rough-in + inspection cards selected around their "before" connection, and one Selection badge in the Copilot message box](https://images.brevilabs.com/newsletters/copilot-releases/4.1.2/G-canvas-selection-18697ba3.png)
+- One blue dot marks a chat that needs you, in the same corner everywhere: chat tabs, the Navigator button, Home's recent chats and chat history. ([#4880](https://github.com/logancyang/obsidian-copilot/pull/4880), @zeroliu)
+- A chat without a tab shuts down after an hour idle, so its agent stops using memory; open it again to pick up where you left off. ([#4882](https://github.com/logancyang/obsidian-copilot/pull/4882), @zeroliu)
+- Copilot Chat has a header with **Copilot settings** one click away. Inside a project, the project's info, settings and folder sit in one menu under its name. ([#4845](https://github.com/logancyang/obsidian-copilot/pull/4845), @zeroliu)
+- Chats start right away with connectors set up, instead of after 10 to 18 seconds in a vault with a slow service such as Airtable. ([#4806](https://github.com/logancyang/obsidian-copilot/pull/4806), @zeroliu)
+- The first time you turn on Claude or Codex, only the newest model of each line is switched on, and model lists are grouped by line with the newest first. ([#4783](https://github.com/logancyang/obsidian-copilot/pull/4783), [#4785](https://github.com/logancyang/obsidian-copilot/pull/4785), @zeroliu)
+
+## 🛠️ Bug Fixes
+
+- Agents no longer call themselves "Obsidian Copilot" in their replies. ([#4798](https://github.com/logancyang/obsidian-copilot/pull/4798), @zeroliu)
+- **Add to chat** appears for text you select in every popout window, not only the first one open when Obsidian starts. ([#4876](https://github.com/logancyang/obsidian-copilot/pull/4876), @zeroliu)
+- No more extra or double tooltips. Tooltips now appear after a short delay. ([#4817](https://github.com/logancyang/obsidian-copilot/pull/4817), [#4853](https://github.com/logancyang/obsidian-copilot/pull/4853), [#4854](https://github.com/logancyang/obsidian-copilot/pull/4854), [#4859](https://github.com/logancyang/obsidian-copilot/pull/4859), [#4874](https://github.com/logancyang/obsidian-copilot/pull/4874), [#4884](https://github.com/logancyang/obsidian-copilot/pull/4884), @zeroliu)
+- **Add to bookmarks** stays in the chat menu on Obsidian 1.16. ([#4843](https://github.com/logancyang/obsidian-copilot/pull/4843), @zeroliu)
+- Copilot settings open without the tab names flashing over each other, and the tabs fit again when you resize settings in their own window. ([#4873](https://github.com/logancyang/obsidian-copilot/pull/4873), @zeroliu)
+- Notes in your Copilot project folders show up in Miyo results. For a vault you added to Miyo before this release, include the Copilot `projects` folder in Miyo's folder settings. ([#4800](https://github.com/logancyang/obsidian-copilot/pull/4800), @zeroliu)
+
+## ⚠️ Compatibility Notes
+
+- Selecting text in a note no longer attaches it to the chat by itself, in Copilot Chat or Quick Chat. Use **Add to chat** on the selection, in the right-click menu, or as the **Add note selection to chat** command, which keeps your old hotkey; turn the toolbar off in Copilot settings → General → **Note selection toolbar**. ([#4849](https://github.com/logancyang/obsidian-copilot/pull/4849), [#4852](https://github.com/logancyang/obsidian-copilot/pull/4852), @zeroliu)
+- Quick Chat's `@memory` and its conversation memory are gone, so starting a new chat no longer sends your last chat to the model to summarize. Your memory files stay in your vault, and teammates keep their own memory. ([#4801](https://github.com/logancyang/obsidian-copilot/pull/4801), @zeroliu)
+
+## 🧰 Troubleshoot
+
+- If models are missing, navigate to Copilot settings -> Models tab and click "Refresh Built-in Models".
+- Please report any issue you see in the member channel!
+
+---
+
+# v4.1.1 - Quote and comment on chat replies, pin teammates
+
+[![Demo video: Obsidian Copilot 4.1.1: Quote, Comment, Pin Teammates](https://images.brevilabs.com/newsletters/copilot-releases/4.1.1/4.1.1-demo-video-a2a111cc.png)](https://youtube.com/shorts/ttCeLlZ7NZk)
+
+When an agent sends you a long response, or when you want to provide feedback on a specific part of the agent response, you no longer have to copy-paste it manually in the new version. You can select the text you want and add a comment directly on it. Collect as many comments as you need and send them together. Each comment stays attached to its passage, so the agent knows which point you mean.
+
+Your favorite teammates can now stay up front: pin them to the start of the row. Claude chats can also work in your browser with Claude in Chrome, and Miyo stops searching your vault for questions that have nothing to do with your notes.
+
+## ✨ Enhancements
+
+- Reply to exactly the part you mean. Select text in a chat reply and choose **Quote** or **Comment**, and send several at once without typing anything else. A message made only of attached notes or folders sends too. ([#4696](https://github.com/logancyang/obsidian-copilot/pull/4696), [#4695](https://github.com/logancyang/obsidian-copilot/pull/4695), @zeroliu)
+  ![A Copilot Chat with Claude's three-point Lisbon weekend plan, the third point selected with a Quote and Comment popover above it, and a comment badge reading "Go to Sintra instead?" in the empty message box](https://images.brevilabs.com/newsletters/copilot-releases/4.1.1/4.1.1-quote-comment-c0d75f5e.png)
+- Keep the teammates you talk to most up front. **Pin** a teammate from its profile, or right-click its face on the start screen, and it stays right after Copilot in the row and the `@` menu. ([#4683](https://github.com/logancyang/obsidian-copilot/pull/4683), @zeroliu)
+  ![The Copilot start screen with Nora and Leo pinned right after Copilot, a thin divider, then June, Kai and Maya, and a menu with Pin and Edit profile open under Maya's face](https://images.brevilabs.com/newsletters/copilot-releases/4.1.1/4.1.1-pin-teammates-b2258a9e.png)
+- Claude chats can open pages and work in Chrome. Turn on **Claude in Chrome** in Copilot settings → Claude, with the Claude in Chrome extension connected to Claude Code. ([#4691](https://github.com/logancyang/obsidian-copilot/pull/4691), @zeroliu)
+  ![Copilot's Claude settings with Claude in Chrome switched on, described as "Let Claude use your Chrome browser. Requires the Claude in Chrome extension." with a link to the extension, between Show extended thinking and Auto memory](https://images.brevilabs.com/newsletters/copilot-releases/4.1.1/4.1.1-claude-in-chrome-02678c5f.png)
+- Copilot Chat fits in half a sidebar. In a short pane the teammate row folds into one line you can open to switch teammates, so the message box and your recent chats stay in view. ([#4777](https://github.com/logancyang/obsidian-copilot/pull/4777), [#4772](https://github.com/logancyang/obsidian-copilot/pull/4772), @zeroliu)
+- If your Claude or ChatGPT login expires mid-chat, sign in again right from the failed reply. ([#4686](https://github.com/logancyang/obsidian-copilot/pull/4686), @zeroliu)
+- Miyo search stays out of the way when you aren't asking about your notes. ([#4680](https://github.com/logancyang/obsidian-copilot/pull/4680), @zeroliu)
+- Ask an agent to rename a column in a base and the header changes. ([#4678](https://github.com/logancyang/obsidian-copilot/pull/4678), @zeroliu)
+- When an agent cites your notes, it links the section it means, so the link opens the note at that heading. ([#4784](https://github.com/logancyang/obsidian-copilot/pull/4784), @zeroliu)
+- Still told to update an agent after you updated it? The card now reminds you to check for a second, older install and takes you to the path setting. ([#4774](https://github.com/logancyang/obsidian-copilot/pull/4774), @zeroliu)
+
+## 🛠️ Bug Fixes
+
+- If Copilot can't read its settings file when it starts, it no longer replaces your settings with defaults. It tries again, and if the file stays unreadable, it keeps a backup copy and tells you where. ([#4788](https://github.com/logancyang/obsidian-copilot/pull/4788), @zeroliu)
+- OpenCode chats keep Copilot's tools, such as Miyo search, connectors and teammates, after you leave them idle for an hour. ([#4690](https://github.com/logancyang/obsidian-copilot/pull/4690), @zeroliu)
+- Dragging a tab over the Copilot chat moves or splits it again, instead of showing the file drop area. ([#4786](https://github.com/logancyang/obsidian-copilot/pull/4786), @zeroliu)
+- Opening a synced vault on a device without your license key, such as a phone, no longer signs out your other devices. ([#4775](https://github.com/logancyang/obsidian-copilot/pull/4775), @zeroliu)
+- Copilot models you turn off stay off after updates, restarts and syncs. ([#4744](https://github.com/logancyang/obsidian-copilot/pull/4744), @zeroliu)
+- Connectors such as ClickUp and Canva work behind antivirus software or a company proxy, and a connector that can't be reached no longer leaves OpenCode chats stuck loading. ([#4745](https://github.com/logancyang/obsidian-copilot/pull/4745), [#4685](https://github.com/logancyang/obsidian-copilot/pull/4685), @zeroliu)
+- Agents can finish slow Obsidian searches on large vaults, and no longer take a cut-off result for the full answer. ([#4682](https://github.com/logancyang/obsidian-copilot/pull/4682), @zeroliu)
+- Clicking a shape in an Excalidraw drawing adds it to the chat again after you update Copilot from Settings in its own window. ([#4607](https://github.com/logancyang/obsidian-copilot/pull/4607), @zeroliu)
+- The **Report this to the Copilot team?** card no longer asks you to report failures of commands the agent ran on its own. ([#4687](https://github.com/logancyang/obsidian-copilot/pull/4687), @zeroliu)
+
+## 🧰 Troubleshoot
+
+- If models are missing, navigate to Copilot settings -> Models tab and click "Refresh Built-in Models".
+- Please report any issue you see in the member channel!
+
+---
+
+# v4.1.0 - Copilot Teammates
+
+[![Demo video: Copilot Teammates: The First AI Team Built Into Obsidian](https://images.brevilabs.com/newsletters/copilot-plugin/copilot-teammates/teammates-video-play-7008237f.webp)](https://www.youtube.com/watch?v=Ri4YB0qR-Go)
+
+Personal assistant products like Claude Duets, Grok Bot, and OpenAI's Dots each ask you to move in, use their model, and build your instructions and memory inside their closed ecosystem. When you want to try the next one, you start over.
+
+Those instructions, memories, and context take months to build. They're your core digital asset, and they should live in files you own, not locked inside a vendor's app.
+
+That's why we built **Copilot Teammates**. Manage your own AI team locally, with every teammate's instructions and long-term memory stored as plain files in your vault. Swap models or agents anytime, and share the same team with any app that reads your files.
+
+Models and apps come and go. Your team stays yours.
+
+Copilot Teammates is out today for Supporters. For Black Friday, [Supporter and the first year of annual Plus are 20% off](https://www.obsidiancopilot.com/en/pricing) through December 6. [Learn more in the docs](https://docs.obsidiancopilot.com/copilot-teammates/).
+
+## 🤝 Copilot Teammates
+
+![Four tiles from Copilot Chat. Create a teammate: Coco's New teammate draft card for Maya, a writing editor. It remembers what you teach it: Maya's chat, where a Maya remembered card saves that the meal-planning app is for busy parents. Chat with any teammate: the row of teammate faces from Copilot to Socrates. Get a second opinion: in Maya's chat, the user tells @Socrates they keep going in circles on a newsletter, and Socrates sends back three questions about what readers would care about](https://images.brevilabs.com/newsletters/copilot-releases/4.1.0/teammates-bento-f8c0cf1b.png)
+
+- **Own your team as vault files.** Every teammate's instructions and long-term memory are Markdown files in your vault, portable across models, agents, and apps.
+- **Give each teammate a real role.** Set up teammates for distinct parts of your life, like finance, family, or learning, each with its own instructions, memory, and scope.
+- **Pull teammates in with `@`.** Planning a summer trip with your family teammate? `@` your finance teammate to check your cashflow before you book, or bring in another teammate for a second opinion.
+- **Create and teach from chat.** Describe the teammate you need and Copilot drafts it for you. As you work together, it remembers what you teach it so you stop repeating yourself.
+
+## ✨ Enhancements
+
+- Codex users can pick OpenAI's GPT-6.2 Sol and GPT-6.2 Astra, with effort from Low to Ultra. Turn them on in Codex's settings tab. ([#4488](https://github.com/logancyang/obsidian-copilot/pull/4488), @zeroliu)
+- Archive the chat you're reading from **More actions**. An archived chat says so at the top, with **Unarchive** one click away. ([#4506](https://github.com/logancyang/obsidian-copilot/pull/4506), @zeroliu)
+- Small edits no longer slip past you. Every change an agent makes gets a bar in the margin of its diff, so a one-letter edit is easy to spot. ([#4372](https://github.com/logancyang/obsidian-copilot/pull/4372), @zeroliu)
+- Drag a folder from the file explorer into the chat to point the agent at it. Folders you add with **Add context** now reach the agent too. ([#4367](https://github.com/logancyang/obsidian-copilot/pull/4367), @zeroliu)
+- A note you mention with `@` or `[[` shows once, in your message, instead of also as a badge above it. Those menus also stop suggesting Copilot's own files, such as saved chats and commands. ([#4375](https://github.com/logancyang/obsidian-copilot/pull/4375), [#4458](https://github.com/logancyang/obsidian-copilot/pull/4458), @zeroliu)
+- Text you select in a note stays highlighted while you type in the chat, so you can see what you attached. ([#4553](https://github.com/logancyang/obsidian-copilot/pull/4553), @zeroliu)
+- File cards in a chat show the file's name instead of its full path, so the name isn't cut off in a narrow pane. ([#4554](https://github.com/logancyang/obsidian-copilot/pull/4554), @zeroliu)
+- Answering several questions from an agent takes half the clicks. Picking an answer to a pick-one question moves straight to the next. ([#4524](https://github.com/logancyang/obsidian-copilot/pull/4524), @zeroliu)
+- Claude can publish claude.ai artifacts and upload to Claude Docs from Copilot, as it does in the terminal. It asks your permission first. ([#4421](https://github.com/logancyang/obsidian-copilot/pull/4421), @zeroliu)
+- Podwise joins **Browse connectors**, and custom connectors that use a browser login offer **Log in** instead of asking for an API key. ([#4366](https://github.com/logancyang/obsidian-copilot/pull/4366), [#4418](https://github.com/logancyang/obsidian-copilot/pull/4418), @zeroliu)
+
+## 🛠️ Bug Fixes
+
+- Approving a Claude plan goes back to the mode you were working in, or **Auto** if the chat started in **Plan**, instead of switching to **Safe**. ([#4444](https://github.com/logancyang/obsidian-copilot/pull/4444), @zeroliu)
+- After you send your first message from the start screen, the cursor stays in the message box so you can keep typing. ([#4595](https://github.com/logancyang/obsidian-copilot/pull/4595), @zeroliu)
+- Copilot offers to report a failed reply only when the Copilot team can fix it. Errors from your model provider, your agent's own tools or a connected service show alone. ([#4485](https://github.com/logancyang/obsidian-copilot/pull/4485), @zeroliu)
+
+## ⚠️ Compatibility Notes
+
+- Agent Chat is now called **Copilot Chat** in its tab, the ribbon and the command palette. Your hotkeys keep working.
+- `@claude`, `@codex` and `@opencode`, which sent one message to several agents at once, are removed. To get another view on your work, `@` a teammate.
+- If Copilot installed Codex for you, it updates to 2.7.0 the next time the plugin loads. ([#4488](https://github.com/logancyang/obsidian-copilot/pull/4488), @zeroliu)
+
+## 🧰 Troubleshoot
+
+- If models are missing, navigate to Copilot settings -> Models tab and click "Refresh Built-in Models".
+- Please report any issue you see in the member channel!
+
+---
+
 # v4.0.20 - Project Files tab, continue a chat from any reply, approved rules
 
 [![Demo video: Obsidian Copilot 4.0.20: Project Files, Branch Any Chat](https://images.brevilabs.com/newsletters/copilot-releases/4.0.20/github-thumbnail-97d4e013.png)](https://youtube.com/shorts/4EaHfVt2PpM)

@@ -1,4 +1,4 @@
-import * as agentHomeShelfStories from "@/agentMode/ui/AgentHomeShelf.stories";
+import * as agentChatHeaderStories from "@/agentMode/ui/AgentChatHeader.stories";
 import * as galleryHostStories from "@/components/gallery-hosts.stories";
 import * as badgeStories from "@/components/ui/badge.stories";
 import * as buttonStories from "@/components/ui/button.stories";
@@ -87,7 +87,7 @@ function makeCatalog(): GalleryCatalog {
     componentCount: 4,
     coveredCount: 4,
     stories: [
-      makeStory("Agent Mode/Agent Home Shelf/Default", { layout: "fullscreen" }),
+      makeStory("Agent Mode/Chat Header/CopilotChat", { layout: "fullscreen" }),
       makeStory("UI/Badge/Status", { layout: "centered" }),
       makeStory("UI/Button/Modal", { host: "modal" }),
       makeStory("UI/Button/Popover", { host: "popover" }),
@@ -166,8 +166,8 @@ describe("Gallery", () => {
       const catalog = createGalleryCatalog(
         [
           {
-            componentId: "@/agentMode/ui/AgentHomeShelf",
-            storyModule: agentHomeShelfStories,
+            componentId: "@/agentMode/ui/AgentChatHeader",
+            storyModule: agentChatHeaderStories,
           },
           { componentId: null, storyModule: galleryHostStories },
           { componentId: "@/components/ui/badge", storyModule: badgeStories },
@@ -179,7 +179,7 @@ describe("Gallery", () => {
       expect(catalog.componentCount).toBe(5);
       expect(catalog.coveredCount).toBe(3);
       expect(catalog.stories.map((story) => story.id)).toEqual([
-        "Agent Mode/Agent Home Shelf/Default",
+        "Agent Mode/Chat Header/CopilotChat",
         "Gallery/Host Environments/DefaultLeaf",
         "Gallery/Host Environments/DeleteConfirmation",
         "Gallery/Host Environments/ModelPreferences",
@@ -207,7 +207,7 @@ describe("Gallery", () => {
           <AppContext.Provider value={GALLERY_APP}>{story.render()}</AppContext.Provider>
         );
         if (story.id.startsWith("Agent Mode/")) {
-          expect(renderedStory.getByRole("tab", { name: "Recent Chats" })).toBeTruthy();
+          expect(renderedStory.getByRole("button", { name: "Open Copilot search" })).toBeTruthy();
         }
         renderedStory.unmount();
       }
@@ -394,13 +394,13 @@ describe("Gallery", () => {
         within(navigation).getByRole("button", { name: "Show UI contact sheet" })
       ).toBeTruthy();
       expect(
-        within(navigation).getByRole("button", { name: "Default" }).getAttribute("aria-current")
+        within(navigation).getByRole("button", { name: "CopilotChat" }).getAttribute("aria-current")
       ).toBe("true");
-      expect(gallery.getByText("Agent Mode/Agent Home Shelf/Default")).toBeTruthy();
+      expect(gallery.getByText("Agent Mode/Chat Header/CopilotChat")).toBeTruthy();
       expect(gallery.container.querySelectorAll("[data-gallery-story-id]")).toHaveLength(1);
       expect(
         gallery.container.querySelector(
-          '[data-story="Agent Mode/Agent Home Shelf/Default"][data-story-width="400"]'
+          '[data-story="Agent Mode/Chat Header/CopilotChat"][data-story-width="400"]'
         )
       ).toBeTruthy();
 
@@ -428,7 +428,7 @@ describe("Gallery", () => {
       expect(
         within(navigation).queryByRole("button", { name: /(Fold|Unfold) UI subtree/ })
       ).toBeNull();
-      expect(within(navigation).getByRole("button", { name: "Default" })).toBeTruthy();
+      expect(within(navigation).getByRole("button", { name: "CopilotChat" })).toBeTruthy();
       const badgeSubtreeButton = selectSubtreeButton("UI/Badge");
       expect(badgeSubtreeButton).toBeTruthy();
       expect(selectSubtreeButton("UI/Button")).toBeTruthy();
@@ -438,7 +438,7 @@ describe("Gallery", () => {
       expect(
         navigation.querySelector('[data-gallery-story-button="UI/Badge/Status"]')
       ).toBeTruthy();
-      expect(within(navigation).getByRole("button", { name: "Default" })).toBeTruthy();
+      expect(within(navigation).getByRole("button", { name: "CopilotChat" })).toBeTruthy();
 
       fireEvent.click(selectSubtreeButton("UI/Button"));
       expect(selectSubtreeButton("UI/Button").getAttribute("aria-pressed")).toBe("true");
@@ -483,7 +483,7 @@ describe("Gallery", () => {
       fireEvent.change(filter, { target: { value: "" } });
       expect(gallery.queryByRole("button", { name: "Status" })).toBeNull();
       expect(gallery.queryByRole("button", { name: "Primary" })).toBeNull();
-      expect(gallery.getByRole("button", { name: "Default" })).toBeTruthy();
+      expect(gallery.getByRole("button", { name: "CopilotChat" })).toBeTruthy();
     });
 
     it("switches rendered stories with mouse clicks and keeps arrow keys among siblings", () => {
@@ -793,7 +793,7 @@ describe("Gallery", () => {
       expect(canvas?.style.width).toBe("300px");
       expect(
         gallery.container.querySelector(
-          '[data-story="Agent Mode/Agent Home Shelf/Default"][data-story-width="300"]'
+          '[data-story="Agent Mode/Chat Header/CopilotChat"][data-story-width="300"]'
         )
       ).toBeTruthy();
     });

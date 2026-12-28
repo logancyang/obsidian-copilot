@@ -1,0 +1,1106 @@
+{
+  "counts": {
+    "imports": 611,
+    "clientAccess": 141
+  },
+  "imports": {
+    "apps/obsidian/src/agentMode/acp/AcpBackendProcess.ts": ["@/commands/compactCommand"],
+    "apps/obsidian/src/agentMode/backends/opencode/OpencodeBackend.ts": [
+      "@/LLMProviders/selfHostServices",
+      "@/agentMode/skills"
+    ],
+    "apps/obsidian/src/agentMode/backends/shared/agentSystemPrompt.ts": [
+      "@/builtinSkills/builtinSkills",
+      "@/excalidraw/excalidrawApi",
+      "@/miyo/miyoUtils"
+    ],
+    "apps/obsidian/src/agentMode/backends/shared/builtinSkillEnv.ts": [
+      "@/builtinSkills/builtinSkills",
+      "@/miyo/miyoUtils"
+    ],
+    "apps/obsidian/src/agentMode/backends/shared/copilotPlusUsage.ts": [
+      "@/LLMProviders/brevilabsClient"
+    ],
+    "apps/obsidian/src/agentMode/backends/shared/managedInstall.ts": [
+      "@/agentMode/skills/renameWithRetry"
+    ],
+    "apps/obsidian/src/agentMode/backends/shared/ui/AgentBackendHeader.tsx": [
+      "@/components/TruncatedText"
+    ],
+    "apps/obsidian/src/agentMode/sdk/ClaudeSdkBackendProcess.ts": ["@/commands/compactCommand"],
+    "apps/obsidian/src/agentMode/session/AgentChatPersistenceManager.ts": [
+      "@/agents/agentMentions",
+      "@/agents/memorySaves"
+    ],
+    "apps/obsidian/src/agentMode/session/AgentMessageStore.ts": [
+      "@/agents/agentMentions",
+      "@/agents/memorySaves",
+      "@/commands/compactCommand"
+    ],
+    "apps/obsidian/src/agentMode/session/AgentSession.ts": [
+      "@/agents/agentMentions",
+      "@/commands/compactCommand"
+    ],
+    "apps/obsidian/src/agentMode/session/AgentSessionManager.ts": [
+      "@/agents/agentMentions",
+      "@/commands/compactCommand",
+      "@/components/chat-components/ChatHistoryPopover",
+      "@/context/contextUpdatesBlockBuilder",
+      "@/hooks/useLatestVersion",
+      "@/instructions/agentsFile",
+      "@/projects/ProjectFileManager",
+      "@/projects/moveProjectPrompt",
+      "@/projects/projectContentTracker",
+      "@/projects/projectContextBlock",
+      "@/projects/projectContextSignature",
+      "@/projects/projectPaths",
+      "@/projects/state",
+      "@/projects/type"
+    ],
+    "apps/obsidian/src/agentMode/session/chatHistoryMerge.ts": [
+      "@/commands/compactCommand",
+      "@/components/chat-components/ChatHistoryPopover"
+    ],
+    "apps/obsidian/src/agentMode/session/conversationHistory.ts": [
+      "@/LLMProviders/chainRunner/utils/xmlParsing"
+    ],
+    "apps/obsidian/src/agentMode/session/copilotToolCalls.ts": ["@/connectors/connectorTools"],
+    "apps/obsidian/src/agentMode/session/expandCustomCommandPrefix.ts": [
+      "@/commands/compactCommand",
+      "@/commands/resolveCustomCommandPrefix",
+      "@/commands/type"
+    ],
+    "apps/obsidian/src/agentMode/session/feedback/feedbackOffer.ts": [
+      "@/connectors/connectorTools"
+    ],
+    "apps/obsidian/src/agentMode/session/promptEnvelope.ts": [
+      "@/LLMProviders/chainRunner/utils/xmlParsing",
+      "@/agents/agentMentionPrompt",
+      "@/contextProcessor"
+    ],
+    "apps/obsidian/src/agentMode/session/sessionScope.ts": ["@/projects/state"],
+    "apps/obsidian/src/agentMode/session/types.ts": [
+      "./descriptor",
+      "./plan",
+      "./scope",
+      "@/agentMode/session/copilotToolCalls",
+      "@/agentMode/session/planUsage",
+      "@/agents/agentMentions",
+      "@/agents/memorySaves"
+    ],
+    "apps/obsidian/src/agentMode/skills/ui/BuiltinSkillsTable.tsx": [
+      "@/settings/builtinSkillPreferences"
+    ],
+    "apps/obsidian/src/agentMode/skills/ui/DeleteConfirmDialog.tsx": ["@/agentMode/skills/types"],
+    "apps/obsidian/src/agentMode/skills/ui/MigrateSkillConfirmModal.ts": [
+      "@/agentMode/skills/types"
+    ],
+    "apps/obsidian/src/agentMode/skills/ui/PropertiesDialog.tsx": [
+      "@/agentMode/skills/skillFormat",
+      "@/agentMode/skills/types"
+    ],
+    "apps/obsidian/src/agentMode/skills/ui/SkillLoadIssues.tsx": ["@/components/modals/ReactModal"],
+    "apps/obsidian/src/agentMode/skills/ui/SkillRow.tsx": [
+      "@/agentMode/skills/SkillManager",
+      "@/agentMode/skills/mergeDiscovery",
+      "@/agentMode/skills/toggleDecision",
+      "@/agentMode/skills/types",
+      "@/settings/copilotFolder"
+    ],
+    "apps/obsidian/src/agentMode/skills/ui/SkillsSettings.tsx": [
+      "@/agentMode/backends/registry",
+      "@/agentMode/session/useBackendInstallStates",
+      "@/agentMode/skills/SkillManager",
+      "@/agentMode/skills/builtin/reconcileBuiltinSkills",
+      "@/agentMode/skills/mergeDiscovery",
+      "@/agentMode/skills/skillFormat",
+      "@/agentMode/skills/skillRepairPrompt",
+      "@/agentMode/skills/types",
+      "@/builtinSkills/builtinSkills",
+      "@/contexts/PluginContext",
+      "@/settings/copilotFolder",
+      "@/settings/model"
+    ],
+    "apps/obsidian/src/agentMode/ui/AgentChatControls.tsx": ["@/settings/model"],
+    "apps/obsidian/src/agentMode/ui/AgentChatInput.tsx": [
+      "@/agentMode/session/AgentChatBackend",
+      "@/agentMode/session/AgentInputDraftStore",
+      "@/agentMode/session/expandCustomCommandPrefix",
+      "@/agentMode/session/resolveActiveNoteToken",
+      "@/agents/agentMentionPrompt",
+      "@/agents/ui/chatAgents",
+      "@/commands/compactCommand",
+      "@/commands/customCommandManager",
+      "@/commands/state",
+      "@/selection/selectionStore",
+      "@/services/webViewerService/activeWebTabSnapshot",
+      "@/settings/model"
+    ],
+    "apps/obsidian/src/agentMode/ui/AgentChatMessages.stories.tsx": [
+      "@/agentMode/session/AgentChatBackend",
+      "@/agentMode/session/chatExtension",
+      "@/agentMode/session/feedback/feedbackOffer",
+      "@/agents/agentMode/ui/testing/relayedReply"
+    ],
+    "apps/obsidian/src/agentMode/ui/AgentChatMessages.tsx": [
+      "@/agentMode/session/AgentChatBackend",
+      "@/agentMode/session/chatExtension",
+      "@/agentMode/session/copilotToolCalls",
+      "@/agents/agentMentions",
+      "@/agents/agentMode/agentRelays",
+      "@/agents/agentMode/memorySaveCards",
+      "@/agents/agentMode/ui/AgentReplyMessage",
+      "@/agents/agentMode/ui/AskedAgentRequester",
+      "@/agents/agentReply",
+      "@/main"
+    ],
+    "apps/obsidian/src/agentMode/ui/AgentChatView.tsx": [
+      "@/agentMode/session/AgentChatBackend",
+      "@/agentMode/session/AgentSessionManager",
+      "@/agentMode/session/feedback/feedbackOffer",
+      "@/agents/CustomAgentStore",
+      "@/agents/agentMode/agentChats",
+      "@/agents/agentMode/agentRelays",
+      "@/agents/agentMode/hiddenAgentChats",
+      "@/agents/agentMode/ui/AskedAgentView",
+      "@/agents/agentMode/ui/RunningAgents",
+      "@/agents/ui/LockedAgentNotices",
+      "@/agents/ui/chatAgents",
+      "@/agents/ui/useAgentHomeSelection",
+      "@/aiParams",
+      "@/main",
+      "@/settings/model"
+    ],
+    "apps/obsidian/src/agentMode/ui/AgentContextMeter.tsx": [
+      "@/agentMode/session/AgentChatBackend",
+      "@/agentMode/session/planUsage"
+    ],
+    "apps/obsidian/src/agentMode/ui/AgentDefaultModelSetting.tsx": [
+      "@/agentMode/session/AgentSessionManager",
+      "@/settings/model"
+    ],
+    "apps/obsidian/src/agentMode/ui/AgentMarkdownText.tsx": [
+      "@/miyo/agentMode/miyoSearchRun",
+      "@/miyo/useMiyoLinkBadges"
+    ],
+    "apps/obsidian/src/agentMode/ui/AgentModeChat.tsx": [
+      "@/agentMode/session/useBackendAuthState",
+      "@/agents/CustomAgentStore",
+      "@/agents/agentMode/hiddenAgentChats",
+      "@/main"
+    ],
+    "apps/obsidian/src/agentMode/ui/AgentModeStatus.tsx": [
+      "@/agentMode/session/AgentSessionManager",
+      "@/agentMode/session/useBackendAuthState",
+      "@/main"
+    ],
+    "apps/obsidian/src/agentMode/ui/AgentSelectPanel.tsx": [
+      "@/agentMode/session/AgentSessionManager",
+      "@/main"
+    ],
+    "apps/obsidian/src/agentMode/ui/AgentTasksContext.tsx": ["@/agentMode/session/AgentSession"],
+    "apps/obsidian/src/agentMode/ui/AgentTrailView.tsx": [
+      "@/agents/agentMode/memorySaveCards",
+      "@/miyo/agentMode/miyoSearchRun"
+    ],
+    "apps/obsidian/src/agentMode/ui/ConnectorsAttentionBanner.tsx": [
+      "@/connectors/connectionManager",
+      "@/connectors/connectorsEntitlement",
+      "@/connectors/ui/useConnectorsSnapshot",
+      "@/settings/openSettings"
+    ],
+    "apps/obsidian/src/agentMode/ui/CopilotAgentView.tsx": [
+      "@/agents/CustomAgentStore",
+      "@/agents/agentMode/hiddenAgentChats",
+      "@/main"
+    ],
+    "apps/obsidian/src/agentMode/ui/FeedbackCard.stories.tsx": [
+      "@/agentMode/session/feedback/feedbackOffer"
+    ],
+    "apps/obsidian/src/agentMode/ui/FeedbackCard.tsx": [
+      "@/agentMode/session/feedback/feedbackOffer",
+      "@/settings/model"
+    ],
+    "apps/obsidian/src/agentMode/ui/PlanPreviewView.tsx": ["@/agentMode/session/AgentChatBackend"],
+    "apps/obsidian/src/agentMode/ui/PlanProposalCard.stories.tsx": [
+      "@/agentMode/session/AgentChatBackend"
+    ],
+    "apps/obsidian/src/agentMode/ui/PlanProposalCard.tsx": ["@/agentMode/session/AgentChatBackend"],
+    "apps/obsidian/src/agentMode/ui/QueuedMessageList.tsx": [
+      "@/agentMode/session/AgentInputDraftStore"
+    ],
+    "apps/obsidian/src/agentMode/ui/RecentChatMenu.tsx": [
+      "@/agentMode/backends/registry",
+      "@/components/modals/ConfirmModal"
+    ],
+    "apps/obsidian/src/agentMode/ui/RenameChatModal.tsx": ["@/components/modals/ReactModal"],
+    "apps/obsidian/src/agentMode/ui/ReportIssueModal.tsx": [
+      "@/LLMProviders/chainRunner/utils/promptPayloadRecorder",
+      "@/agentMode/session/debugSink",
+      "@/logFileManager",
+      "@/settings/model"
+    ],
+    "apps/obsidian/src/agentMode/ui/RunningTasksIndicator.tsx": [
+      "@/agentMode/session/AgentSession",
+      "@/agentMode/session/taskOutputTail"
+    ],
+    "apps/obsidian/src/agentMode/ui/TaskCard.tsx": ["@/agentMode/session/AgentSession"],
+    "apps/obsidian/src/agentMode/ui/TaskDetailView.tsx": ["@/agentMode/session/AgentSession"],
+    "apps/obsidian/src/agentMode/ui/ToolPermissionCard.stories.tsx": [
+      "@/agents/agentMode/ui/AskedAgentRequester",
+      "@/agents/ui/testing/rosterFixtures"
+    ],
+    "apps/obsidian/src/agentMode/ui/TurnDiffView.tsx": [
+      "@/agentMode/session/turnFileChanges",
+      "@/selection/selectionStore"
+    ],
+    "apps/obsidian/src/agentMode/ui/activityGroups.ts": ["@/agents/agentMode/memorySaveCards"],
+    "apps/obsidian/src/agentMode/ui/agentModePickerHelpers.ts": [
+      "@/agentMode/session/AgentChatUIState",
+      "@/agentMode/session/AgentSessionManager"
+    ],
+    "apps/obsidian/src/agentMode/ui/agentModelPickerHelpers.ts": [
+      "@/agentMode/backends/registry",
+      "@/agentMode/session/AgentChatUIState",
+      "@/agentMode/session/AgentSession",
+      "@/agentMode/session/AgentSessionManager",
+      "@/agents/ui/CreateAgentForm",
+      "@/settings/model"
+    ],
+    "apps/obsidian/src/agentMode/ui/chatBackendIcon.ts": ["@/agentMode/backends/registry"],
+    "apps/obsidian/src/agentMode/ui/chatCardSlots.ts": [
+      "@/agents/agentMode/ui/AgentDraftCard",
+      "@/connectors/agentMode/connectorCardSlot"
+    ],
+    "apps/obsidian/src/agentMode/ui/chatCards.tsx": ["@/agentMode/session/chatExtension", "@/main"],
+    "apps/obsidian/src/agentMode/ui/copilotToolCall.ts": ["@/agentMode/session/copilotToolCalls"],
+    "apps/obsidian/src/agentMode/ui/hooks/useAgentChatRuntimeState.ts": [
+      "@/agentMode/session/AgentChatBackend",
+      "@/agentMode/session/AgentSession",
+      "@/agentMode/session/chatExtension"
+    ],
+    "apps/obsidian/src/agentMode/ui/hooks/useAgentHistoryControls.ts": [
+      "@/agentMode/backends/registry",
+      "@/agentMode/session/AgentSessionManager",
+      "@/main"
+    ],
+    "apps/obsidian/src/agentMode/ui/hooks/useAgentInputDrafts.ts": [
+      "@/agentMode/session/AgentInputDraftStore",
+      "@/settings/model"
+    ],
+    "apps/obsidian/src/agentMode/ui/hooks/useAttentionChatIds.ts": [
+      "@/agentMode/session/AgentSessionManager"
+    ],
+    "apps/obsidian/src/agentMode/ui/hooks/useChatRelevantNotesContext.ts": [
+      "@/aiParams",
+      "@/miyo/MiyoClient",
+      "@/miyo/miyoUtils",
+      "@/miyo/useMiyoFolderName",
+      "@/projects/projectLinks",
+      "@/search/chatRelevantNotesContext",
+      "@/search/searchUtils",
+      "@/selection/selectionStore"
+    ],
+    "apps/obsidian/src/agentMode/ui/hooks/useManagerSetSnapshot.ts": [
+      "@/agentMode/session/AgentSessionManager"
+    ],
+    "apps/obsidian/src/agentMode/ui/hooks/usePlanUsage.ts": [
+      "@/agentMode/session/AgentChatBackend",
+      "@/agentMode/session/planUsage"
+    ],
+    "apps/obsidian/src/agentMode/ui/hooks/useRunningChatIds.ts": [
+      "@/agentMode/session/AgentSessionManager"
+    ],
+    "apps/obsidian/src/agentMode/ui/hooks/useSessionUsage.ts": [
+      "@/agentMode/session/AgentChatBackend"
+    ],
+    "apps/obsidian/src/agentMode/ui/hooks/useTaskOutputTail.ts": [
+      "@/agentMode/session/taskOutputTail"
+    ],
+    "apps/obsidian/src/agentMode/ui/permissionPrompter.ts": [
+      "@/agentMode/session/AgentSession",
+      "@/agentMode/session/AgentSessionManager",
+      "@/agentMode/session/messageParts"
+    ],
+    "apps/obsidian/src/agentMode/ui/taskDisplay.ts": ["@/agentMode/session/AgentSession"],
+    "apps/obsidian/src/agentMode/ui/testing/taskFixtures.ts": [
+      "@/agentMode/session/AgentSession",
+      "@/agentMode/session/taskOutputTail"
+    ],
+    "apps/obsidian/src/agentMode/ui/toolCardKinds.tsx": [
+      "@/agents/agentMode/agentToolLineKind",
+      "@/agents/agentMode/memorySaveCards",
+      "@/excalidraw/agentMode/excalidrawCardKind",
+      "@/miyo/agentMode/miyoCardKind"
+    ],
+    "apps/obsidian/src/agentMode/ui/toolSummaries.ts": [
+      "@/agentMode/session/copilotToolCalls",
+      "@/agentMode/session/editTargets"
+    ],
+    "apps/obsidian/src/agentMode/ui/useAgentModePicker.ts": [
+      "@/agentMode/session/AgentSessionManager",
+      "@/agentMode/session/translateBackendState"
+    ],
+    "apps/obsidian/src/agentMode/ui/useAgentModelPicker.ts": [
+      "@/agentMode/backends/registry",
+      "@/agentMode/session/AgentSessionManager",
+      "@/agentMode/session/translateBackendState",
+      "@/settings/model"
+    ],
+    "apps/obsidian/src/agentMode/ui/useAgentSelect.ts": [
+      "@/agentMode/backends/registry",
+      "@/agentMode/session/AgentSessionManager",
+      "@/agentMode/session/useBackendAuthState",
+      "@/main"
+    ],
+    "apps/obsidian/src/agentMode/ui/useBackendDescriptor.ts": [
+      "@/agentMode/backends/registry",
+      "@/agentMode/session/AgentSessionManager",
+      "@/agentMode/session/useBackendInstallStates",
+      "@/main",
+      "@/settings/model"
+    ],
+    "apps/obsidian/src/agentMode/ui/useManagerSubscribe.ts": [
+      "@/agentMode/session/AgentSessionManager"
+    ],
+    "apps/obsidian/src/agents/agentMode/agentChats.ts": [
+      "@/agentMode/backends/registry",
+      "@/components/chat-components/ChatHistoryPopover",
+      "@/projects/state"
+    ],
+    "apps/obsidian/src/agents/agentMode/agentToolCalls.ts": [
+      "@/agentMode/ui/agentTrail",
+      "@/agentMode/ui/copilotToolCall"
+    ],
+    "apps/obsidian/src/agents/agentMode/agentToolLineKind.tsx": [
+      "@/agents/agentMode/agentToolCalls"
+    ],
+    "apps/obsidian/src/agents/agentMode/hiddenAgentChats.ts": ["@/context/compactionUtils"],
+    "apps/obsidian/src/agents/agentMode/listChatsTool.ts": [
+      "@/components/chat-components/ChatHistoryPopover"
+    ],
+    "apps/obsidian/src/agents/agentMode/memorySaveCards.tsx": [
+      "@/agents/agentMode/saveMemoryTool",
+      "@/agents/customAgentFiles",
+      "@/agents/memorySaves"
+    ],
+    "apps/obsidian/src/agents/agentMode/ui/AgentDraftCard.stories.tsx": [
+      "@/agents/agentMode/agentDraftCard"
+    ],
+    "apps/obsidian/src/agents/agentMode/ui/AgentDraftCard.tsx": [
+      "@/agentMode/backends/registry",
+      "@/agentMode/session/chatExtension",
+      "@/agents/CustomAgentStore",
+      "@/agents/agentMode/agentChats",
+      "@/agents/agentMode/agentDraftCard",
+      "@/agents/customAgentFiles",
+      "@/agents/customAgentsGate",
+      "@/main",
+      "@/settings/model"
+    ],
+    "apps/obsidian/src/agents/agentMode/ui/AgentProfile.tsx": [
+      "@/agentMode/backends/registry",
+      "@/agentMode/session/AgentSessionManager",
+      "@/agents/CustomAgentStore",
+      "@/agents/agentMode/agentChats",
+      "@/agents/agentMode/hiddenAgentChats",
+      "@/agents/customAgentsGate",
+      "@/agents/presetFaces"
+    ],
+    "apps/obsidian/src/agents/agentMode/ui/AgentReplyMessage.stories.tsx": [
+      "@/agents/agentMentions",
+      "@/agents/memorySaves"
+    ],
+    "apps/obsidian/src/agents/agentMode/ui/AgentReplyMessage.tsx": [
+      "@/agents/agentMentions",
+      "@/agents/agentReply"
+    ],
+    "apps/obsidian/src/agents/agentMode/ui/AgentToolLine.stories.tsx": [
+      "@/agents/agentMode/agentToolCalls"
+    ],
+    "apps/obsidian/src/agents/agentMode/ui/AgentToolLine.tsx": [
+      "@/agents/agentMentionPrompt",
+      "@/agents/agentMode/agentToolCalls",
+      "@/agents/customAgentFiles"
+    ],
+    "apps/obsidian/src/agents/agentMode/ui/AskedAgentView.stories.tsx": ["@/agents/agentMentions"],
+    "apps/obsidian/src/agents/agentMode/ui/AskedAgentView.tsx": [
+      "@/agentMode/session/AgentSession",
+      "@/agents/CustomAgentStore",
+      "@/agents/agentMentions",
+      "@/agents/agentMode/agentRelays",
+      "@/agents/agentMode/hiddenAgentChats"
+    ],
+    "apps/obsidian/src/agents/agentMode/ui/MemorySaveTrail.stories.tsx": ["@/agents/memorySaves"],
+    "apps/obsidian/src/agents/agentMode/ui/RunningAgents.stories.tsx": [
+      "@/agents/CustomAgentStore",
+      "@/agents/agentMentions"
+    ],
+    "apps/obsidian/src/agents/agentMode/ui/RunningAgents.tsx": [
+      "@/agentMode/session/AgentSession",
+      "@/agents/CustomAgentStore",
+      "@/agents/agentMentionStatus",
+      "@/agents/agentMentions",
+      "@/agents/agentMode/hiddenAgentChats",
+      "@/agents/customAgentsGate"
+    ],
+    "apps/obsidian/src/agents/agentMode/ui/testing/askedAgentChatFixture.ts": [
+      "@/agentMode/session/AgentSession",
+      "@/agents/agentMode/hiddenAgentChats"
+    ],
+    "apps/obsidian/src/agents/agentMode/ui/testing/relayedReply.ts": ["@/agents/agentReply"],
+    "apps/obsidian/src/agents/agentMode/ui/useAgentProfileFacts.ts": [
+      "@/agentMode/session/AgentSessionManager",
+      "@/agents/CustomAgentStore",
+      "@/agents/agentMode/agentChats",
+      "@/agents/memorySaves"
+    ],
+    "apps/obsidian/src/agents/agentMode/useAgentSetupProblems.ts": [
+      "@/agentMode/ui/useBackendDescriptor"
+    ],
+    "apps/obsidian/src/agents/ui/AgentDeleteModal.tsx": [
+      "@/agents/CustomAgentStore",
+      "@/agents/customAgentFiles",
+      "@/components/modals/ReactModal"
+    ],
+    "apps/obsidian/src/agents/ui/AgentFacePicker.tsx": ["@/agents/customAgentFiles"],
+    "apps/obsidian/src/agents/ui/AgentPickerModal.ts": ["@/agents/CustomAgentStore"],
+    "apps/obsidian/src/agents/ui/AgentProfileCover.tsx": ["@/agents/CustomAgentStore"],
+    "apps/obsidian/src/agents/ui/AgentProfileView.tsx": [
+      "@/agentMode",
+      "@/agents/CustomAgentStore",
+      "@/agents/agentTitle",
+      "@/agents/customAgentFiles",
+      "@/connectors/ui/ConnectorRow"
+    ],
+    "apps/obsidian/src/agents/ui/CreateAgentForm.tsx": [
+      "@/agentMode",
+      "@/agents/CustomAgentStore",
+      "@/agents/customAgentFiles"
+    ],
+    "apps/obsidian/src/agents/ui/CreateAgentModal.tsx": [
+      "@/agents/CustomAgentStore",
+      "@/components/modals/ConfirmModal"
+    ],
+    "apps/obsidian/src/agents/ui/CustomAgentsUpsell.tsx": [
+      "@/components/modals/ReactModal",
+      "@/components/modals/SupporterPreviewUpsell"
+    ],
+    "apps/obsidian/src/agents/ui/LockedAgentNotices.tsx": [
+      "@/agents/CustomAgentStore",
+      "@/agents/customAgentsGate",
+      "@/settings/openSettings"
+    ],
+    "apps/obsidian/src/agents/ui/LockedAgentsUpsell.tsx": [
+      "@/agents/CustomAgentStore",
+      "@/agents/agentReply",
+      "@/components/modals/ReactModal",
+      "@/components/modals/SupporterPreviewUpsell",
+      "@/plusUtils"
+    ],
+    "apps/obsidian/src/agents/ui/agentMentionOptions.tsx": [
+      "@/agents/CustomAgentStore",
+      "@/agents/agentTitle"
+    ],
+    "apps/obsidian/src/agents/ui/agentMentionPills.ts": ["@/agents/CustomAgentStore"],
+    "apps/obsidian/src/agents/ui/chatAgents.tsx": [
+      "@/agents/CustomAgentStore",
+      "@/agents/customAgentsGate"
+    ],
+    "apps/obsidian/src/agents/ui/lockedCustomAgents.tsx": [
+      "@/agents/CustomAgentStore",
+      "@/agents/customAgentsGate"
+    ],
+    "apps/obsidian/src/agents/ui/testing/fakeAgentStore.ts": ["@/agents/CustomAgentStore"],
+    "apps/obsidian/src/agents/ui/testing/rosterFixtures.ts": ["@/agents/CustomAgentStore"],
+    "apps/obsidian/src/agents/ui/useAgentHomeSelection.ts": [
+      "@/agentMode/backends/registry",
+      "@/agentMode/session/AgentSessionManager",
+      "@/agents/CustomAgentStore",
+      "@/agents/agentMode/agentChats",
+      "@/agents/agentMode/useAgentSetupProblems",
+      "@/agents/customAgentsGate",
+      "@/settings/model"
+    ],
+    "apps/obsidian/src/agents/ui/useCustomAgents.ts": [
+      "@/agents/CustomAgentStore",
+      "@/agents/customAgentsGate"
+    ],
+    "apps/obsidian/src/agents/ui/usePresetFaces.ts": [
+      "@/agents/CustomAgentStore",
+      "@/agents/presetFaces"
+    ],
+    "apps/obsidian/src/aiParams.ts": ["@/chainType"],
+    "apps/obsidian/src/commands/CustomCommandChatModal.tsx": [
+      "@/commands/customCommandUtils",
+      "@/commands/type",
+      "@/editor/replaceGuard",
+      "@/editor/selectionHighlight",
+      "@/hooks/use-streaming-chat-session",
+      "@/settings/model",
+      "@/settings/openSettings"
+    ],
+    "apps/obsidian/src/commands/CustomCommandSettingsModal.tsx": [
+      "@/commands/customCommandUtils",
+      "@/commands/type"
+    ],
+    "apps/obsidian/src/commands/customCommandChatEngine.ts": ["@/LLMProviders/chatModelManager"],
+    "apps/obsidian/src/commands/customCommandManager.ts": ["@/error"],
+    "apps/obsidian/src/commands/customCommandUtils.ts": ["@/types"],
+    "apps/obsidian/src/components/RelevantNotesView.tsx": [
+      "@/components/chat-components/RelevantNotes"
+    ],
+    "apps/obsidian/src/components/chat-components/AgentMentionMenu.stories.tsx": [
+      "@/agents/ui/agentMentionOptions",
+      "@/agents/ui/testing/rosterFixtures"
+    ],
+    "apps/obsidian/src/components/chat-components/AgentMentionPill.stories.tsx": [
+      "@/agents/ui/AgentMentionPillNode",
+      "@/agents/ui/chatAgents",
+      "@/agents/ui/testing/rosterFixtures"
+    ],
+    "apps/obsidian/src/components/chat-components/AgentReasoningBlock.tsx": [
+      "@/LLMProviders/chainRunner/utils/AgentReasoningState"
+    ],
+    "apps/obsidian/src/components/chat-components/ChatControls.tsx": [
+      "@/aiParams",
+      "@/chainType",
+      "@/plusUtils",
+      "@/settings/model"
+    ],
+    "apps/obsidian/src/components/chat-components/ChatHistoryPopover.tsx": ["@/settings/model"],
+    "apps/obsidian/src/components/chat-components/ChatInput.tsx": ["@/agentMode", "@/aiParams"],
+    "apps/obsidian/src/components/chat-components/ChatModeInput.tsx": [
+      "@/aiParams",
+      "@/settings/model"
+    ],
+    "apps/obsidian/src/components/chat-components/ChatModeSelector.stories.tsx": ["@/chainType"],
+    "apps/obsidian/src/components/chat-components/ChatModeSelector.tsx": ["@/chainType"],
+    "apps/obsidian/src/components/chat-components/ChatSettingsPopover.tsx": ["@/system-prompts"],
+    "apps/obsidian/src/components/chat-components/ChatSingleMessage.tsx": [
+      "@/LLMProviders/chainRunner/utils/AgentReasoningState",
+      "@/LLMProviders/chainRunner/utils/citationUtils",
+      "@/LLMProviders/chainRunner/utils/toolCallParser",
+      "@/agents/ui/agentMentionPills",
+      "@/components/modals/SourcesModal",
+      "@/settings/model"
+    ],
+    "apps/obsidian/src/components/chat-components/ChatToolControls.tsx": [
+      "@/chainType",
+      "@/settings/model"
+    ],
+    "apps/obsidian/src/components/chat-components/InlineMessageEditor.tsx": ["@/aiParams"],
+    "apps/obsidian/src/components/chat-components/LexicalEditor.tsx": [
+      "@/agents/ui/AgentMentionPillNode",
+      "@/chainType",
+      "@/settings/model"
+    ],
+    "apps/obsidian/src/components/chat-components/RelevantNotes.tsx": [
+      "@/hooks/useChatRelevantNotes",
+      "@/hooks/useLiveRelevantNotesRefresh",
+      "@/miyo/findRelevantNotes",
+      "@/miyo/miyoIndex",
+      "@/miyo/miyoRuntimePolicy",
+      "@/miyo/miyoUtils",
+      "@/miyo/useMiyoFolderName",
+      "@/miyo/useMiyoStatus",
+      "@/settings/model",
+      "@/settings/openSettings"
+    ],
+    "apps/obsidian/src/components/chat-components/ToolCallBanner.tsx": [
+      "@/tools/ToolResultFormatter"
+    ],
+    "apps/obsidian/src/components/chat-components/TypeaheadMenuContent.stories.tsx": [
+      "@/agents/ui/agentMentionOptions",
+      "@/agents/ui/testing/rosterFixtures"
+    ],
+    "apps/obsidian/src/components/chat-components/attachToChat.ts": ["@/projects/projectLinks"],
+    "apps/obsidian/src/components/chat-components/hooks/noteSuggestionPaths.ts": [
+      "@/projects/constants",
+      "@/settings/copilotFolder",
+      "@/settings/model"
+    ],
+    "apps/obsidian/src/components/chat-components/hooks/useActiveWebTabState.ts": [
+      "@/services/webViewerService/webViewerServiceSingleton",
+      "@/services/webViewerService/webViewerServiceTypes"
+    ],
+    "apps/obsidian/src/components/chat-components/hooks/useAllFolders.ts": [
+      "@/settings/model",
+      "@/state/vaultDataAtoms"
+    ],
+    "apps/obsidian/src/components/chat-components/hooks/useAllNotes.ts": [
+      "@/settings/model",
+      "@/state/vaultDataAtoms"
+    ],
+    "apps/obsidian/src/components/chat-components/hooks/useAllTags.ts": [
+      "@/settings/model",
+      "@/state/vaultDataAtoms"
+    ],
+    "apps/obsidian/src/components/chat-components/hooks/useAtMentionSearch.ts": [
+      "@/tools/toolManager"
+    ],
+    "apps/obsidian/src/components/chat-components/hooks/useOpenWebTabs.ts": [
+      "@/services/webViewerService/webViewerServiceSingleton"
+    ],
+    "apps/obsidian/src/components/chat-components/plugins/AtMentionCommandPlugin.tsx": [
+      "@/agents/ui/agentMentionOptions",
+      "@/agents/ui/chatAgents",
+      "@/agents/ui/lockedCustomAgents"
+    ],
+    "apps/obsidian/src/components/chat-components/plugins/SlashCommandPlugin.tsx": [
+      "@/agentMode",
+      "@/commands/customCommandManager",
+      "@/commands/customCommandUtils",
+      "@/commands/state",
+      "@/settings/model"
+    ],
+    "apps/obsidian/src/components/chat-components/plugins/slashMenuItems.ts": [
+      "@/agentMode",
+      "@/commands/compactCommand",
+      "@/commands/type"
+    ],
+    "apps/obsidian/src/components/chat-components/toolCallRootManager.tsx": [
+      "@/LLMProviders/chainRunner/utils/toolCallParser"
+    ],
+    "apps/obsidian/src/components/chat-components/ui/RelevantNoteRow.stories.tsx": [
+      "@/miyo/findRelevantNotes"
+    ],
+    "apps/obsidian/src/components/chat-components/ui/RelevantNoteRow.tsx": [
+      "@/miyo/findRelevantNotes"
+    ],
+    "apps/obsidian/src/components/chat-components/ui/RelevantNotesPane.tsx": [
+      "@/miyo/findRelevantNotes"
+    ],
+    "apps/obsidian/src/components/chat-components/ui/useRelevantNoteRowTransitions.ts": [
+      "@/miyo/findRelevantNotes"
+    ],
+    "apps/obsidian/src/components/chat-components/useChatModelPicker.ts": [
+      "@/modelManagement",
+      "@/settings/model"
+    ],
+    "apps/obsidian/src/components/chat-components/utils/lexicalTextUtils.ts": [
+      "@/agents/ui/AgentMentionPillNode"
+    ],
+    "apps/obsidian/src/components/gallery-hosts.fixtures.tsx": ["@/context/ChatInputContext"],
+    "apps/obsidian/src/components/modals/ApplyCustomCommandModal.tsx": [
+      "@/commands/CustomCommandChatModal",
+      "@/commands/customCommandManager",
+      "@/commands/customCommandUtils",
+      "@/commands/state",
+      "@/commands/type"
+    ],
+    "apps/obsidian/src/components/modals/YoutubeTranscriptModal.tsx": [
+      "@/LLMProviders/brevilabsClient"
+    ],
+    "apps/obsidian/src/components/quick-ask/useQuickAskSession.ts": [
+      "@/commands/customCommandUtils",
+      "@/commands/quickCommandPrompts"
+    ],
+    "apps/obsidian/src/components/release-update/AgentHomeReleaseUpdate.tsx": [
+      "@/hooks/useLatestVersion"
+    ],
+    "apps/obsidian/src/components/release-update/ReleaseNotesDialog.tsx": ["@/components/Markdown"],
+    "apps/obsidian/src/components/ui/DestinationIcon.tsx": ["@/types/destination"],
+    "apps/obsidian/src/components/ui/ModePicker.tsx": ["@/agentMode"],
+    "apps/obsidian/src/components/ui/ModelEnableList.tsx": ["@/types/destination"],
+    "apps/obsidian/src/components/ui/ModelSelector.tsx": ["@/aiParams"],
+    "apps/obsidian/src/components/ui/model-display.tsx": ["@/aiParams"],
+    "apps/obsidian/src/connectors/agentMode/connectorCardSlot.tsx": [
+      "@/connectors/agentMode/connectorCards"
+    ],
+    "apps/obsidian/src/connectors/ui/BrowseConnectors.stories.tsx": [
+      "@/connectors/catalog",
+      "@/connectors/connectionManager"
+    ],
+    "apps/obsidian/src/connectors/ui/BrowseConnectors.tsx": [
+      "@/connectors/catalog",
+      "@/connectors/connectionManager",
+      "@/connectors/connectorLinks",
+      "@/connectors/connectorSearch",
+      "@/settings/v2/components/ui/SettingsSubPageLayout"
+    ],
+    "apps/obsidian/src/connectors/ui/ConnectedConnectors.stories.tsx": [
+      "@/connectors/connectionManager",
+      "@/connectors/custom/customConnectors"
+    ],
+    "apps/obsidian/src/connectors/ui/ConnectedConnectors.tsx": [
+      "@/connectors/catalog",
+      "@/connectors/connectionManager",
+      "@/connectors/connectorTools",
+      "@/connectors/custom/customConnectors"
+    ],
+    "apps/obsidian/src/connectors/ui/ConnectorChatCard.stories.tsx": [
+      "@/connectors/connectionManager"
+    ],
+    "apps/obsidian/src/connectors/ui/ConnectorChatCard.tsx": [
+      "@/connectors/catalog",
+      "@/connectors/connectionManager",
+      "@/connectors/connectorsEntitlement",
+      "@/connectors/oauth/connectorAuth",
+      "@/plusUtils"
+    ],
+    "apps/obsidian/src/connectors/ui/ConnectorLogo.stories.tsx": ["@/connectors/catalog"],
+    "apps/obsidian/src/connectors/ui/ConnectorLogo.tsx": ["@/connectors/catalog"],
+    "apps/obsidian/src/connectors/ui/ConnectorRow.tsx": [
+      "@/connectors/catalog",
+      "@/connectors/connectionManager",
+      "@/connectors/connectorLinks",
+      "@/connectors/oauth/connectorAuth"
+    ],
+    "apps/obsidian/src/connectors/ui/ConnectorToolsPage.tsx": [
+      "@/connectors/catalog",
+      "@/connectors/connectorTools",
+      "@/settings/v2/components/ui/SettingsSubPageLayout"
+    ],
+    "apps/obsidian/src/connectors/ui/ConnectorsUpsell.tsx": ["@/connectors/catalog"],
+    "apps/obsidian/src/connectors/ui/CustomConnectorModal.stories.tsx": [
+      "@/connectors/custom/customConnectorConfig"
+    ],
+    "apps/obsidian/src/connectors/ui/CustomConnectorModal.tsx": [
+      "@/components/modals/ReactModal",
+      "@/connectors/custom/customConnectorConfig"
+    ],
+    "apps/obsidian/src/connectors/ui/CustomConnectorRow.tsx": [
+      "@/connectors/custom/customConnectors",
+      "@/connectors/oauth/connectorAuth"
+    ],
+    "apps/obsidian/src/connectors/ui/testing/serviceTools.ts": ["@/connectors/connectorTools"],
+    "apps/obsidian/src/connectors/ui/useConnectorsSnapshot.ts": ["@/connectors/connectionManager"],
+    "apps/obsidian/src/constants.ts": [
+      "./chainType",
+      "./types",
+      "@/builtinSkills/builtinSkills",
+      "@/settings/model"
+    ],
+    "apps/obsidian/src/core/ChatManager.ts": [
+      "@/commands/customCommandUtils",
+      "@/commands/resolveCustomCommandPrefix",
+      "@/commands/state"
+    ],
+    "apps/obsidian/src/core/ContextManager.ts": ["@/commands/customCommandUtils"],
+    "apps/obsidian/src/excalidraw/agentMode/excalidrawCardKind.tsx": [
+      "@/excalidraw/agentMode/excalidrawToolRun"
+    ],
+    "apps/obsidian/src/excalidraw/agentMode/excalidrawToolRun.ts": [
+      "@/agentMode/ui/agentTrail",
+      "@/agentMode/ui/copilotToolCall"
+    ],
+    "apps/obsidian/src/excalidraw/agentMode/testing/excalidrawToolCall.ts": [
+      "@/agentMode/ui/agentTrail"
+    ],
+    "apps/obsidian/src/excalidraw/agentMode/ui/ExcalidrawToolCard.tsx": [
+      "@/excalidraw/agentMode/excalidrawToolRun"
+    ],
+    "apps/obsidian/src/hooks/use-streaming-chat-session.ts": ["@/commands/customCommandChatEngine"],
+    "apps/obsidian/src/hooks/useChatBackendModelOptions.ts": [
+      "@/modelManagement",
+      "@/settings/model"
+    ],
+    "apps/obsidian/src/hooks/useChatRelevantNotes.ts": [
+      "@/miyo/findChatRelevantNotes",
+      "@/miyo/findRelevantNotes",
+      "@/search/chatRelevantNotesContext"
+    ],
+    "apps/obsidian/src/hooks/useResolvedChatBackendModel.ts": [
+      "@/aiParams",
+      "@/modelManagement",
+      "@/services/keychainService",
+      "@/settings/model"
+    ],
+    "apps/obsidian/src/lib/lockedCopilotEntries.ts": [
+      "@/modelManagement",
+      "@/plusUtils",
+      "@/settings/model"
+    ],
+    "apps/obsidian/src/lib/model-display-utils.ts": ["@/aiParams"],
+    "apps/obsidian/src/lib/model-key.ts": ["@/aiParams"],
+    "apps/obsidian/src/logger.ts": ["@/logFileManager", "@/settings/model"],
+    "apps/obsidian/src/miyo/agentMode/miyoCardKind.tsx": ["@/miyo/agentMode/miyoSearchRun"],
+    "apps/obsidian/src/miyo/agentMode/miyoSearchRun.ts": [
+      "@/agentMode/ui/agentTrail",
+      "@/agentMode/ui/copilotToolCall"
+    ],
+    "apps/obsidian/src/miyo/agentMode/testing/miyoSearchCall.ts": ["@/agentMode/ui/agentTrail"],
+    "apps/obsidian/src/miyo/agentMode/ui/MiyoSearchCard.stories.tsx": [
+      "@/miyo/agentMode/miyoSearchRun"
+    ],
+    "apps/obsidian/src/miyo/agentMode/ui/MiyoSearchCard.tsx": ["@/miyo/agentMode/miyoSearchRun"],
+    "apps/obsidian/src/miyo/findRelevantNotes.ts": ["@/noteUtils"],
+    "apps/obsidian/src/miyo/miyoDocParsers.ts": ["@/tools/FileParserManager"],
+    "apps/obsidian/src/miyo/settings/MiyoConnectModal.tsx": ["@/miyo/miyoUtils"],
+    "apps/obsidian/src/miyo/settings/MiyoDocumentProcessingRow.tsx": [
+      "@/settings/v2/components/CapabilityRow"
+    ],
+    "apps/obsidian/src/miyo/settings/MiyoSettings.tsx": [
+      "@/contexts/PluginContext",
+      "@/miyo/MiyoClient",
+      "@/miyo/MiyoServiceDiscovery",
+      "@/miyo/miyoIndex",
+      "@/miyo/miyoRuntimePolicy",
+      "@/miyo/miyoSearchTool",
+      "@/miyo/miyoStatusStore",
+      "@/miyo/miyoUtils",
+      "@/miyo/useMiyoStatus",
+      "@/search/searchUtils",
+      "@/settings/model",
+      "@/settings/v2/components/CapabilityRow"
+    ],
+    "apps/obsidian/src/miyo/settings/MiyoStatusRow.tsx": ["@/miyo/miyoStatusStore"],
+    "apps/obsidian/src/miyo/ui/MiyoConnectionPanel.tsx": ["@/miyo/miyoStatusStore"],
+    "apps/obsidian/src/miyo/ui/MiyoSearchFoldersPicker.tsx": ["@/miyo/miyoUtils"],
+    "apps/obsidian/src/miyo/useMiyoLinkBadges.tsx": ["@/miyo/miyoLinkBadges"],
+    "apps/obsidian/src/modelManagement/providers/providerDestination.ts": ["@/types/destination"],
+    "apps/obsidian/src/modelManagement/setup/copilotPlusCatalog.ts": [
+      "@/LLMProviders/brevilabsClient"
+    ],
+    "apps/obsidian/src/modelManagement/setup/copilotPlusSync.ts": [
+      "@/LLMProviders/brevilabsClient"
+    ],
+    "apps/obsidian/src/plusUtils.ts": ["@/LLMProviders/brevilabsClient", "@/agentMode"],
+    "apps/obsidian/src/projects/ui/AgentProjectCreateForm.tsx": [
+      "@/aiParams",
+      "@/projects/ProjectFileManager"
+    ],
+    "apps/obsidian/src/projects/ui/AgentProjectRowActions.tsx": [
+      "@/aiParams",
+      "@/components/modals/ConfirmModal",
+      "@/projects/ProjectFileManager",
+      "@/projects/projectPaths",
+      "@/projects/state"
+    ],
+    "apps/obsidian/src/projects/ui/EditProjectModal.tsx": [
+      "@/aiParams",
+      "@/components/modals/ReactModal",
+      "@/instructions/ProjectInstructionsField",
+      "@/instructions/agentsFile",
+      "@/projects/projectPaths",
+      "@/projects/state"
+    ],
+    "apps/obsidian/src/projects/ui/ProjectFileSelectModal.tsx": [
+      "@/components/modals/BaseNoteModal"
+    ],
+    "apps/obsidian/src/projects/ui/ProjectFilesView.tsx": [
+      "@/components/modals/FolderSearchModal",
+      "@/components/modals/PropertySearchModal",
+      "@/components/modals/TagSearchModal",
+      "@/projects/projectLinks",
+      "@/projects/projectPaths",
+      "@/projects/state",
+      "@/search/searchUtils"
+    ],
+    "apps/obsidian/src/projects/ui/ProjectInfoPopover.tsx": [
+      "@/agentMode/session/turnFileChanges",
+      "@/aiParams"
+    ],
+    "apps/obsidian/src/search/RetrieverFactory.ts": [
+      "@/miyo/MiyoSemanticRetriever",
+      "@/miyo/miyoUtils"
+    ],
+    "apps/obsidian/src/search/searchUtils.ts": [
+      "@/instructions/agentsFile",
+      "@/projects/constants"
+    ],
+    "apps/obsidian/src/selection/selectionStore.ts": ["@/types/message"],
+    "apps/obsidian/src/services/releaseUpdateNotice.ts": ["@/hooks/useLatestVersion"],
+    "apps/obsidian/src/services/webViewerService/activeWebTabSnapshot.ts": ["@/types/message"],
+    "apps/obsidian/src/services/webViewerService/webViewerServiceSelection.ts": ["@/types/message"],
+    "apps/obsidian/src/services/webViewerService/webViewerServiceState.ts": ["@/types/message"],
+    "apps/obsidian/src/services/webViewerService/webViewerServiceTypes.ts": ["@/types/message"],
+    "apps/obsidian/src/settings/migrations/codexModelIdMigration.ts": ["@/agentMode"],
+    "apps/obsidian/src/settings/model.ts": [
+      "@/agentMode",
+      "@/builtinSkills/builtinSkills",
+      "@/chainType",
+      "@/connectors/connectionManager",
+      "@/connectors/custom/customConnectorConfig"
+    ],
+    "apps/obsidian/src/settings/openSettings.ts": ["@/settings/settingsTabs"],
+    "apps/obsidian/src/settings/v2/SettingsSubPage.tsx": ["@/contexts/TabContext"],
+    "apps/obsidian/src/settings/v2/components/AdvancedSettings.tsx": [
+      "@/agentMode",
+      "@/contexts/PluginContext"
+    ],
+    "apps/obsidian/src/settings/v2/components/AgentSettings.tsx": [
+      "./QuickChatPanel",
+      "@/agentMode",
+      "@/contexts/PluginContext"
+    ],
+    "apps/obsidian/src/settings/v2/components/BasicSettings.tsx": [
+      "@/instructions/agentsFile",
+      "@/instructions/useAgentsFileDraft",
+      "@/settings/v2/components/QuickChatPanel"
+    ],
+    "apps/obsidian/src/settings/v2/components/CommandSettings.tsx": [
+      "@/hooks/useChatBackendModelOptions",
+      "@/types"
+    ],
+    "apps/obsidian/src/settings/v2/components/ConfiguredModelEnableList.tsx": ["@/agentMode"],
+    "apps/obsidian/src/settings/v2/components/ConnectorsSettings.tsx": [
+      "@/contexts/PluginContext",
+      "@/contexts/TabContext"
+    ],
+    "apps/obsidian/src/settings/v2/components/SelfHostSettings.tsx": ["@/contexts/TabContext"],
+    "apps/obsidian/src/settings/v2/components/VaultInstructionsSetting.tsx": [
+      "@/instructions/InstructionsTextarea"
+    ],
+    "apps/obsidian/src/settings/v2/components/configuredModelGrouping.ts": ["@/types/destination"],
+    "apps/obsidian/src/settings/v2/components/ui/ApprovedRulesPage.stories.tsx": ["@/agentMode"],
+    "apps/obsidian/src/settings/v2/components/ui/ApprovedRulesPage.tsx": ["@/agentMode"],
+    "apps/obsidian/src/system-prompts/systemPromptBuilder.ts": ["@/instructions/agentsFile"],
+    "apps/obsidian/src/tools/FileParserManager.ts": ["@/miyo/miyoDocParsers"],
+    "apps/obsidian/src/types/message.ts": ["@/context/PromptContextTypes"],
+    "apps/obsidian/src/utils.ts": ["./aiParams", "@/chainType", "@/error"],
+    "apps/obsidian/src/utils/chatDeepLink.ts": ["@/settings/copilotFolder"],
+    "apps/obsidian/src/utils/chatHistoryUtils.ts": [
+      "@/components/chat-components/ChatHistoryPopover",
+      "@/projects/projectPaths",
+      "@/projects/state"
+    ],
+    "apps/obsidian/src/utils/chatImagePersistence.ts": ["@/settings/copilotFolder"],
+    "apps/obsidian/src/utils/obsidianBookmarks.ts": ["@/settings/openSettings"],
+    "apps/obsidian/src/utils/urlNormalization.ts": ["@/types/message"]
+  },
+  "clientAccess": [
+    "apps/obsidian/src/__tests__/mockObsidian.ts",
+    "apps/obsidian/src/agentMode/skills/ui/DeleteConfirmDialog.tsx",
+    "apps/obsidian/src/agentMode/skills/ui/MigrateSkillConfirmModal.ts",
+    "apps/obsidian/src/agentMode/skills/ui/PropertiesDialog.tsx",
+    "apps/obsidian/src/agentMode/skills/ui/SkillLoadIssues.tsx",
+    "apps/obsidian/src/agentMode/skills/ui/SkillRow.tsx",
+    "apps/obsidian/src/agentMode/skills/ui/SkillsSettings.tsx",
+    "apps/obsidian/src/agentMode/ui/AgentChatInput.tsx",
+    "apps/obsidian/src/agentMode/ui/AgentChatMessages.tsx",
+    "apps/obsidian/src/agentMode/ui/AgentChatView.tsx",
+    "apps/obsidian/src/agentMode/ui/AgentMarkdownText.tsx",
+    "apps/obsidian/src/agentMode/ui/AgentMessageActions.tsx",
+    "apps/obsidian/src/agentMode/ui/AgentModeStatus.tsx",
+    "apps/obsidian/src/agentMode/ui/AgentTrailView.tsx",
+    "apps/obsidian/src/agentMode/ui/CopilotAgentView.tsx",
+    "apps/obsidian/src/agentMode/ui/PlanPreviewView.tsx",
+    "apps/obsidian/src/agentMode/ui/PlanProposalCard.stories.tsx",
+    "apps/obsidian/src/agentMode/ui/PlanProposalCard.tsx",
+    "apps/obsidian/src/agentMode/ui/RenameChatModal.tsx",
+    "apps/obsidian/src/agentMode/ui/ReportIssueModal.tsx",
+    "apps/obsidian/src/agentMode/ui/SubAgentCard.tsx",
+    "apps/obsidian/src/agentMode/ui/TaskDetailView.tsx",
+    "apps/obsidian/src/agentMode/ui/TurnDiffView.tsx",
+    "apps/obsidian/src/agentMode/ui/activityGroups.ts",
+    "apps/obsidian/src/agentMode/ui/agentModelPickerHelpers.ts",
+    "apps/obsidian/src/agentMode/ui/hooks/useAgentHistoryControls.ts",
+    "apps/obsidian/src/agentMode/ui/hooks/useAgentInputDrafts.ts",
+    "apps/obsidian/src/agentMode/ui/hooks/useChatRelevantNotesContext.ts",
+    "apps/obsidian/src/agentMode/ui/openChangedNote.ts",
+    "apps/obsidian/src/agentMode/ui/renderedDiff/mergeMarkdown.ts",
+    "apps/obsidian/src/agentMode/ui/renderedDiff/splitBlocks.ts",
+    "apps/obsidian/src/agentMode/ui/renderedDiff/testing/fixtureParserApp.ts",
+    "apps/obsidian/src/agentMode/ui/renderedDiff/testing/recordedParserApp.ts",
+    "apps/obsidian/src/agentMode/ui/testing/fakeWorkspaceApp.ts",
+    "apps/obsidian/src/agents/agentMode/memorySaveCards.tsx",
+    "apps/obsidian/src/agents/agentMode/ui/AgentDraftCard.tsx",
+    "apps/obsidian/src/agents/agentMode/ui/AgentProfile.tsx",
+    "apps/obsidian/src/agents/agentMode/ui/AskedAgentView.tsx",
+    "apps/obsidian/src/agents/agentMode/ui/useAgentProfileFacts.ts",
+    "apps/obsidian/src/agents/ui/AgentDeleteModal.tsx",
+    "apps/obsidian/src/agents/ui/AgentFacePicker.tsx",
+    "apps/obsidian/src/agents/ui/AgentPickerModal.ts",
+    "apps/obsidian/src/agents/ui/CreateAgentModal.tsx",
+    "apps/obsidian/src/agents/ui/CustomAgentsUpsell.tsx",
+    "apps/obsidian/src/agents/ui/LockedAgentNotices.tsx",
+    "apps/obsidian/src/agents/ui/LockedAgentsUpsell.tsx",
+    "apps/obsidian/src/agents/ui/lockedCustomAgents.tsx",
+    "apps/obsidian/src/agents/ui/testing/fakeObsidianModal.ts",
+    "apps/obsidian/src/agents/ui/useAgentHomeSelection.ts",
+    "apps/obsidian/src/agents/ui/usePresetFaces.ts",
+    "apps/obsidian/src/commands/CustomCommandChatModal.tsx",
+    "apps/obsidian/src/commands/CustomCommandSettingsModal.tsx",
+    "apps/obsidian/src/components/Markdown.tsx",
+    "apps/obsidian/src/components/chat-components/AddContextButton.tsx",
+    "apps/obsidian/src/components/chat-components/AtMentionTypeahead.tsx",
+    "apps/obsidian/src/components/chat-components/ChatButtons.tsx",
+    "apps/obsidian/src/components/chat-components/ChatContextMenu.tsx",
+    "apps/obsidian/src/components/chat-components/ChatHistoryPopover.tsx",
+    "apps/obsidian/src/components/chat-components/ChatInput.stories.tsx",
+    "apps/obsidian/src/components/chat-components/ChatInput.tsx",
+    "apps/obsidian/src/components/chat-components/ChatMessages.tsx",
+    "apps/obsidian/src/components/chat-components/ChatModeInput.tsx",
+    "apps/obsidian/src/components/chat-components/ChatSingleMessage.tsx",
+    "apps/obsidian/src/components/chat-components/ContextBadges.stories.tsx",
+    "apps/obsidian/src/components/chat-components/ContextBadges.tsx",
+    "apps/obsidian/src/components/chat-components/ContextControl.tsx",
+    "apps/obsidian/src/components/chat-components/InlineMessageEditor.tsx",
+    "apps/obsidian/src/components/chat-components/LexicalEditor.tsx",
+    "apps/obsidian/src/components/chat-components/RelevantNotes.tsx",
+    "apps/obsidian/src/components/chat-components/attachChatViewLayoutObservers.ts",
+    "apps/obsidian/src/components/chat-components/attachToChat.ts",
+    "apps/obsidian/src/components/chat-components/context/ActiveFileContext.tsx",
+    "apps/obsidian/src/components/chat-components/hooks/useAllFolders.ts",
+    "apps/obsidian/src/components/chat-components/hooks/useAllNotes.ts",
+    "apps/obsidian/src/components/chat-components/hooks/useAtMentionCategories.tsx",
+    "apps/obsidian/src/components/chat-components/hooks/useAtMentionSearch.ts",
+    "apps/obsidian/src/components/chat-components/hooks/useNoteSearch.ts",
+    "apps/obsidian/src/components/chat-components/hooks/useOpenWebTabs.ts",
+    "apps/obsidian/src/components/chat-components/mentionsInText.ts",
+    "apps/obsidian/src/components/chat-components/plugins/AtMentionCommandPlugin.tsx",
+    "apps/obsidian/src/components/chat-components/plugins/NoteCommandPlugin.tsx",
+    "apps/obsidian/src/components/chat-components/toolCallRootManager.tsx",
+    "apps/obsidian/src/components/chat-components/ui/RelevantNoteRow.stories.tsx",
+    "apps/obsidian/src/components/chat-components/ui/RelevantNoteRow.tsx",
+    "apps/obsidian/src/components/chat-components/utils/lexicalTextUtils.ts",
+    "apps/obsidian/src/components/chat-components/utils/notePreviewUtils.ts",
+    "apps/obsidian/src/components/command-ui/action-buttons.tsx",
+    "apps/obsidian/src/components/command-ui/menu-command-modal.tsx",
+    "apps/obsidian/src/components/ui/AssistantResponseFooter.tsx",
+    "apps/obsidian/src/components/ui/dropdown-menu.tsx",
+    "apps/obsidian/src/components/ui/help-tooltip.tsx",
+    "apps/obsidian/src/components/ui/popover.tsx",
+    "apps/obsidian/src/connectors/ui/ConnectorChatCard.tsx",
+    "apps/obsidian/src/connectors/ui/CustomConnectorModal.tsx",
+    "apps/obsidian/src/context.ts",
+    "apps/obsidian/src/hooks/useActiveFile.ts",
+    "apps/obsidian/src/hooks/useChatFileDrop.ts",
+    "apps/obsidian/src/hooks/useChatRelevantNotes.ts",
+    "apps/obsidian/src/hooks/useLiveRelevantNotesRefresh.ts",
+    "apps/obsidian/src/hooks/useNoteDrag.ts",
+    "apps/obsidian/src/hooks/useResolvedChatBackendModel.ts",
+    "apps/obsidian/src/miyo/settings/MiyoConnectModal.tsx",
+    "apps/obsidian/src/miyo/settings/MiyoSettings.tsx",
+    "apps/obsidian/src/miyo/useMiyoLinkBadges.tsx",
+    "apps/obsidian/src/projects/ui/AgentProjectCreateForm.tsx",
+    "apps/obsidian/src/projects/ui/AgentProjectRowActions.tsx",
+    "apps/obsidian/src/projects/ui/EditProjectModal.tsx",
+    "apps/obsidian/src/projects/ui/LinkUrlModal.ts",
+    "apps/obsidian/src/projects/ui/ProjectFileSelectModal.tsx",
+    "apps/obsidian/src/projects/ui/ProjectFilesView.tsx",
+    "apps/obsidian/src/projects/ui/ProjectInfoPopover.tsx",
+    "apps/obsidian/src/types/message.ts",
+    "apps/obsidian/src/utils.ts",
+    "apps/obsidian/src/utils/appPaths.ts",
+    "apps/obsidian/src/utils/binaryPath.ts",
+    "apps/obsidian/src/utils/chatDeepLink.ts",
+    "apps/obsidian/src/utils/chatHistoryUtils.ts",
+    "apps/obsidian/src/utils/chatImagePersistence.ts",
+    "apps/obsidian/src/utils/convertedDocOutput.ts",
+    "apps/obsidian/src/utils/desktopRuntime.ts",
+    "apps/obsidian/src/utils/detectBinary.ts",
+    "apps/obsidian/src/utils/deviceId.ts",
+    "apps/obsidian/src/utils/electronShell.ts",
+    "apps/obsidian/src/utils/issueReport.ts",
+    "apps/obsidian/src/utils/loginShellPath.ts",
+    "apps/obsidian/src/utils/loopbackServer.ts",
+    "apps/obsidian/src/utils/nodeToolBinDirs.ts",
+    "apps/obsidian/src/utils/obsidianBookmarks.ts",
+    "apps/obsidian/src/utils/openVaultPath.ts",
+    "apps/obsidian/src/utils/openWithSystemDefault.ts",
+    "apps/obsidian/src/utils/opencodeLog.ts",
+    "apps/obsidian/src/utils/react/createPluginRoot.tsx",
+    "apps/obsidian/src/utils/react/mountPluginViewRoot.ts",
+    "apps/obsidian/src/utils/registerActiveLeafChangeBridge.ts",
+    "apps/obsidian/src/utils/renderMarkdown.ts",
+    "apps/obsidian/src/utils/rendererEventsShim.ts",
+    "apps/obsidian/src/utils/reportUpload.brevilabs.ts",
+    "apps/obsidian/src/utils/revealFolderInExplorer.ts",
+    "apps/obsidian/src/utils/splitByVault.ts",
+    "apps/obsidian/src/utils/vaultAdapterUtils.ts",
+    "apps/obsidian/src/utils/vaultPath.ts"
+  ]
+}

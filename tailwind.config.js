@@ -1,16 +1,24 @@
-import { colorOpacityPlugin } from "./src/lib/plugins/colorOpacityPlugin";
+import { colorOpacityPlugin } from "./apps/obsidian/src/lib/plugins/colorOpacityPlugin";
 import colors from "tailwindcss/colors";
 import containerQueries from "@tailwindcss/container-queries";
 
 /** @type {import("tailwindcss").Config} */
 module.exports = {
   prefix: "tw-",
-  content: ["./src/**/*.{js,ts,jsx,tsx}", "./src/styles/tailwind.css"],
+  content: [
+    "./apps/obsidian/src/**/*.{js,ts,jsx,tsx}",
+    "./apps/obsidian/src/styles/tailwind.css",
+    "./packages/*/src/**/*.{js,ts,jsx,tsx}",
+  ],
   darkMode: ["class"],
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   plugins: [require("tailwindcss-animate"), colorOpacityPlugin, containerQueries],
   corePlugins: {
     preflight: false,
+  },
+  experimental: {
+    // Obsidian applies this stylesheet to the whole window, so Tailwind's `*` defaults made every keystroke restyle every element. https://github.com/Brevilabs/obsidian-copilot-private/issues/1165
+    optimizeUniversalDefaults: true,
   },
   theme: {
     textColor: {
@@ -245,6 +253,7 @@ module.exports = {
         smallest: "var(--font-smallest)",
         smaller: "var(--font-smaller)",
         small: "var(--font-small)",
+        "ui-smallest": "calc(var(--font-ui-smaller) - 1px)",
         "ui-smaller": "var(--font-ui-smaller)",
         "ui-small": "var(--font-ui-small)",
         "ui-medium": "var(--font-ui-medium)",

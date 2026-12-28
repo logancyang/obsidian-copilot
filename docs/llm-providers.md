@@ -1,20 +1,20 @@
-# Model Sources and BYOK
+# API keys and local models
 
-Copilot V4 can get models from a Copilot plan, your own provider key or local
-endpoint, or an agent account you already use. These options are separate.
-Adding a key does not change the models supplied by Claude Code or Codex.
+Already pay for OpenAI or OpenRouter, or run Ollama on your computer? Add it
+here and use it in OpenCode and Quick Chat. Adding a key does not change the
+models Claude Code or Codex give you.
 
 Settings show where each source sends your requests. Hover the small icon next to a provider name: a lock for Copilot Plus ("Brevilabs servers (US)"), a desktop for a server on this computer or your local network, and a cloud for any other service. The Claude Code and Codex tabs in Agent settings show the same icon next to the agent name, for example "Amazon Bedrock" when your Claude Code settings turn on Bedrock.
 
 ## Choose a model source
 
-| Model source                        | Quick Chat | Agent Chat                                 |
-| ----------------------------------- | ---------- | ------------------------------------------ |
-| **Copilot-hosted models**           | Yes        | OpenCode                                   |
-| **Your API key or endpoint (BYOK)** | Yes        | OpenCode, when the provider is shown there |
-| **Models reported by OpenCode**     | No         | OpenCode                                   |
-| **Claude Code account**             | No         | Claude                                     |
-| **Codex account**                   | No         | Codex                                      |
+| Model source                        | Quick Chat | Copilot Chat                               | Who handles your prompt                                           |
+| ----------------------------------- | ---------- | ------------------------------------------ | ----------------------------------------------------------------- |
+| **Copilot-hosted models**           | Yes        | OpenCode                                   | Brevilabs and the enterprise model provider used for that model   |
+| **Your API key or endpoint (BYOK)** | Yes        | OpenCode, when the provider is shown there | The provider you set up, or your local endpoint for a local model |
+| **Models reported by OpenCode**     | No         | OpenCode                                   | The provider behind that OpenCode model                           |
+| **Claude Code account**             | No         | Claude                                     | Anthropic, under your Claude Code login or environment            |
+| **Codex account**                   | No         | Codex                                      | OpenAI, under your Codex or ChatGPT account, through `codex-acp`  |
 
 Models reported by OpenCode are routed to their backing provider. Free
 OpenCode Zen models show a warning because that provider may log or train on
@@ -22,9 +22,10 @@ prompts; review its terms before sending sensitive content.
 
 ## Copilot-hosted models
 
-Lite, Plus, and included Supporter access can provide Copilot-hosted models.
-You do not need an API key from an AI provider. Enter your license under
-**Settings → Copilot → Basic → Copilot license**, then select **Apply**.
+A Copilot Plus license, including the Plus that comes with Supporter, provides
+Copilot-hosted models. You do not need an API key from an AI provider. Enter
+your license under **Settings → Copilot → Basic → Copilot license**, then
+select **Apply**.
 
 Without a license, Copilot models appear with a lock. Click a locked row or its
 lock icon in a model picker or model settings to open the
@@ -34,13 +35,13 @@ enable a model; a license is still required to use it.
 Licensed models can appear in both places:
 
 - **Basic → Agents → Quick Chat** for regular Copilot chat on desktop, or **Basic → Quick Chat models** on mobile.
-- **Basic → Agents → OpenCode** for Agent Chat.
+- **Basic → Agents → OpenCode** for Copilot Chat.
 
 They do not appear under Claude or Codex, because those agents use their own
 accounts and models. The available Copilot lineup changes over time, so use the
 model lists in settings as the source of truth.
 
-Copilot-hosted models are cloud services, not local models. Brevilabs's backend
+Copilot-hosted models are cloud services, not local models. Brevilabs's servers
 and its vetted enterprise model providers process the full request. Copilot's
 privacy policy says request content is processed transiently, not retained, and
 not used for training. See the
@@ -83,7 +84,16 @@ For enabled, routable models, Copilot passes the saved key and any custom
 endpoint override to OpenCode when it starts. A model that OpenCode cannot route
 is left out of the OpenCode list, but may still work in Quick Chat.
 
-### Local and Custom Endpoints
+### Change or remove a provider
+
+Expand a provider in **BYOK** to see its models.
+
+- The menu on its row has **Edit** and **Remove**. **Remove** deletes the provider, its key and its models.
+- The remove button beside a model deletes that model only.
+
+Use **Search providers** to find a provider or model in a long list.
+
+### Local and custom endpoints
 
 Inside **BYOK → Add a provider**, choose **Ollama** or **LM Studio** from the
 **Self-host** group to use their local OpenAI-compatible servers. This does not
@@ -92,6 +102,14 @@ usual local URL:
 
 - Ollama: `http://localhost:11434/v1`
 - LM Studio: `http://localhost:1234/v1`
+
+For a provider added with the **Ollama** choice, Copilot also reads each model's
+context window from Ollama: the `num_ctx` set in the model's Modelfile, or
+otherwise the longest context the model supports. OpenCode then sizes the
+conversation to that limit instead of a generic default. Edit and save the
+provider to pick up a limit you changed in Ollama. An Ollama server added
+as a custom provider keeps the default; remove it
+and add it again with the **Ollama** choice to use each model's own limit.
 
 Start the local server before testing the provider. For another compatible
 service or proxy, choose **Add a custom provider** and enter its base URL and
@@ -111,7 +129,7 @@ keep streaming instead.
 
 ## Claude Code and Codex accounts
 
-Claude and Codex are Agent Chat backends, not BYOK providers:
+Claude and Codex are agents, not BYOK providers:
 
 - **Claude** inherits authentication and models from the Claude Code CLI. Its
   usage follows your Claude Code account or CLI environment.
@@ -139,8 +157,9 @@ BYOK**.
 
 ## Related
 
-- [Getting Started](getting-started.md)
-- [Agent Chat](agent-mode-and-tools.md)
-- [Models, Effort, and Permissions](models-and-parameters.md)
-- [Settings: BYOK](settings.md#byok)
-- [Copilot Plans, Privacy, and Self-Hosting](copilot-plus-and-self-host.md)
+- [Get started with your own API key or subscription](getting-started.md)
+- [Copilot Chat](agent-mode-and-tools.md)
+- [Choose models and effort](models-and-parameters.md)
+- [Premium models](premium-models.md)
+- [Set up your agents](agents.md)
+- [Plans and privacy](copilot-plus-and-self-host.md)

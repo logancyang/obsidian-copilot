@@ -7,17 +7,40 @@ language, comment, styling, and code-structure rules.
 
 ## TypeScript
 
-- Use absolute imports with `@/` prefix: `import { ChainType } from "@/chainFactory"`
+- Use absolute imports with `@/` prefix: `import { ChainType } from "@/chainFactory"`. Import a workspace package by its name: `@copilot/core/...`
 - Prefer const assertions and type inference where appropriate
 - Use interface for object shapes, type for unions/aliases
 
 ## Import boundaries
 
 ESLint enforces module boundaries in two forms: layer rules
-(`eslint-plugin-boundaries`, e.g. the agent-mode layers in
-`src/agentMode/AGENTS.md`) and path fences (`no-restricted-imports`
-allowlists, e.g. the gallery/story fence and the `src/components/ui`
+(`eslint-plugin-boundaries`, built from the boxes and edges in the root
+`architecture.json`) and path fences (`no-restricted-imports`
+allowlists, e.g. the gallery/story fence and the `apps/obsidian/src/components/ui`
 purity fence).
+
+`architecture.json` splits `apps/obsidian/src/` and `packages/` by where code runs, and each box is named
+after the monorepo module its code belongs in. Three boxes, listed under
+`runsAnywhere`, must run in any shell, the phone app included: `core` (the
+basics everything shares, package `packages/core`), `protocol` (the session
+protocol, `packages/protocol`) and the **client** boxes, `client/chat` and
+`client/features/<name>` (`packages/client`). They import no `obsidian`, no
+Electron, no Node, and no host box, and client code reaches the host only
+through the session protocol or the shell interface. **Host** boxes
+(`host/chat` for the chat engine, `host/backends`, `host/platform` for
+settings and services, and `host/features/<name>`) belong to the Obsidian
+plugin, `apps/obsidian`, and may use all of those. **Quick Chat** is a legacy
+box of its own in the plugin: it runs in Obsidian on desktop and phones,
+stays outside the session protocol, and only the app imports it, so it can be
+deleted as one box.
+
+A feature is two modules with the same name: its client half (screens,
+hooks, and the types and protocol messages both halves share) and its host
+half (stores, tools, prompt sections), which may import its own client half
+and nothing of another feature. Inside the client, the chat UI never imports
+a feature and features never import each other: a feature plugs into slots
+the chat UI defines, so it can be removed by deleting its two folders and its
+registration.
 
 **When a fence rejects an import, fix the structure — never the fence.**
 A rejected import means the file is in the wrong place or the dependency
@@ -25,23 +48,29 @@ points the wrong way. In order of preference:
 
 1. **Move the file** so it fits an existing boundary. Example: the
    gallery fence admits any `ui/` folder, so a presentational component
-   that needs a story belongs under one — `src/agentMode/skills/ui/` and
-   `src/agentMode/backends/shared/ui/` follow this convention inside
+   that needs a story belongs under one — `apps/obsidian/src/agentMode/skills/ui/` and
+   `apps/obsidian/src/agentMode/backends/shared/ui/` follow this convention inside
    layers whose other modules are plugin-coupled.
 2. **Re-route the dependency** — pass plugin state in as props, or
    extend the contract surface the boundary already exposes (e.g.
    `BackendDescriptor`) instead of reaching across layers.
 3. **Create a new boundary** when a genuinely new kind of module has
    appeared: a named folder plus its own lint rule and a documented
-   contract (see "Adding a new layer" in `src/agentMode/AGENTS.md`).
+   contract (see "Adding a new layer" in `apps/obsidian/src/agentMode/AGENTS.md`).
 
 Never widen a fence with a per-file exemption (a `SomeComponent$` regex
 carve-out, an extra `!@/...` negation for one module). Each carve-out
 silently redefines what the boundary means, invites the next one, and
-leaves the file somewhere its folder no longer describes. If none of the
+leaves the file somewhere its folder no longer describes. The same holds
+for `architecture.debt.json`: it lists the violations that existed when the
+rules landed and only shrinks; never add an entry to make a new import pass.
+CI fails a pull request whose totals in that file grow against its base branch;
+`npm run lint:debt` runs the same check against `origin/master`.
+A comment cannot silence `boundaries/*` or `copilot/no-host-access-in-client` either: lint rejects an `eslint-disable` comment that names them or names no rule, and rejects `/* eslint ... */` config comments in `apps/obsidian/src/` and `packages/*/src/`.
+If none of the
 three options above works, the boundary itself is wrong — change the
 boundary deliberately, in its own reviewed change, with the layer rules
-in `src/agentMode/AGENTS.md` updated to match.
+in `apps/obsidian/src/agentMode/AGENTS.md` updated to match.
 
 ## React
 
@@ -60,6 +89,7 @@ in `src/agentMode/AGENTS.md` updated to match.
   to force a render. Snapshots must remain referentially stable while their
   semantic value is unchanged; continue to use `useState` for component-owned
   UI state.
+- Name an icon-only control with `aria-label` alone, where the hover tooltip is the point. Obsidian shows a hovered element's closest `aria-label` as its tooltip and the browser shows `title` as a second, native one, so never put `title` on a control, and a label on a text button, a text field, or a container such as a panel, popover, region, or list puts an unwanted tooltip over it. Name those by their visible text, the `label` prop of `<Input>` / `<Textarea>`, or `aria-labelledby` pointing at a heading or a `tw-sr-only` element. Text cut off with an ellipsis is the exception: the element carrying `tw-truncate` may hold its full text in `title` or `aria-label`. A control wrapped in `<TooltipTrigger>` keeps its `aria-label`: the trigger turns Obsidian's tooltip off, so only its `<TooltipContent>` shows. `copilot/tooltips-only-on-icon-controls` enforces this in `npm run lint`.
 
 ## Comments
 
@@ -87,14 +117,14 @@ human or agent. Names, types, and tests carry **what** the code does; a GitHub i
 ## CSS & Styling
 
 - **NEVER edit `styles.css` directly** - This is a generated file
-- **Source file**: `src/styles/tailwind.css` - Edit this file for custom CSS
-- **Build process**: `npm run build:tailwind` compiles `src/styles/tailwind.css` → `styles.css`
+- **Source file**: `apps/obsidian/src/styles/tailwind.css` - Edit this file for custom CSS
+- **Build process**: `npm run build:tailwind` compiles `apps/obsidian/src/styles/tailwind.css` → `styles.css`
 - **Tailwind-first React styling**: Keep static styles on the React elements that own them. Do not create a component-specific selector family such as `.feature`, `.feature-copy`, and `.feature-actions` merely to replace Tailwind utilities in `className`. This hides the component's styling in a second file and leaves stale selectors, tests, and stories when the component changes.
 - **Choose styling in this order**:
   1. Reuse or extend an existing shared component when the visual pattern already exists.
   2. Use configured Tailwind utilities directly on React-owned JSX. See `tailwind.config.js` for available classes.
   3. Extend `tailwind.config.js` when a missing token or utility will be reused.
-  4. Add a rule to `src/styles/tailwind.css` only when React does not own the target markup, an external integration requires a stable selector, or Tailwind cannot express the required selector or property. Put a short comment beside the rule naming that constraint. A long utility list is not a reason to add custom CSS.
+  4. Add a rule to `apps/obsidian/src/styles/tailwind.css` only when React does not own the target markup, an external integration requires a stable selector, or Tailwind cannot express the required selector or property. Put a short comment beside the rule naming that constraint. A long utility list is not a reason to add custom CSS.
 - **Test behavior, not styling hooks**: Do not keep one-off CSS classes so tests can find elements. Query by role, label, visible copy, or another user-facing contract. Use a `data-*` attribute only when no semantic query fits.
 - **No arbitrary font-size values**: Never use Tailwind's arbitrary-value syntax for typography (e.g. `tw-text-[10.5px]`, `tw-text-[13px]`). Stick to the configured `fontSize` tokens (`tw-text-ui-smaller`, `tw-text-ui-small`, `tw-text-xs`, `tw-text-smallest`, etc.) so type stays consistent with Obsidian's CSS variables. If none of the existing tokens fit, extend the `fontSize` scale in `tailwind.config.js` rather than hard-coding a pixel value at the call site.
 - **No inline `style={{ ... }}`**: Reserve the `style` prop for values that must change dynamically at runtime (computed positions, animated transforms). Static visual changes belong in Tailwind classes or the shared component (e.g. `Button` variants/sizes).

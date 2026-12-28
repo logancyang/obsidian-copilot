@@ -111,6 +111,50 @@ with the commit, clean/dirty state, and bundle hash. A later build in the
 worktree does not mutate the deployed plugin; run `test:vault` again to deploy
 and reload the new build.
 
+## Verify startup with a window reload
+
+`test:vault`, `plugin:reload`, and the Community plugins toggle all load
+Copilot into a workspace that is already laid out. When Obsidian starts, it
+loads plugins before it builds the workspace, and Copilot's startup keeps
+running in the background while the layout loads. Code that reads
+`workspace.rootSplit`, open leaves, or other layout state during startup
+throws there and nowhere else, so a plugin reload never shows the failure.
+
+When a change touches anything that runs while Copilot starts (`onload`,
+`initialize`, and whatever they call: settings load, migrations, view, command,
+or event registration, selection and workspace watchers), reload the whole
+window after deploying and check that Copilot finished starting:
+
+```bash
+$OBS vault=$VAULT reload
+sleep 10
+$OBS vault=$VAULT eval code='String(app.plugins.plugins.copilot?.isStarted())'   # must print true
+```
+
+`reload` restarts the vault window, which loads plugins the same way an app
+restart does. `false` means startup failed: Copilot showed "Copilot failed to
+start" and unloaded itself.
+
+The console capture from `dev:debug` does not survive the reload. To read the
+startup error, install a script that runs before the plugins load and keeps
+`console.error` calls in `localStorage`, reload, then read and remove it:
+
+```bash
+SRC='(()=>{if(window.top!==window)return;const k="copilot-e2e-startup-errors";localStorage.setItem(k,"[]");const o=console.error.bind(console);console.error=(...a)=>{const l=JSON.parse(localStorage.getItem(k));l.push(a.map(x=>x instanceof Error?x.stack:String(x)).join(" "));localStorage.setItem(k,JSON.stringify(l));o(...a)}})()'
+$OBS vault=$VAULT dev:debug on
+$OBS vault=$VAULT dev:cdp method=Page.enable
+$OBS vault=$VAULT dev:cdp method=Page.addScriptToEvaluateOnNewDocument \
+  params="$(python3 -c 'import json,sys;print(json.dumps({"source":sys.argv[1]}))' "$SRC")"   # prints {"identifier": "<id>"}
+$OBS vault=$VAULT reload
+sleep 10
+$OBS vault=$VAULT eval code='JSON.parse(localStorage.getItem("copilot-e2e-startup-errors")).join("\n")'
+$OBS vault=$VAULT dev:cdp method=Page.removeScriptToEvaluateOnNewDocument params='{"identifier":"<id>"}'
+$OBS vault=$VAULT eval code='localStorage.removeItem("copilot-e2e-startup-errors")'
+```
+
+The `window.top` check matters: the script also runs in every same-origin
+iframe, and without it each frame clears what the main window recorded.
+
 ## Reset the test vault's settings
 
 ```bash
@@ -493,7 +537,7 @@ Use the component gallery whenever a feature adds or changes a user-visible Reac
 
 ### Authoring stories
 
-1. Add or update a `*.stories.tsx` file beside the component. The generated gallery index discovers `src/**/*.stories.tsx`; do not edit `dev/gallery/stories.generated.ts`.
+1. Add or update a `*.stories.tsx` file beside the component. The generated gallery index discovers `apps/obsidian/src/**/*.stories.tsx` and `packages/*/src/**/*.stories.tsx`; do not edit `dev/gallery/stories.generated.ts`.
 2. Import `Meta` and `StoryObj` from `@/lib/story`, declare component metadata with `satisfies Meta<Props>`, and type every named story as `StoryObj<Props>`.
 3. Cover the load-bearing states a user can actually see: default, empty, loading, success, error, disabled, overflow-prone content, or other states introduced by the feature. Use realistic copy and fixture props rather than production stores or runtime singletons.
 4. Prefer `args` for ordinary prop states and `render` for compositions. Hook-backed render functions are supported. Keep fixtures deterministic and actions inert unless interaction is the behavior under test.
@@ -528,7 +572,7 @@ Deploy to the non-production test vault configured by `COPILOT_TEST_VAULT_PATH` 
 
 ### The gallery shares a stylesheet with the plugin
 
-The gallery's stylesheet is built by concatenating `src/styles/tailwind.css` into its own source, so it carries a near-complete copy of the production stylesheet — and Obsidian injects every enabled plugin's `styles.css` document-wide. Both copies land in the same cascade at equal specificity, so a gallery copy built from an older `src/styles/tailwind.css` outranks the deployed production rules and the plugin's own views render pre-change behavior.
+The gallery's stylesheet is built by concatenating `apps/obsidian/src/styles/tailwind.css` into its own source, so it carries a near-complete copy of the production stylesheet — and Obsidian injects every enabled plugin's `styles.css` document-wide. Both copies land in the same cascade at equal specificity, so a gallery copy built from an older `apps/obsidian/src/styles/tailwind.css` outranks the deployed production rules and the plugin's own views render pre-change behavior.
 
 `npm run test:vault` keeps the two in step: whenever the vault has a gallery plugin installed, it rebuilds the gallery from the worktree being deployed and relinks it there, then reloads it. `gallery:vault` symlinks its whole source directory, so this also repairs a link left dangling by a deleted worktree; if the vault has no gallery plugin, the step is skipped.
 

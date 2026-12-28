@@ -11,7 +11,7 @@ jest.mock(
   "./stories.generated",
   () => {
     const loaders = [
-      jest.fn(() => Promise.resolve(jest.requireActual("@/agentMode/ui/AgentHomeShelf.stories"))),
+      jest.fn(() => Promise.resolve(jest.requireActual("@/agentMode/ui/AgentChatHeader.stories"))),
       jest.fn(() => Promise.resolve(jest.requireActual("@/components/ui/badge.stories"))),
       jest.fn(() => Promise.resolve(jest.requireActual("@/components/ui/button.stories"))),
       jest.fn(() => Promise.resolve(jest.requireActual("@/components/gallery-hosts.stories"))),
@@ -30,7 +30,7 @@ jest.mock(
     return {
       modules: [
         {
-          componentId: "@/agentMode/ui/AgentHomeShelf",
+          componentId: "@/agentMode/ui/AgentChatHeader",
           load: loaders[0],
         },
         {
@@ -429,8 +429,8 @@ describe("main", () => {
         expect(
           gallery.getByText("5 presentational components · 3 with stories · 2 missing")
         ).toBeTruthy();
-        expect(view.getState().selectedStoryId).toBe("Agent Mode/Agent Home Shelf/Default");
-        expect(gallery.getByText("Agent Mode/Agent Home Shelf/Default")).toBeTruthy();
+        expect(view.getState().selectedStoryId).toBe("Agent Mode/Chat Header/CopilotChat");
+        expect(gallery.getByText("Agent Mode/Chat Header/CopilotChat")).toBeTruthy();
 
         gallery.unmount();
       });
@@ -511,8 +511,8 @@ describe("main", () => {
         await firstView.onOpen();
         await secondView.onOpen();
 
-        expect(firstView.getState().selectedStoryId).toBe("Agent Mode/Agent Home Shelf/Default");
-        expect(secondView.getState().selectedStoryId).toBe("Agent Mode/Agent Home Shelf/Default");
+        expect(firstView.getState().selectedStoryId).toBe("Agent Mode/Chat Header/CopilotChat");
+        expect(secondView.getState().selectedStoryId).toBe("Agent Mode/Chat Header/CopilotChat");
         expect(mountViewRoot).toHaveBeenCalledTimes(2);
         expect(getGeneratedMock().loaders.every((loader) => loader.mock.calls.length === 1)).toBe(
           true
@@ -527,7 +527,7 @@ describe("main", () => {
         const handle = window.__gallery as GalleryHandle;
 
         expect(handle.list()).toEqual([
-          "Agent Mode/Agent Home Shelf/Default",
+          "Agent Mode/Chat Header/CopilotChat",
           "Gallery/Host Environments/DefaultLeaf",
           "Gallery/Host Environments/DeleteConfirmation",
           "Gallery/Host Environments/ModelPreferences",

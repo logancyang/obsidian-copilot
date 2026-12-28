@@ -1,0 +1,149 @@
+import React from "react";
+import {
+  DOMConversionMap,
+  DOMConversionOutput,
+  DOMExportOutput,
+  LexicalEditor,
+  LexicalNode,
+  NodeKey,
+} from "lexical";
+import { Globe } from "lucide-react";
+import { isDesktopRuntime } from "@/utils/desktopRuntime";
+import { ACTIVE_WEB_TAB_MARKER } from "@/constants";
+import { BasePillNode, getEditorDocument, SerializedBasePillNode } from "./BasePillNode";
+import { TruncatedPillText } from "./TruncatedPillText";
+import { PillBadge } from "./PillBadge";
+import { useActiveWebTabState } from "@/components/chat-components/hooks/useActiveWebTabState";
+
+export type SerializedActiveWebTabPillNode = SerializedBasePillNode;
+
+export class ActiveWebTabPillNode extends BasePillNode {
+  static getType(): string {
+    return "active-web-tab-pill";
+  }
+
+  static clone(node: ActiveWebTabPillNode): ActiveWebTabPillNode {
+    return new ActiveWebTabPillNode(node.__key);
+  }
+
+  constructor(key?: NodeKey) {
+    super("Current Web Tab", key);
+  }
+
+  getClassName(): string {
+    return "active-web-tab-pill-wrapper";
+  }
+
+  getDataAttribute(): string {
+    return "data-lexical-active-web-tab-pill";
+  }
+
+  static importDOM(): DOMConversionMap | null {
+    return {
+      span: (node: HTMLElement) => {
+        if (node.hasAttribute("data-lexical-active-web-tab-pill")) {
+          return {
+            conversion: convertActiveWebTabPillElement,
+            priority: 2,
+          };
+        }
+        return null;
+      },
+    };
+  }
+
+  static importJSON(_serializedNode: SerializedActiveWebTabPillNode): ActiveWebTabPillNode {
+    return $createActiveWebTabPillNode();
+  }
+
+  exportJSON(): SerializedActiveWebTabPillNode {
+    return {
+      ...super.exportJSON(),
+      type: "active-web-tab-pill",
+      version: 1,
+    };
+  }
+
+  exportDOM(editor: LexicalEditor): DOMExportOutput {
+    const element = getEditorDocument(editor).win.createSpan({
+      text: ACTIVE_WEB_TAB_MARKER,
+      attr: { "data-lexical-active-web-tab-pill": "true" },
+    });
+    return { element };
+  }
+
+  getTextContent(): string {
+    return ACTIVE_WEB_TAB_MARKER;
+  }
+
+  decorate(): JSX.Element {
+    return <ActiveWebTabPillComponent />;
+  }
+}
+
+function convertActiveWebTabPillElement(_domNode: HTMLElement): DOMConversionOutput | null {
+  const node = $createActiveWebTabPillNode();
+  return { node };
+}
+
+function ActiveWebTabPillComponent(): JSX.Element {
+  const { activeWebTabForMentions } = useActiveWebTabState();
+
+  if (!isDesktopRuntime()) {
+    return (
+      <PillBadge>
+        <div className="tw-flex tw-items-center tw-gap-1">
+          <Globe className="tw-size-3" />
+          <TruncatedPillText
+            content="activeWebTab"
+            openBracket="{"
+            closeBracket="}"
+            tooltipContent={<div className="tw-text-left">Web Viewer not supported on mobile</div>}
+          />
+        </div>
+      </PillBadge>
+    );
+  }
+
+  if (!activeWebTabForMentions) {
+    return (
+      <PillBadge>
+        <div className="tw-flex tw-items-center tw-gap-1">
+          <Globe className="tw-size-3" />
+          <TruncatedPillText
+            content="activeWebTab"
+            openBracket="{"
+            closeBracket="}"
+            tooltipContent={
+              <div className="tw-text-left">
+                Will use the active web tab at the time the message is sent
+              </div>
+            }
+          />
+        </div>
+      </PillBadge>
+    );
+  }
+
+  return (
+    <PillBadge>
+      <div className="tw-flex tw-items-center tw-gap-1">
+        <Globe className="tw-size-3" />
+        <span className="tw-max-w-40 tw-truncate" title={activeWebTabForMentions.url}>
+          {activeWebTabForMentions.title ?? "Untitled"}
+        </span>
+        <span className="tw-text-xs tw-text-faint">Current</span>
+      </div>
+    </PillBadge>
+  );
+}
+
+export function $createActiveWebTabPillNode(): ActiveWebTabPillNode {
+  return new ActiveWebTabPillNode();
+}
+
+export function $isActiveWebTabPillNode(
+  node: LexicalNode | null | undefined
+): node is ActiveWebTabPillNode {
+  return node instanceof ActiveWebTabPillNode;
+}

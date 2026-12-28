@@ -1,0 +1,164 @@
+import React from "react";
+import {
+  DOMConversionMap,
+  DOMConversionOutput,
+  DOMExportOutput,
+  LexicalEditor,
+  LexicalNode,
+  NodeKey,
+} from "lexical";
+import { BasePillNode, getEditorDocument, SerializedBasePillNode } from "./BasePillNode";
+import { TruncatedPillText } from "./TruncatedPillText";
+import { PillBadge } from "./PillBadge";
+
+export interface SerializedNotePillNode extends SerializedBasePillNode {
+  noteTitle: string;
+  notePath: string;
+}
+
+export function formatNoteMention(notePath: string, noteTitle: string): string {
+  const lowerPath = notePath.toLowerCase();
+  const displayName = lowerPath.endsWith(".pdf")
+    ? `${noteTitle}.pdf`
+    : lowerPath.endsWith(".canvas")
+      ? `${noteTitle}.canvas`
+      : noteTitle;
+  return `[[${displayName}]]`;
+}
+
+export class NotePillNode extends BasePillNode {
+  __noteTitle: string;
+  __notePath: string;
+
+  static getType(): string {
+    return "note-pill";
+  }
+
+  static clone(node: NotePillNode): NotePillNode {
+    return new NotePillNode(node.__noteTitle, node.__notePath, node.__key);
+  }
+
+  constructor(noteTitle: string, notePath: string, key?: NodeKey) {
+    super(noteTitle, key);
+    this.__noteTitle = noteTitle;
+    this.__notePath = notePath;
+  }
+
+  getClassName(): string {
+    return "note-pill-wrapper";
+  }
+
+  getDataAttribute(): string {
+    return "data-lexical-note-pill";
+  }
+
+  static importDOM(): DOMConversionMap | null {
+    return {
+      span: (node: HTMLElement) => {
+        if (node.hasAttribute("data-lexical-note-pill")) {
+          return {
+            conversion: convertNotePillElement,
+            priority: 1,
+          };
+        }
+        return null;
+      },
+    };
+  }
+
+  static importJSON(serializedNode: SerializedNotePillNode): NotePillNode {
+    const { noteTitle, notePath } = serializedNode;
+    return $createNotePillNode(noteTitle, notePath);
+  }
+
+  exportJSON(): SerializedNotePillNode {
+    return {
+      ...super.exportJSON(),
+      noteTitle: this.__noteTitle,
+      notePath: this.__notePath,
+      type: "note-pill",
+      version: 1,
+    };
+  }
+
+  exportDOM(editor: LexicalEditor): DOMExportOutput {
+    const lowerPath = this.__notePath.toLowerCase();
+    const displayName = lowerPath.endsWith(".pdf")
+      ? `${this.__noteTitle}.pdf`
+      : lowerPath.endsWith(".canvas")
+        ? `${this.__noteTitle}.canvas`
+        : this.__noteTitle;
+    const element = getEditorDocument(editor).win.createSpan({
+      text: `[[${displayName}]]`,
+      attr: {
+        "data-lexical-note-pill": "true",
+        "data-note-title": this.__noteTitle,
+        "data-note-path": this.__notePath,
+      },
+    });
+    return { element };
+  }
+
+  getTextContent(): string {
+    return formatNoteMention(this.__notePath, this.__noteTitle);
+  }
+
+  getNoteTitle(): string {
+    return this.__noteTitle;
+  }
+
+  getNotePath(): string {
+    return this.__notePath;
+  }
+
+  decorate(): JSX.Element {
+    return <NotePillComponent node={this} />;
+  }
+}
+
+function convertNotePillElement(domNode: HTMLElement): DOMConversionOutput | null {
+  const noteTitle = domNode.getAttribute("data-note-title");
+  const notePath = domNode.getAttribute("data-note-path");
+  if (noteTitle && notePath) {
+    const node = $createNotePillNode(noteTitle, notePath);
+    return { node };
+  }
+  return null;
+}
+
+interface NotePillComponentProps {
+  node: NotePillNode;
+}
+
+function NotePillComponent({ node }: NotePillComponentProps): JSX.Element {
+  const noteTitle = node.getNoteTitle();
+  const notePath = node.getNotePath();
+  const lowerPath = notePath.toLowerCase();
+  const isPdf = lowerPath.endsWith(".pdf");
+  const isCanvas = lowerPath.endsWith(".canvas");
+
+  const tooltipContent = <div className="tw-text-left">{notePath}</div>;
+
+  return (
+    <PillBadge>
+      <div className="tw-flex tw-items-center tw-gap-1">
+        <TruncatedPillText
+          content={noteTitle}
+          openBracket="[["
+          closeBracket="]]"
+          tooltipContent={tooltipContent}
+        />
+        {isPdf && <span className="tw-text-xs tw-text-faint">pdf</span>}
+        {isCanvas && <span className="tw-text-xs tw-text-faint">canvas</span>}
+      </div>
+    </PillBadge>
+  );
+}
+
+export function $createNotePillNode(noteTitle: string, notePath: string): NotePillNode {
+  return new NotePillNode(noteTitle, notePath);
+}
+
+export function $isNotePillNode(node: LexicalNode | null | undefined): node is NotePillNode {
+  return node instanceof NotePillNode;
+}
