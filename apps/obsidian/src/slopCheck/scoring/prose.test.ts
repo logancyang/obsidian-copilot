@@ -68,6 +68,27 @@ describe("prose", () => {
       expect(blocksOf(markdown).flat()).toEqual(["Run this.", "Done."]);
     });
 
+    it.each([
+      ["a table without outer pipes", "Mine.\nName | Value\n--- | ---\nkey | one\n\nDone."],
+      ["a table in a list item", "- Mine.\n\n  Name | Value\n  :--- | ---:\n  key | one\n\nDone."],
+      ["a table with one column", "Mine.\n\n| Value |\n| --- |\n| one |\n\nDone."],
+      ["an HTML table", "Mine.\n\n<table><tr><td>one</td></tr></table>\n\nDone."],
+      ["an HTML code block", "Mine.\n\n<pre>\nkey = one\n</pre>\n\nDone."],
+      ["HTML code in a sentence", "Mine<code> one</code>. Done."],
+      ["code that holds a backtick", "Mine`` a ` one``. Done."],
+      ["properties with a space after the dashes", "--- \nkey: one\n--- \nMine. Done."],
+    ])(`never takes %s for sentences (${ISSUE})`, (_what, markdown) => {
+      expect(blocksOf(markdown).flat()).toEqual(["Mine.", "Done."]);
+    });
+
+    it("rates a sentence with a pipe in it, and one with a renamed link above a rule", () => {
+      expect(blocksOf("Pick tea | coffee.\n\nSee [[Note|here]].\n\n---\n\nMine.").flat()).toEqual([
+        "Pick tea | coffee.",
+        "See here.",
+        "Mine.",
+      ]);
+    });
+
     it("keeps rating after an empty code block and after inline code between three backticks", () => {
       expect(blocksOf("```\n```\nMine.")).toEqual([["Mine."]]);
       expect(blocksOf("```run()``` starts it.\n\nMine.")).toEqual([["starts it."], ["Mine."]]);
