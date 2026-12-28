@@ -155,6 +155,9 @@ export function splitSentences(text: string): Span[] {
 
 const LIST_ITEM = /^(\s*(?:[-*+]|\d+[.)、]|[a-z][.)])\s+)(?:\[[ xX]\]\s+)?/;
 const CODE_INDENT = 4;
+// A quote goes on in the lines below it, with or without their own ">", until a line that Obsidian shows outside of it.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1185
+const ENDS_QUOTE = /^[ \t]*(?:$|#{1,6}[ \t]|(?:[-*_] *){3,}$|`{3}|~{3}|(?:[-*+]|\d+[.)])[ \t])/;
 
 const columnsOf = (space: string) =>
   [...space].reduce((at, ch) => at + (ch === "\t" ? 4 - (at % 4) : 1), 0);
@@ -185,6 +188,7 @@ export function toProse(markdown: string): Prose {
   };
 
   let inCallout = false;
+  let inQuote = false;
   let listIndent = 0;
   for (const line of markdown.matchAll(/[^\n]*(?:\n|$)/g)) {
     if (!line[0]) continue;
@@ -196,13 +200,16 @@ export function toProse(markdown: string): Prose {
       skip = quote[0].length;
       const callout = raw.slice(skip).match(/^\[![^\]]+\][+-]?.*$/);
       if (callout) inCallout = true;
-      if (callout || !inCallout) {
+      inQuote = !inCallout;
+      if (callout || inQuote) {
         close();
         continue;
       }
       kind = "callout";
     } else {
       inCallout = false;
+      inQuote = inQuote && !ENDS_QUOTE.test(raw);
+      if (inQuote) continue;
     }
     const content = raw.slice(skip);
     if (!open && content.trim()) {

@@ -103,6 +103,24 @@ describe("prose", () => {
       expect(blocksOf("```run()``` starts it.\n\nMine.")).toEqual([["starts it."], ["Mine."]]);
     });
 
+    it.each([
+      ["its next line", "> Theirs.\nStill theirs.\n\nMine."],
+      ["a line under a quoted item", "> - Theirs.\nStill theirs.\n\nMine."],
+      ["a line under a quoted heading", "> # Theirs\nStill theirs.\n\nMine."],
+      ["a line under an empty quoted one", "> Theirs.\n>\nStill theirs.\n\nMine."],
+    ])(`leaves out all of a quote when %s has no ">" (${ISSUE})`, (_place, markdown) => {
+      expect(blocksOf(markdown)).toEqual([["Mine."]]);
+    });
+
+    it.each([
+      ["a heading", "> Theirs.\n# Heading\nMine."],
+      ["a rule", "> Theirs.\n---\nMine."],
+      ["a code block", "> Theirs.\n```\nkey = one\n```\nMine."],
+      ["a list item", "> Theirs.\n- Mine."],
+    ])(`rates the writer's words again after %s ends a quote (${ISSUE})`, (_end, markdown) => {
+      expect(blocksOf(markdown)).toEqual([["Mine."]]);
+    });
+
     it("leaves out headings and tables inside a callout", () => {
       expect(
         blocksOf("> [!note] T\n> ## Heading\n> Mine.\n> | a | b |\n> |---|---|\n> | c | d |")

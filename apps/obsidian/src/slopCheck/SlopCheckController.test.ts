@@ -365,6 +365,15 @@ describe("SlopCheckController", () => {
         await expect(controller.readChecked("Missing.md")).resolves.toBeNull();
         expect(broca).not.toHaveBeenCalled();
       });
+
+      it(`sends nothing when the user stops the check while the agent waits for the file (${ISSUE})`, async () => {
+        const { broca, controller, file, texts } = await openCheck();
+        texts.set(file, `${NOTE} Time is the gift.`);
+        const reading = controller.readChecked("Meeting.md");
+        await act(async () => controller.stopShownNote());
+        await expect(reading).resolves.toBeNull();
+        expect(broca).toHaveBeenCalledTimes(1);
+      });
     });
 
     describe("checkedPaths()", () => {

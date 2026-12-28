@@ -136,9 +136,11 @@ export class SlopCheckController implements CheckedNotes {
           normalizePath(toVaultRelative(path, getVaultBase(this.plugin.app)))
         )
       : this.shownNote?.file;
-    const check = file instanceof TFile && this.open.get(file)?.check;
+    if (!(file instanceof TFile)) return null;
+    const saved = withPlainLineEnds(await vault.read(file));
+    const check = this.open.get(file)?.check;
     if (!check) return null;
-    await check.readOrRetry(withPlainLineEnds(await vault.read(file)));
+    await check.readOrRetry(saved);
     return {
       path: file.path,
       markdown: check.scoredMarkdown ?? "",

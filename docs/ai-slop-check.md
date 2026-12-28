@@ -9,7 +9,7 @@ An **AI pattern** is a way of writing that AI models fall into often, such as kn
 ## Check a note
 
 1. [Add your Supporter license](copilot-plus-and-self-host.md#add-or-change-a-license).
-2. Open a note and click the pencil on a note at the top right of the note. The **AI slop check** panel opens in the right sidebar.
+2. Open a note and click **Check for AI slop** at its top right. The button shows a page with a pencil. The **AI slop check** panel opens in the right sidebar.
 3. The first time, read what Copilot sends, then click **Check this note**.
 
 The panel shows the slop score and lists every mark, and the marks appear in the text. The check works while you edit and in reading view, on desktop and mobile. The panel follows the note you are in.
