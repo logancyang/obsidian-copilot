@@ -1,0 +1,67 @@
+# AI slop check
+
+AI slop is text that sounds like nobody meant it. The AI slop check underlines the sentences in your note that sound that way, tells you which AI pattern each one follows, and gives the note a slop score from 0 to 100. Your text stays as you wrote it, and you decide what to change.
+
+It is a **preview for Supporters**, and it reads English and Chinese.
+
+An **AI pattern** is a way of writing that AI models fall into often, such as knocking down one idea to make the next look bigger. People use these patterns too. The check looks at how the text sounds, and it can't tell who wrote it.
+
+## Check a note
+
+1. [Add your Supporter license](copilot-plus-and-self-host.md#add-or-change-a-license).
+2. Open a note and run **Check for AI slop** from the command palette. It is also in the note's **More options** menu and under **Copilot** when you right-click in the editor.
+3. The first time, read what Copilot sends, then click **Check this note**.
+
+A bar opens above the note with the slop score, and the marks appear in the text. The check works while you edit and in reading view, on desktop and mobile.
+
+To turn it off, click **×** in the bar or run **Check for AI slop** again. The bar and every mark disappear. Copilot checks a note only after you ask it to.
+
+Use it often? Set a hotkey for **Check for AI slop** in **Settings → Hotkeys**.
+
+## Read a mark
+
+The line under the text shows how much the pattern adds to the score:
+
+| Line        | Strength | What it means                      |
+| ----------- | -------- | ---------------------------------- |
+| Thick line  | Strong   | Readers notice this pattern first  |
+| Thin line   | Medium   | It adds a fair amount to the score |
+| Dotted line | Light    | It adds a little, so fix it last   |
+
+Click an underlined sentence to see the name of its pattern, what it does and one way to fix it. The arrows in the bar take you from mark to mark.
+
+If you want to keep a sentence, click **Dismiss**. Its mark goes away and stops counting in the score. To bring dismissed marks back, open **Details** and click **Show again**. Copilot remembers what you dismissed until you close Obsidian.
+
+## Read the slop score
+
+The slop score says how much the note sounds like AI slop to a reader. Higher is smellier.
+
+| Score     | Reads as        |
+| --------- | --------------- |
+| 0 to 24   | Fresh           |
+| 25 to 49  | Slightly smelly |
+| 50 to 74  | Smelly          |
+| 75 to 100 | Strong smell    |
+
+A low score doesn't mean an AI detector will pass the text, because detectors look for something else.
+
+Click **Details** to see where in the note the smell is and which patterns add the most. Click a pattern or a part of the strip to go there. A pattern marked **Too faint to mark** counts a little across the whole note, with no single sentence to point at.
+
+When you change a marked sentence, its mark disappears at once. About a second after you stop typing, Copilot checks the changed sentences and updates the score.
+
+## What it leaves out
+
+Copilot rates only what you wrote. It skips headings, code, tables, math, properties, tags, links to web addresses and passages you quote with `>`. Text in callouts counts, because it is usually yours.
+
+## What gets shared
+
+When you check a note, Copilot sends its sentences to Brevilabs. Brevilabs passes them on to TypeSafe AI, the company that runs Jev, the model that finds the patterns. While the check stays open, Copilot also sends the sentences you change, together with the text around them. It doesn't send the note's name, folder, headings, code, tables or properties.
+
+Brevilabs does not keep this content after returning the answer. The [privacy policy](https://www.obsidiancopilot.com/en/privacy) explains what its providers may do with it. Copilot sends nothing from notes you don't check, and closing the bar stops it. The score itself is worked out on your device.
+
+## When something goes wrong
+
+- **Brevilabs didn't answer:** check your connection and click **Try again**. Marks from the last check stay in place.
+- **Brevilabs didn't accept your license:** click **Open license settings** and check your key.
+- **You've reached this hour's limit for checks:** wait an hour, then click **Try again**. [AI boost search](ai-boost.md) counts toward the same limit.
+- **The note is mostly in another language:** the check reads English and Chinese for now.

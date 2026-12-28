@@ -95,6 +95,13 @@ export function registerCommands(plugin: CopilotPlugin, publish: PublishFile) {
     return true;
   });
 
+  addCheckCommand(plugin, COMMAND_IDS.CHECK_FOR_AI_SLOP, (checking) => {
+    const view = plugin.app.workspace.getActiveViewOfType(MarkdownView);
+    if (!view?.file) return false;
+    if (!checking) plugin.slopChecks.toggle(view);
+    return true;
+  });
+
   addEditorCommand(plugin, COMMAND_IDS.COUNT_WORD_AND_TOKENS_SELECTION, async (editor: Editor) => {
     const selectedText = editor.getSelection();
     const wordCount = selectedText.split(" ").length;

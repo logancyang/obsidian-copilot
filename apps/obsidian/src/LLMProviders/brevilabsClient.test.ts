@@ -299,6 +299,17 @@ describe("brevilabsClient", () => {
         ).rejects.toThrow("HTTP error: 429");
       });
 
+      it("keeps the error code from the service, which tells a refused license from an outage (https://github.com/Brevilabs/obsidian-copilot-private/issues/1185)", async () => {
+        requestUrlMock.mockResolvedValue({
+          status: 403,
+          json: { detail: { status: 403, error: "FORBIDDEN", reason: "Invalid license key" } },
+        });
+
+        await expect(
+          BrevilabsClient.getInstance().broca({ query: "kowalczyk" }, {})
+        ).rejects.toMatchObject({ name: "FORBIDDEN", message: "Invalid license key" });
+      });
+
       it("leaves a network failure as a rejected request", async () => {
         requestUrlMock.mockRejectedValue(new Error("offline"));
 

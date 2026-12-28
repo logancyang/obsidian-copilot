@@ -1,6 +1,6 @@
 import { getCommandId, sortCommandsByOrder } from "@/commands/customCommandUtils";
 import { getCachedCustomCommands } from "@/commands/state";
-import { COMMAND_IDS } from "@/constants";
+import { COMMAND_IDS, COMMAND_NAMES } from "@/constants";
 import type { App, Menu } from "obsidian";
 import type { CustomCommand } from "./type";
 
@@ -49,6 +49,12 @@ export function registerContextMenu(
     submenu.addItem((subItem) => {
       subItem.setTitle("Trigger quick command").onClick(() => {
         execute(`copilot:${COMMAND_IDS.TRIGGER_QUICK_COMMAND}`);
+      });
+    });
+
+    submenu.addItem((subItem) => {
+      subItem.setTitle(COMMAND_NAMES[COMMAND_IDS.CHECK_FOR_AI_SLOP]).onClick(() => {
+        execute(`copilot:${COMMAND_IDS.CHECK_FOR_AI_SLOP}`);
       });
     });
 

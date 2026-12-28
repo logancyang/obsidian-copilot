@@ -376,6 +376,7 @@ export const COMMAND_IDS = {
   TRIGGER_QUICK_ASK: "trigger-quick-ask",
   NEXT_DIFF_CHANGE: "turn-diff-next-change",
   PREVIOUS_DIFF_CHANGE: "turn-diff-previous-change",
+  CHECK_FOR_AI_SLOP: "check-for-ai-slop",
 } as const;
 
 export const COMMAND_NAMES: Record<CommandId, string> = {
@@ -406,6 +407,7 @@ export const COMMAND_NAMES: Record<CommandId, string> = {
   [COMMAND_IDS.TRIGGER_QUICK_ASK]: "Quick Ask",
   [COMMAND_IDS.NEXT_DIFF_CHANGE]: "Go to next change in file diff",
   [COMMAND_IDS.PREVIOUS_DIFF_CHANGE]: "Go to previous change in file diff",
+  [COMMAND_IDS.CHECK_FOR_AI_SLOP]: "Check for AI slop",
 };
 
 export type CommandId = (typeof COMMAND_IDS)[keyof typeof COMMAND_IDS];
@@ -435,6 +437,7 @@ export const COMMAND_ICONS: Partial<Record<CommandId, string>> = {
   [COMMAND_IDS.CLEAR_LOG_FILE]: "file-x",
   [COMMAND_IDS.DOWNLOAD_YOUTUBE_SCRIPT]: "youtube",
   [COMMAND_IDS.PUBLISH_FILE_TO_OPENARTIFACTS]: "share-2",
+  [COMMAND_IDS.CHECK_FOR_AI_SLOP]: "scan-text",
 };
 
 export const TEXT_READABLE_EXTENSIONS = ["md", "canvas", "base"];

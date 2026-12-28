@@ -168,6 +168,7 @@ import { listMarkdownFiles, readFrontmatterViaAdapter, trashFile } from "@/utils
 import { withTimeout } from "@/utils";
 import { StartupLoadingView, type CopilotStartup } from "@/components/StartupLoadingView";
 import { OpenArtifactsPublisher } from "@/openArtifacts/OpenArtifactsPublisher";
+import { SlopCheckController } from "@/slopCheck/SlopCheckController";
 import { migrateOpenArtifactsFolder } from "@/openArtifacts/openArtifactsLedger";
 import {
   createSelfHostWebSearchAgentBridge,
@@ -196,6 +197,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   connectorTools?: ConnectorTools;
   customConnectors?: CustomConnectors;
   openArtifactsPublisher!: OpenArtifactsPublisher;
+  slopChecks!: SlopCheckController;
   skills?: SkillManager;
   private CopilotAgentView?: typeof import("@/agentMode").CopilotAgentView;
   private PlanPreviewView?: typeof import("@/agentMode").PlanPreviewView;
@@ -398,6 +400,8 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
     const openArtifactsPublisher = new OpenArtifactsPublisher(this.app);
     this.openArtifactsPublisher = openArtifactsPublisher;
     this.register(() => openArtifactsPublisher.dispose());
+    this.slopChecks = new SlopCheckController(this, BrevilabsClient.getInstance());
+    this.slopChecks.start();
 
     let customAgents: CustomAgentStore | undefined;
     let hiddenAgentChats: HiddenAgentChats | undefined;

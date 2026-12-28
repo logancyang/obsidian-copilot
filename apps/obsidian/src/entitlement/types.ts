@@ -5,7 +5,8 @@ export type EntitlementFeature =
   | "self_host"
   | "connectors"
   | "custom_agents"
-  | "search_ai_boost";
+  | "search_ai_boost"
+  | "preview";
 
 export const PAID_ACTION_FEATURES = {
   ai_boost_attempt: "search_ai_boost",

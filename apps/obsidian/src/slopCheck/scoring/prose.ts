@@ -1,0 +1,231 @@
+import type { Lang } from "@/slopCheck/ui/patterns";
+
+export interface Span {
+  from: number;
+  to: number;
+}
+
+export const overlaps = (a: Span, b: Span) => a.from < b.to && a.to > b.from;
+
+export interface Line extends Span {
+  text: string;
+  block: number;
+}
+
+export interface Prose {
+  text: string;
+  offsets: number[];
+  lines: Line[];
+}
+
+type BlockKind = "prose" | "list" | "callout";
+
+const HAN = /\p{Script=Han}/u;
+const HAN_ALL = /\p{Script=Han}/gu;
+const WORD = /[A-Za-z][A-Za-z'’-]*/g;
+
+export const hanCount = (s: string) => s.match(HAN_ALL)?.length ?? 0;
+export const wordCount = (s: string) => s.match(WORD)?.length ?? 0;
+export const textLang = (s: string): Lang => (hanCount(s) > s.length / 4 ? "zh" : "en");
+export const UNIT: Record<Lang, number> = { en: 1500, zh: 500 };
+
+const COMMON_ENGLISH =
+  /\b(?:the|of|and|to|in|is|that|it|was|for|with|on|as|are|this|be|by|not|you|he|she|they|we|i|his|her|my|at|from|or|but|have|had)\b/gi;
+const LETTER = /\p{L}/gu;
+const OTHER_LETTER = /(?![\p{Script=Latin}\p{Script=Han}])\p{L}/gu;
+
+export function isCovered(text: string): boolean {
+  const count = (pattern: RegExp) => text.match(pattern)?.length ?? 0;
+  const letters = count(LETTER);
+  if (letters < 300) return true;
+  if (count(OTHER_LETTER) > 0.2 * letters) return false;
+  return hanCount(text) > wordCount(text) || count(COMMON_ENGLISH) > 0.15 * wordCount(text);
+}
+
+const SKIPPED_BLOCKS = [
+  /^---\n[\s\S]*?\n(?:---|\.\.\.)(?=\n|$)/g,
+  /^(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:\n\1[`~]*(?=\n|$)|$(?![\s\S]))/gm,
+  /\$\$[\s\S]*?\$\$/g,
+  /%%[\s\S]*?%%/g,
+  /<!--[\s\S]*?-->/g,
+];
+
+const SKIPPED_LINES =
+  /^(?: {0,3}#{1,6}\s.*| *\|.*| {0,3}(?:[-*_] *){3,}|\[\^[^\]]+\]:.*|\[[^\]]+\]: *\S+.*)$/gm;
+
+const SKIPPED_INLINE = [
+  /!\[\[[^\]]*\]\]/g,
+  /!\[[^\]]*\]\([^)]*\)/g,
+  /`+[^`\n]+`+/g,
+  /\$(?=\S)[^$\n]*[^$\s]\$(?!\d)/g,
+  /<\/?[A-Za-z][^>\n]*>/g,
+  /\bhttps?:\/\/[^\s)\]）】，。]+/g,
+  /\[\^[^\]]+\]/g,
+  /(?:^|\s)#[\p{L}\p{N}_/-]+(?:\[话题\]#)?/gu,
+  /\s\^[A-Za-z0-9-]+$/gm,
+];
+
+function isEmphasis(markdown: string, at: number): boolean {
+  const before = markdown.slice(Math.max(at - 2, 0), at);
+  const after = markdown.slice(at + 1, at + 3);
+  const opens = !/[\p{L}\p{N}]$/u.test(before) && /^\S/.test(after);
+  const closes = /\S$/.test(before) && !/^[\p{L}\p{N}]/u.test(after);
+  return opens || closes;
+}
+
+function visible(markdown: string): Uint8Array {
+  const keep = new Uint8Array(markdown.length).fill(1);
+  const drop = (from: number, to: number) => keep.fill(0, from, to);
+  const dropAll = (pattern: RegExp) => {
+    for (const m of markdown.matchAll(pattern)) {
+      const start = m.index + m[0].length - m[0].trimStart().length;
+      if (keep[start]) drop(start, m.index + m[0].length);
+    }
+  };
+  for (const p of SKIPPED_BLOCKS) dropAll(p);
+  dropAll(SKIPPED_LINES);
+  for (const p of SKIPPED_INLINE) dropAll(p);
+  for (const m of markdown.matchAll(/\[\[([^\]|\n]*)(\|)?([^\]\n]*)\]\]/g)) {
+    const shown = m[2] ? m.index + 2 + m[1].length + 1 : m.index + 2;
+    drop(m.index, shown);
+    drop(m.index + m[0].length - 2, m.index + m[0].length);
+  }
+  for (const m of markdown.matchAll(/\[([^\][\n]*)\]\([^)\n]*\)/g)) {
+    if (!keep[m.index]) continue;
+    drop(m.index, m.index + 1);
+    drop(m.index + 1 + m[1].length, m.index + m[0].length);
+  }
+  for (const m of markdown.matchAll(/\*\*|__|~~|==|[*_]/g)) {
+    const end = m.index + m[0].length;
+    if (m[0].length === 2 || isEmphasis(markdown, m.index)) drop(m.index, end);
+  }
+  return keep;
+}
+
+const ABBREVIATION =
+  /(?:\b(?:Mr|Mrs|Ms|Dr|Prof|St|Jr|Sr|vs|etc|e\.g|i\.e|cf|No|Fig|approx|Inc|Ltd|Co|U\.S|a\.m|p\.m)|\b[A-Z])\.$/;
+const SHORT_FORM = /(?:Mrs?|Ms|Dr|St|vs|e\.g|i\.e|\s[A-Z])$/;
+
+export const endsSentence = (text: string, stop: RegExpMatchArray): boolean =>
+  !stop[0].startsWith(".") || !SHORT_FORM.test(text.slice(0, stop.index));
+
+const CLOSERS = /[”’"'」』）)\]】》]/;
+
+export function splitSentences(text: string): Span[] {
+  const out: Span[] = [];
+  let start = 0;
+  const push = (end: number) => {
+    let from = start;
+    let to = end;
+    while (from < to && /\s/.test(text[from])) from++;
+    while (to > from && /\s/.test(text[to - 1])) to--;
+    if (to > from) out.push({ from, to });
+    start = end;
+  };
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === "\n") {
+      push(i + 1);
+      continue;
+    }
+    if (!/[.!?。！？…]/.test(ch)) continue;
+    let end = i + 1;
+    while (end < text.length && /[.!?。！？…]/.test(text[end])) end++;
+    while (end < text.length && CLOSERS.test(text[end])) end++;
+    const next = text.slice(end).match(/^\s*(\S)?/)!;
+    if (ch === "." || ch === "…") {
+      const spaced = end >= text.length || /\s/.test(text[end]) || HAN.test(text[end]);
+      const lower = next[1] !== undefined && /[a-z,;:]/.test(next[1]);
+      if (!spaced || lower || (ch === "." && ABBREVIATION.test(text.slice(start, i + 1)))) {
+        i = end - 1;
+        continue;
+      }
+    } else if (next[1] !== undefined && /[a-z,，、；;:：]/.test(next[1])) {
+      i = end - 1;
+      continue;
+    }
+    push(end);
+    i = end - 1;
+  }
+  push(text.length);
+  return out;
+}
+
+const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)、]|[a-z][.)])\s+(?:\[[ xX]\]\s+)?/;
+
+export function toProse(markdown: string): Prose {
+  const keep = visible(markdown);
+  let text = "";
+  const offsets: number[] = [];
+  const lines: Line[] = [];
+  let blocks = 0;
+  let open: { kind: BlockKind; start: number } | null = null;
+
+  const close = () => {
+    if (!open) return;
+    const { start } = open;
+    open = null;
+    const body = text.slice(start);
+    const block = blocks++;
+    for (const { from, to } of splitSentences(body)) {
+      const sentence = body.slice(from, to);
+      if (hanCount(sentence) + wordCount(sentence) === 0) continue;
+      lines.push({
+        from: start + from,
+        to: start + to,
+        text: sentence.replace(/\s+/g, " "),
+        block,
+      });
+    }
+    text += "\n";
+    offsets.push(offsets[offsets.length - 1] ?? 0);
+  };
+
+  let inCallout = false;
+  for (const line of markdown.matchAll(/[^\n]*(?:\n|$)/g)) {
+    if (!line[0]) continue;
+    const raw = line[0].replace(/\n$/, "");
+    const quote = raw.match(/^\s*(?:>\s?)+/);
+    let skip = 0;
+    let kind: BlockKind = "prose";
+    if (quote) {
+      skip = quote[0].length;
+      const callout = raw.slice(skip).match(/^\[![^\]]+\][+-]?.*$/);
+      if (callout) inCallout = true;
+      if (callout || !inCallout) {
+        close();
+        continue;
+      }
+      kind = "callout";
+    } else {
+      inCallout = false;
+    }
+    const item = raw.slice(skip).match(LIST_ITEM);
+    if (item) {
+      skip += item[0].length;
+      kind = "list";
+    }
+    let added = "";
+    const at: number[] = [];
+    for (let i = skip; i < raw.length; i++) {
+      if (!keep[line.index + i]) continue;
+      added += raw[i];
+      at.push(line.index + i);
+    }
+    if (!added.trim()) {
+      close();
+      continue;
+    }
+    if (item || !open || open.kind !== kind) close();
+    if (!open) open = { kind, start: text.length };
+    text += added + "\n";
+    offsets.push(...at, line.index + raw.length);
+  }
+  close();
+  return { text, offsets, lines };
+}
+
+export const toSource = ({ offsets }: Prose, { from, to }: Span): Span => ({
+  from: offsets[from],
+  to: offsets[to - 1] + 1,
+});

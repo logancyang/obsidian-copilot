@@ -70,7 +70,7 @@ function findItem(menu: TestMenu, title: string): TestMenuItem | undefined {
 
 describe("contextMenu", () => {
   describe("registerContextMenu()", () => {
-    it("lists Quick Ask, the quick command trigger, then custom commands marked for the context menu by order", () => {
+    it("lists Quick Ask, the quick command trigger, the AI slop check, then custom commands marked for the context menu by order", () => {
       jest
         .mocked(getCachedCustomCommands)
         .mockReturnValue([
@@ -89,6 +89,7 @@ describe("contextMenu", () => {
       expect(copilotMenu?.items.map((item) => item.title)).toEqual([
         "Quick Ask",
         "Trigger quick command",
+        "Check for AI slop",
         "First",
         "Second",
       ]);
@@ -125,6 +126,7 @@ describe("contextMenu", () => {
         "Add to chat",
         "Quick Ask",
         "Trigger quick command",
+        "Check for AI slop",
       ]);
       findItem(copilotMenu, "Add to chat")?.click?.();
       expect(addToChat).toHaveBeenCalledTimes(1);

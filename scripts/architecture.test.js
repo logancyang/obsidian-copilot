@@ -162,6 +162,7 @@ describe("architecture", () => {
         "client/features/noteQuotes",
         "client/features/projects",
         "client/features/skills",
+        "client/features/slopCheck",
         "client/features/teammates",
         "core",
         "protocol",

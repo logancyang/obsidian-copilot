@@ -34,6 +34,10 @@ The words Copilot shows users. Each concept has one plain name; use it in UI lab
 | Attaching text selected in a chat to the next message       | Quote; Comment for a quote with the user's reply               | Add to context, selection, excerpt    |
 | The Add to chat and Quick Ask buttons over note text        | Note selection toolbar                                         | tooltip, pill, popover                |
 | Notes, folders, and other items a project uses as context   | link, Linked, Link context, Unlink                             | inclusion, context source             |
+| Text that sounds like nobody meant it, and the check for it | AI slop, AI slop check; Check for AI slop for the command      | AI detector, AI-written, slop linter  |
+| How much a note sounds like AI slop, from 0 to 100          | slop score; Fresh, Slightly smelly, Smelly, Strong smell       | AI score, probability, quality        |
+| A way of writing that makes text sound like AI slop         | AI pattern                                                     | habit, move, tell, rule               |
+| A line under text that follows an AI pattern                | mark; Strong, Medium, Light                                    | highlight, issue, error, warning      |
 | The command-palette dialog that finds notes                 | Copilot search; Open Copilot search for the command            | Search notes with Miyo                |
 
 ## Rules

@@ -1,0 +1,119 @@
+import { logWarn } from "@/logger";
+import { askJev, failureOf, SENTENCES_PER_REQUEST, type JevClient } from "@/slopCheck/jev";
+import { isCovered, toProse, type Prose } from "@/slopCheck/scoring/prose";
+import { scoreNote, type Answer } from "@/slopCheck/scoring/scoreNote";
+import type { SlopCheckState, SlopMark } from "@/slopCheck/ui/slopCheckState";
+
+const REQUESTS_AT_ONCE = 4;
+const NOTHING_TO_CHECK: SlopCheckState = Object.freeze({ kind: "nothingToCheck" });
+const OTHER_LANGUAGE: SlopCheckState = Object.freeze({ kind: "otherLanguage" });
+
+export class SlopCheck {
+  private state: SlopCheckState = NOTHING_TO_CHECK;
+  private markdown: string | null = null;
+  private prose: Prose | null = null;
+  private scoredMarkdown: string | null = null;
+  private readonly answers = new Map<string, Answer>();
+  private readonly dismissed = new Set<string>();
+  private readonly listeners = new Set<() => void>();
+  private run = 0;
+
+  constructor(private readonly client: JevClient) {}
+
+  readonly getState = (): SlopCheckState => this.state;
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  // While changed sentences are being checked the marks still belong to the earlier text, so their places fit only that text.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1185
+  isScoreOf(markdown: string): boolean {
+    return this.scoredMarkdown === markdown;
+  }
+
+  async read(markdown: string): Promise<void> {
+    if (this.markdown === markdown) return;
+    this.markdown = markdown;
+    this.prose = toProse(markdown);
+    await this.askAboutNewSentences();
+  }
+
+  readonly retry = (): Promise<void> => this.askAboutNewSentences();
+
+  readonly dismiss = ({ id }: SlopMark): void => {
+    this.dismissed.add(id);
+    this.score();
+  };
+
+  readonly restoreDismissed = (): void => {
+    this.dismissed.clear();
+    this.score();
+  };
+
+  stop(): void {
+    this.run += 1;
+    this.markdown = null;
+  }
+
+  private async askAboutNewSentences(): Promise<void> {
+    const run = ++this.run;
+    const prose = this.prose!;
+    if (prose.lines.length === 0) return this.show(NOTHING_TO_CHECK);
+    if (!isCovered(prose.text)) return this.show(OTHER_LANGUAGE);
+
+    const requests = this.requestsFor(prose);
+    if (requests.length === 0) return this.score();
+    const sentences = prose.lines.length;
+    if (this.state.kind === "ready") this.show({ ...this.state, recheck: "running" });
+    else this.show({ kind: "checking", checked: 0, sentences });
+
+    let checked = sentences - requests.reduce((sum, { which }) => sum + which.length, 0);
+    const askNext = async (): Promise<void> => {
+      for (let next = requests.shift(); next; next = requests.shift()) {
+        const { texts, which } = next;
+        const answers = await askJev(this.client, texts, which);
+        which.forEach((line, i) => this.answers.set(texts[line], answers[i]));
+        if (run !== this.run) return;
+        checked += which.length;
+        if (this.state.kind === "checking") this.show({ kind: "checking", checked, sentences });
+      }
+    };
+    try {
+      await Promise.all(Array.from({ length: REQUESTS_AT_ONCE }, askNext));
+    } catch (error) {
+      logWarn("The AI slop check could not get its answers.", error);
+      if (run !== this.run) return;
+      requests.length = 0;
+      const failure = failureOf(error);
+      if (this.state.kind === "ready") this.show({ ...this.state, recheck: failure });
+      else this.show({ kind: "failed", failure });
+      return;
+    }
+    if (run === this.run) this.score();
+  }
+
+  private requestsFor({ lines }: Prose): Array<{ texts: string[]; which: number[] }> {
+    return Array.from({ length: Math.ceil(lines.length / SENTENCES_PER_REQUEST) }, (_, i) => {
+      const from = i * SENTENCES_PER_REQUEST;
+      const texts = lines.slice(from, from + SENTENCES_PER_REQUEST).map(({ text }) => text);
+      return { texts, which: texts.flatMap((text, line) => (this.answers.has(text) ? [] : line)) };
+    }).filter(({ which }) => which.length > 0);
+  }
+
+  private score(): void {
+    this.scoredMarkdown = this.markdown;
+    const reading = scoreNote({
+      prose: this.prose!,
+      answerTo: (sentence) => this.answers.get(sentence),
+      dismissed: this.dismissed,
+    });
+    this.show({ kind: "ready", reading, recheck: "none" });
+  }
+
+  private show(state: SlopCheckState): void {
+    this.state = state;
+    this.listeners.forEach((listener) => listener());
+  }
+}

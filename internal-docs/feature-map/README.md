@@ -55,6 +55,10 @@ The feature file a change touches defines its coverage set. Also drive every jou
 - [agent-setup](agent-setup.md): choose and install an agent, sign in, default model and effort.
 - [report-issue](report-issue.md): the Report an issue flow.
 
+## Notes
+
+- [ai-slop-check](ai-slop-check.md): lines under the sentences of a note that sound like AI slop, with a slop score in a bar above it. Supporters only.
+
 ## Connectors
 
 - [connectors-tab](connectors-tab.md): the Connectors tab in settings: connected services, their status, login, Reconnect, Disconnect.

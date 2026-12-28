@@ -52,7 +52,7 @@ Supporter is the ownership-focused lifetime option. Its current benefits include
 - Lifetime **Self-Host Mode**
 - Two years of **Plus**
 - Lifetime **Miyo**
-- Preview access to supported new features
+- Preview access to supported new features, such as the [AI slop check](ai-slop-check.md)
 - The credit-purchase bonus described on the live pricing page
 
 After the included Plus period ends, the lifetime Self-Host and Miyo benefits remain. Hosted Copilot models still require an active plan or purchased credits.
@@ -69,6 +69,7 @@ The selected model is only one possible route. A feature may call another servic
 
 - A **Copilot-hosted Skill** sends the search query or URL needed by that Skill to Brevilabs.
 - In [Copilot search](copilot-search.md), desktop searches for chats, actions, teammates and projects run on your device. With Miyo connected, **All** and **Notes** use your configured Miyo server. If you turn on [AI boost search](ai-boost.md) (Plus), Copilot also sends search text, metadata and excerpts from up to 25 files to Brevilabs for scoring with TypeSafe AI’s Jev. [Learn what gets shared](copilot-search.md#what-gets-shared).
+- When you run the [AI slop check](ai-slop-check.md) (Supporter), Copilot sends the sentences of that note to Brevilabs, which passes them on to TypeSafe AI to find the AI patterns. [Learn what gets shared](ai-slop-check.md#what-gets-shared).
 - In **Copilot Chat**, **Miyo document processing** gives agents Copilot's Miyo parse tool, which asks the connected Miyo service to parse PDF and EPUB files. A configured remote Miyo server parses vault files there and can't reach files outside the vault. If Miyo cannot parse a file, the agent reads it with its own tools.
 - In **Quick Chat**, **Miyo document processing** uses the connected Miyo service to read PDFs. A configured remote Miyo server processes the document there rather than on this computer. Without Miyo document processing, Quick Chat does not send PDFs anywhere and tells you to use Miyo or Copilot Chat.
 - Saved **project context** is not converted. The agent receives the path of each file, such as a PDF or Office document, and reads it itself. It fetches a saved web page or YouTube link only when a question needs it, through its own tools or a Copilot-hosted Skill.
