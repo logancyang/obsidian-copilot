@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/password-input";
 import { checkIsPaidUser, navigateToPlusPage, useIsPaidUser, useLicenseState } from "@/plusUtils";
 import { updateSetting, useSettingsValue } from "@/settings/model";
+import { PlusUpsell } from "@/settings/v2/components/ui/PlusUpsell";
 import { ExternalLink, Loader2 } from "lucide-react";
 import React, { useState } from "react";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
@@ -23,70 +24,11 @@ export function PlusSettings() {
   const [isChecking, setIsChecking] = useState(false);
   const isPaidUser = useIsPaidUser();
   const license = useLicenseState();
-  const licenseStatus = isChecking ? "none" : license.status;
   const [localLicenseKey, setLocalLicenseKey] = useState(settings.plusLicenseKey);
   const usageData = getPlusUsageMock();
 
-  return (
-    <section className="tw-flex tw-flex-col tw-gap-4 tw-rounded-xl tw-border tw-border-solid tw-border-border tw-p-4 tw-shadow-sm tw-bg-interactive-accent/10">
-      <div className="tw-flex tw-items-center tw-justify-between tw-gap-2 tw-text-lg tw-font-semibold">
-        <span>Copilot license</span>
-        {licenseStatus === "active" && (
-          <Badge className="tw-rounded-full tw-bg-success tw-capitalize tw-text-success">
-            {license.plan === LIFETIME_PLAN ? "Lifetime" : (license.plan ?? "Active")}
-          </Badge>
-        )}
-        {licenseStatus === "inactive" && (
-          <Badge className="tw-rounded-full tw-bg-error tw-text-error">Inactive</Badge>
-        )}
-      </div>
-      <div className="tw-flex tw-flex-col tw-gap-2 tw-text-sm tw-text-muted">
-        <div>
-          <a
-            href={createProductUrl(PRODUCT_URLS.COPILOT_PRICING, "settings")}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="tw-font-semibold tw-text-accent"
-          >
-            Copilot paid plans
-          </a>{" "}
-          add <strong className="tw-font-semibold tw-text-normal">premium chat models</strong> and{" "}
-          <strong className="tw-font-semibold tw-text-normal">advanced web search</strong> to your
-          Copilot agentic experience. Pair it with{" "}
-          <a
-            href={createProductUrl(PRODUCT_URLS.MIYO, "license_settings")}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="tw-font-semibold tw-text-accent"
-          >
-            Miyo
-          </a>{" "}
-          and turn your vault into a centralized workspace for all your AI tools across devices.
-        </div>
-      </div>
-
-      {(isPaidUser === false || licenseStatus === "inactive") && !isChecking && (
-        <div className="tw-flex tw-flex-col tw-gap-2 tw-rounded-lg tw-border tw-border-solid tw-border-border tw-bg-primary tw-p-3">
-          <div className="tw-text-sm tw-text-normal">All of it for a few dollars a month.</div>
-          <div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
-            <Button
-              className="tw-text-xs md:tw-text-sm"
-              onClick={() => navigateToPlusPage("settings")}
-            >
-              See plans <ExternalLink className="tw-size-2 md:tw-size-4" />
-            </Button>
-            <a
-              href={createProductUrl(PRODUCT_URLS.MIYO, "pairing")}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="tw-inline-flex tw-items-center tw-gap-0.5 tw-text-sm tw-text-accent"
-            >
-              New: pair Copilot with Miyo <ExternalLink className="tw-size-3.5" />
-            </a>
-          </div>
-        </div>
-      )}
-
+  const keyField = (
+    <>
       <div className="tw-flex tw-items-center tw-gap-2">
         <PasswordInput
           className="tw-w-full"
@@ -116,6 +58,56 @@ export function PlusSettings() {
         </Button>
       </div>
       {error && <div className="tw-text-error">{error}</div>}
+    </>
+  );
+
+  if (license.status !== "active") {
+    return (
+      <PlusUpsell
+        hasInactiveKey={license.status === "inactive"}
+        isCheckingKey={isChecking}
+        onSeePlans={() => navigateToPlusPage("settings")}
+        keyField={keyField}
+      />
+    );
+  }
+
+  return (
+    <section className="tw-flex tw-flex-col tw-gap-4 tw-rounded-xl tw-border tw-border-solid tw-border-border tw-p-4 tw-shadow-sm tw-bg-interactive-accent/10">
+      <div className="tw-flex tw-items-center tw-justify-between tw-gap-2 tw-text-lg tw-font-semibold">
+        <span>Copilot license</span>
+        {!isChecking && (
+          <Badge className="tw-rounded-full tw-bg-success tw-capitalize tw-text-success">
+            {license.plan === LIFETIME_PLAN ? "Lifetime" : (license.plan ?? "Active")}
+          </Badge>
+        )}
+      </div>
+      <div className="tw-flex tw-flex-col tw-gap-2 tw-text-sm tw-text-muted">
+        <div>
+          <a
+            href={createProductUrl(PRODUCT_URLS.COPILOT_PRICING, "settings")}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="tw-font-semibold tw-text-accent"
+          >
+            Copilot paid plans
+          </a>{" "}
+          add <strong className="tw-font-semibold tw-text-normal">premium chat models</strong> and{" "}
+          <strong className="tw-font-semibold tw-text-normal">advanced web search</strong> to your
+          Copilot agentic experience. Pair it with{" "}
+          <a
+            href={createProductUrl(PRODUCT_URLS.MIYO, "license_settings")}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="tw-font-semibold tw-text-accent"
+          >
+            Miyo
+          </a>{" "}
+          and turn your vault into a centralized workspace for all your AI tools across devices.
+        </div>
+      </div>
+
+      {keyField}
 
       {isPaidUser && usageData && (
         <div className="tw-flex tw-items-center tw-justify-between tw-gap-4 tw-border-t tw-border-border tw-pt-4 tw-text-sm">
