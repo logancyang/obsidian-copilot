@@ -44,7 +44,7 @@ export function isCovered(text: string): boolean {
 
 const SKIPPED_BLOCKS = [
   /^---[ \t]*\n[\s\S]*?\n(?:---|\.\.\.)[ \t]*(?=\n|$)/g,
-  /^[ \t>]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(`{3,}(?!.*`)|~{3,}).*(?:\n(?![ \t>]*\1[`~]*[ \t]*$).*)*(?:\n.*)?/gm,
+  /^(?:[ \t>]|(?:[-*+]|\d+[.)])[ \t])*(`{3,}(?!.*`)|~{3,}).*(?:\n(?![ \t>]*\1[`~]*[ \t]*$).*)*(?:\n.*)?/gm,
   /\$\$[\s\S]*?\$\$/g,
   /%%[\s\S]*?%%/g,
   /<!--[\s\S]*?-->/g,
@@ -155,6 +155,7 @@ export function splitSentences(text: string): Span[] {
 
 const LIST_ITEM = /^(\s*(?:[-*+]|\d+[.)、]|[a-z][.)])\s+)(?:\[[ xX]\]\s+)?/;
 const CODE_INDENT = 4;
+const NESTING = /^(?:\s*(?:(?:[-*+]|\d+[.)])\s+)?>)+\s?/;
 // A quote goes on in the lines below it, with or without their own ">", until a line that Obsidian shows outside of it.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1185
 const ENDS_QUOTE = /^[ \t]*(?:$|#{1,6}[ \t]|(?:[-*_] *){3,}$|`{3}|~{3}|(?:[-*+]|\d+[.)])[ \t])/;
@@ -187,31 +188,29 @@ export function toProse(markdown: string): Prose {
     offsets.push(offsets[offsets.length - 1] ?? 0);
   };
 
-  let inCallout = false;
+  let lastDepth = 0;
+  let calloutDepth = 0;
   let inQuote = false;
   let listIndent = 0;
   for (const line of markdown.matchAll(/[^\n]*(?:\n|$)/g)) {
     if (!line[0]) continue;
     const raw = line[0].replace(/\n$/, "");
-    const quote = raw.match(/^\s*(?:>\s?)+/);
-    let skip = 0;
-    let kind: BlockKind = "prose";
-    if (quote) {
-      skip = quote[0].length;
-      const callout = raw.slice(skip).match(/^\[![^\]]+\][+-]?.*$/);
-      if (callout) inCallout = true;
-      inQuote = !inCallout;
-      if (callout || inQuote) {
-        close();
-        continue;
-      }
-      kind = "callout";
-    } else {
-      inCallout = false;
-      inQuote = inQuote && !ENDS_QUOTE.test(raw);
-      if (inQuote) continue;
-    }
+    const nesting = raw.match(NESTING)?.[0] ?? "";
+    const depth = nesting.split(">").length - 1;
+    let skip = nesting.length;
     const content = raw.slice(skip);
+    if (/^\s*[^\s>]/.test(nesting)) lastDepth = 0;
+    calloutDepth = Math.min(calloutDepth, lastDepth, depth);
+    const isCalloutTitle =
+      depth > lastDepth && depth === calloutDepth + 1 && /^\[![^\]]+\]/.test(content);
+    if (isCalloutTitle) calloutDepth = depth;
+    inQuote = depth > calloutDepth || (inQuote && !isCalloutTitle && !ENDS_QUOTE.test(content));
+    lastDepth = depth;
+    if (isCalloutTitle || inQuote) {
+      close();
+      continue;
+    }
+    let kind: BlockKind = depth ? "callout" : "prose";
     if (!open && content.trim()) {
       const indent = columnsOf(content.match(/^[ \t]*/)![0]);
       // Text indented this far is a code block, which is never sent, unless the indent belongs to the list item above it.

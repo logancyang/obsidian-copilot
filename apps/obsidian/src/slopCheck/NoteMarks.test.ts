@@ -145,6 +145,17 @@ describe("NoteMarks", () => {
         expect(sizer.innerHTML).toBe(html);
       });
 
+      it.each([
+        ["It costs \\$5 now", "It costs $5 now"],
+        ["Dana &amp; Lee run it", "Dana & Lee run it"],
+        ["Read Plan#Goals first", "Read Plan > Goals first"],
+      ])(`finds "%s" in reading view, which shows it as "%s" (${ISSUE})`, (written, shown) => {
+        const { marks, sizer } = openNote(`${written}.`, "<p></p>");
+        sizer.querySelector("p")!.textContent = `${shown}.`;
+        marks.show([markOf(`${written}.`, "line", "medium", written)], `${written}.`);
+        expect(drawn("medium")).toEqual([shown]);
+      });
+
       it(`draws the same sentence in both places when it is marked twice (${ISSUE})`, () => {
         const text = "That is it. We met. That is it.";
         const { marks } = openNote(text, `<p>${text}</p>`);

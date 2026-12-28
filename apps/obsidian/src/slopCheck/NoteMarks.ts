@@ -75,7 +75,14 @@ interface RenderedText {
   runs: Array<{ node: Text; start: number; offset: number }>;
 }
 
-const withoutSpaces = (text: string) => text.replace(/\s+/g, "");
+// Rendering rewrites punctuation, such as "\$5" to "$5" and "&amp;" to "&", so only letters and digits are compared.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1185
+const WORDS = /[\p{L}\p{N}]+/gu;
+const lettersOf = (markdown: string) =>
+  markdown
+    .replace(/&#?\w+;/g, "")
+    .match(WORDS)
+    ?.join("") ?? "";
 
 function renderedText(root: Element): RenderedText {
   const walker = root.ownerDocument.createTreeWalker(
@@ -90,7 +97,7 @@ function renderedText(root: Element): RenderedText {
   const rendered: RenderedText = { text: "", runs: [] };
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (!node.instanceOf(Text)) continue;
-    for (const run of node.data.matchAll(/\S+/g)) {
+    for (const run of node.data.matchAll(WORDS)) {
       rendered.runs.push({ node, start: rendered.text.length, offset: run.index });
       rendered.text += run[0];
     }
@@ -248,7 +255,7 @@ export class NoteMarks {
       .sort((a, b) => a.piece.from - b.piece.from);
     let after = 0;
     for (const place of places) {
-      const wanted = withoutSpaces(place.piece.text);
+      const wanted = lettersOf(place.piece.text);
       const at = rendered.text.indexOf(wanted, after);
       if (at === -1) continue;
       after = at + wanted.length;

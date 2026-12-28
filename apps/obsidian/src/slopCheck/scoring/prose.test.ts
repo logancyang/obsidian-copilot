@@ -113,6 +113,34 @@ describe("prose", () => {
     });
 
     it.each([
+      ["a callout", "> [!note] T\n> Mine.\n> > Theirs.\n> Still theirs."],
+      ["a list item", "- > Theirs.\n  > Still theirs.\n- Mine."],
+      ["a numbered item in a callout", "> [!note] T\n> 1. > Theirs.\n>\n> Mine."],
+      ["a list item right below a callout", "> [!note] T\n> Mine.\n- > Theirs."],
+    ])(`leaves out a quote inside %s (${ISSUE})`, (_place, markdown) => {
+      expect(blocksOf(markdown)).toEqual([["Mine."]]);
+    });
+
+    it.each([
+      ["inside someone's quote", "> > [!note] T\n> > Theirs.\n\nMine."],
+      ["that starts in the middle of a quote", "> Theirs.\n> [!note] T\n> Theirs.\n\nMine."],
+    ])(`leaves out a callout %s (${ISSUE})`, (_place, markdown) => {
+      expect(blocksOf(markdown)).toEqual([["Mine."]]);
+    });
+
+    it(`rates the writer's words in a callout inside another callout or a list item (${ISSUE})`, () => {
+      expect(blocksOf("> [!note] T\n> Mine.\n> > [!tip] T\n> > Mine too.").flat()).toEqual([
+        "Mine.",
+        "Mine too.",
+      ]);
+      expect(blocksOf("- > [!note] T\n  > Mine.")).toEqual([["Mine."]]);
+    });
+
+    it(`goes on rating after a code block in a list item's quote (${ISSUE})`, () => {
+      expect(blocksOf("- > ```\n  > key = one\n  > ```\n- Mine.")).toEqual([["Mine."]]);
+    });
+
+    it.each([
       ["a heading", "> Theirs.\n# Heading\nMine."],
       ["a rule", "> Theirs.\n---\nMine."],
       ["a code block", "> Theirs.\n```\nkey = one\n```\nMine."],
