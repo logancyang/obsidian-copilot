@@ -22,7 +22,11 @@ import {
   useFilteredHome,
   useHomeChatFilter,
 } from "@/agentMode/ui/home/CopilotHomeFilter";
-import { CopilotHomeFrame, CopilotHomeLayout } from "@/agentMode/ui/home/CopilotHomeFrame";
+import {
+  CopilotHomeFrame,
+  CopilotHomeLayout,
+  CopilotHomeSidebar,
+} from "@/agentMode/ui/home/CopilotHomeFrame";
 import { CopilotHomeRelevantNotes } from "@/agentMode/ui/home/CopilotHomeRelevantNotes";
 import { CopilotHomeSearchField } from "@/agentMode/ui/home/CopilotHomeSearchField";
 import { pickHomeChats } from "@/agentMode/ui/home/homeChatPicks";
@@ -36,7 +40,7 @@ import type { RecentChatCardTeammate } from "@/agentMode/ui/RecentChatCard";
 import { RenameChatModal } from "@/agentMode/ui/RenameChatModal";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
 import { ChatInputProvider, useChatInput } from "@/context/ChatInputContext";
-import { useIsShorterThan } from "@/hooks/useIsShorterThan";
+import { useIsSmallerThan } from "@/hooks/useIsSmallerThan";
 import { cn } from "@/lib/utils";
 import { buildNativeChatId } from "@/utils/nativeChatId";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
@@ -144,6 +148,9 @@ type CopilotHomeProps = Pick<
 // Under this height, as in a sidebar split top and bottom, cards with previews would push the chats that need the user
 // out of view, so each chat takes one line. https://github.com/Brevilabs/obsidian-copilot-private/issues/1140
 const SHORT_PANE_PX = 600;
+// From this width the pane holds a 256px chats sidebar beside a full chat column, as a tab on a large monitor.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1182
+const WIDE_PANE_PX = 880;
 
 const MINUTE_MS = 60_000;
 
@@ -240,7 +247,8 @@ function CopilotHomeInternal({
   }, [view, sessionId, focusAllChats, focusInput]);
   const goBack = () => setView(view === "archive" ? "all" : "home");
   const focusBack = useCallback(() => backRef.current?.focus(), []);
-  const oneLine = useIsShorterThan(rootEl, SHORT_PANE_PX);
+  const oneLine = useIsSmallerThan(rootEl, "height", SHORT_PANE_PX);
+  const wide = !useIsSmallerThan(rootEl, "width", WIDE_PANE_PX);
   // The home can render on its own before the view hands it the chat just made active, still empty while it loads, so it
   // reads the chat it was handed; one that has closed since is no home, or the home's picks would apply to a dead chat.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1132
@@ -366,6 +374,35 @@ function CopilotHomeInternal({
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1161
   const others = pickHomeChats({ ...candidates, leaveOut: new Set(chatIds) });
   const chatTeammateSlug = activeSession?.agentSlug;
+  const chatsList = (onOpened: () => void, compact: boolean) => (
+    <CopilotChatBarChats
+      {...chatData}
+      candidates={candidates}
+      currentChatId={currentChat?.id}
+      previewSource={manager}
+      oneLine={compact}
+      getTeammate={getTeammate}
+      projectNamesById={projectNamesById}
+      onOpen={(id) => {
+        onOpened();
+        // Picking the current chat won't change sessions to trigger the usual input focus.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1161
+        if (id === currentChat?.id) focusInput();
+        else openListedChat(id);
+      }}
+      onOpenAllChats={() => {
+        onOpened();
+        setView("all");
+      }}
+    />
+  );
+  // Until the chats are known the home draws none, so a new user never sees a list flash up.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
+  const listsChats = history.historyLoaded && picks.showAllChats;
+  // A wide pane lists the chats beside the home and the chat instead of under the input or behind Chats; with only
+  // archived chats there is nothing to list, so All chats stays under the input.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1182
+  const sidebar = wide && listsChats && chatHistoryItems.length > 0;
   const openTeammate = profile.openLocked ?? profile.open;
   const { closeSession } = history;
   const [chatId] = chatIds;
@@ -563,6 +600,7 @@ function CopilotHomeInternal({
   return (
     <CopilotHomeFrame
       rootRef={setRootEl}
+      sidebar={sidebar && <CopilotHomeSidebar>{chatsList(() => {}, true)}</CopilotHomeSidebar>}
       header={
         isLanding && (
           <>
@@ -671,28 +709,7 @@ function CopilotHomeInternal({
                 onOpenProfile={() => chatTeammateSlug && openTeammate(chatTeammateSlug)}
                 needYouCount={others.needYou.length}
                 othersRunning={others.anyRunning}
-                chats={(closeList) => (
-                  <CopilotChatBarChats
-                    {...chatData}
-                    candidates={candidates}
-                    currentChatId={currentChat?.id}
-                    previewSource={manager}
-                    oneLine={oneLine}
-                    getTeammate={getTeammate}
-                    projectNamesById={projectNamesById}
-                    onOpen={(id) => {
-                      closeList();
-                      // Picking the current chat won't change sessions to trigger the usual input focus.
-                      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1161
-                      if (id === currentChat?.id) focusInput();
-                      else openListedChat(id);
-                    }}
-                    onOpenAllChats={() => {
-                      closeList();
-                      setView("all");
-                    }}
-                  />
-                )}
+                chats={sidebar ? undefined : (closeList) => chatsList(closeList, oneLine)}
               />
             ))
           }
@@ -725,10 +742,8 @@ function CopilotHomeInternal({
                 }
                 input={input}
                 below={
-                  // Until the chats are known the home draws none, so a new user never sees a list flash up.
-                  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
-                  history.historyLoaded &&
-                  picks.showAllChats && (
+                  listsChats &&
+                  !sidebar && (
                     // The chats scroll under the input and All chats stays under them.
                     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
                     <div className={cn("tw-flex tw-min-h-0 tw-flex-col", !oneLine && "tw-mt-9")}>
