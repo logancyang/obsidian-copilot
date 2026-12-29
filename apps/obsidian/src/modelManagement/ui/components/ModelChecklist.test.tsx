@@ -135,6 +135,38 @@ describe("ModelChecklist", () => {
       expect(screen.queryByTestId(`model-row-remove-${PLAIN.id}`)).toBeNull();
     });
 
+    it("https://github.com/logancyang/obsidian-copilot/issues/5014 offers a context window field on selected chat models only, with the reported size as its placeholder", () => {
+      const onContextWindowChange = jest.fn();
+      renderList({
+        availableModels: [RICH, PLAIN, EMBED],
+        selected: new Set([RICH.id, EMBED.id]),
+        contextWindowText: {},
+        onContextWindowChange,
+      });
+      const fields = screen.getAllByRole<HTMLInputElement>("textbox", {
+        name: /^Context window of/,
+      });
+      expect(fields.map((field) => field.placeholder)).toEqual(["200K"]);
+      fireEvent.change(fields[0], { target: { value: "128k" } });
+      expect(onContextWindowChange).toHaveBeenCalledWith(RICH.id, "128k");
+    });
+
+    it("https://github.com/logancyang/obsidian-copilot/issues/5014 names the model whose context window cannot be read", () => {
+      renderList({
+        availableModels: [PLAIN],
+        selected: new Set([PLAIN.id]),
+        contextWindowText: { [PLAIN.id]: "big" },
+        onContextWindowChange: jest.fn(),
+      });
+      expect(screen.getByText(/Enter the context window of gpt-5 in tokens/)).toBeTruthy();
+    });
+
+    it("https://github.com/logancyang/obsidian-copilot/issues/5014 shows the context window as plain text when it cannot be edited", () => {
+      renderList({ availableModels: [RICH], selected: new Set([RICH.id]) });
+      expect(screen.queryByRole("textbox", { name: /^Context window of/ })).toBeNull();
+      expect(screen.getByText("200K")).toBeTruthy();
+    });
+
     it("shows Loading models… while fetching", () => {
       renderList({ fetching: true });
       expect(screen.getAllByText("Loading models…").length).toBeGreaterThan(0);

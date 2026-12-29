@@ -117,6 +117,15 @@ model ID. The API key is optional; add one when the endpoint requires
 authentication. Model discovery uses the endpoint's `/v1/models` response, but
 you can always enter an exact model ID before searching the discovered list.
 
+For Ollama, LM Studio, and custom providers, each selected model has a context
+window field: how many tokens fit in one chat. It shows the size the endpoint
+reports in grey. If it shows **Not set**, enter your provider's limit, such as
+`128000` or `128k`; otherwise OpenCode assumes 200,000 tokens, and a long chat
+can fail with a context limit error. A size you enter is used instead of the
+reported one. Empty the field to go back. Save the provider, then choose
+**Reload** in an open chat. This also gets a chat going again that already
+stopped at the limit.
+
 When the base URL is the endpoint of a provider in the **Add a provider** list,
 its models get that provider's details, such as image support. Edit and save the
 provider to refresh the details of models it already has. OpenCode sends images

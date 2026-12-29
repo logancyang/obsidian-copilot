@@ -3,6 +3,7 @@ import type { ModelManagementApi } from "@/modelManagement/createModelManagement
 import { listProviderModels } from "@/modelManagement/providers/adapters/listProviderModels";
 import type { ModelInfo, ProviderType } from "@/modelManagement/types/catalog";
 import type { ConfiguredModel } from "@/modelManagement/types/persisted";
+import { parseContextWindow } from "@/modelManagement/ui/utils/formatModelMetadata";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 const NO_CONTEXT_WINDOWS: Readonly<Record<string, number>> = Object.freeze({});
@@ -29,6 +30,8 @@ export interface ModelCandidatePool {
   removedExistingIds: ReadonlySet<string>;
   fetching: boolean;
   fetchError: string | null;
+  contextWindowText: Readonly<Record<string, string>>;
+  setContextWindowText: (id: string, text: string) => void;
   resolveModelInfo: (id: string) => ModelInfo;
   buildSelectedModelInfos: () => ModelInfo[];
   toggle: (wireId: string, next: boolean) => void;
@@ -59,6 +62,13 @@ export function useModelCandidatePool({
     baseUrl: string;
     windows: Readonly<Record<string, number>>;
   } | null>(null);
+  const [contextWindowText, setContextWindowTexts] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      existingModels.flatMap(({ info }) =>
+        info.userContextWindow ? [[info.id, String(info.userContextWindow)]] : []
+      )
+    )
+  );
   const [manualIds, setManualIds] = useState<string[]>([]);
   const [removedExistingIds, setRemovedExistingIds] = useState<Set<string>>(() => new Set());
   const [fetching, setFetching] = useState(false);
@@ -78,7 +88,7 @@ export function useModelCandidatePool({
 
   const resolveModelInfo = useCallback(
     (id: string): ModelInfo => {
-      const info =
+      const known =
         catalogMetadata[id] ??
         existingByWireId.get(id) ??
         ({
@@ -86,6 +96,10 @@ export function useModelCandidatePool({
           displayName: id,
           ...(looksLikeEmbeddingModel(id) ? { isEmbedding: true } : {}),
         } satisfies ModelInfo);
+      const info: ModelInfo = {
+        ...known,
+        userContextWindow: parseContextWindow(contextWindowText[id] ?? "") ?? undefined,
+      };
       // A model without a known context window takes the one its endpoint reports, so OpenCode
       // does not fall back to its 200k default. https://github.com/logancyang/obsidian-copilot/issues/3840
       // Outside the catalog the endpoint is the only source, so a changed limit replaces the saved one.
@@ -96,7 +110,7 @@ export function useModelCandidatePool({
         ? { ...info, limits: { ...info.limits, context } }
         : info;
     },
-    [catalogMetadata, existingByWireId, fetchedContextWindows]
+    [catalogMetadata, existingByWireId, fetchedContextWindows, contextWindowText]
   );
 
   const availableModels = useMemo<readonly ModelInfo[]>(() => {
@@ -197,6 +211,10 @@ export function useModelCandidatePool({
     });
   }, []);
 
+  const setContextWindowText = useCallback((id: string, text: string): void => {
+    setContextWindowTexts((prev) => ({ ...prev, [id]: text }));
+  }, []);
+
   const addId = useCallback((id: string): void => {
     setManualIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
     setSelectedWireIds((prev) => {
@@ -241,6 +259,8 @@ export function useModelCandidatePool({
     removedExistingIds,
     fetching,
     fetchError,
+    contextWindowText,
+    setContextWindowText,
     resolveModelInfo,
     buildSelectedModelInfos,
     toggle,

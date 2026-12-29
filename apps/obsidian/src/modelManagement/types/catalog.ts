@@ -7,6 +7,7 @@ export interface ModelInfo {
   description?: string;
   modalities?: { input?: string[]; output?: string[] };
   limits?: { context?: number; output?: number; input?: number };
+  userContextWindow?: number;
   reasoning?: boolean;
   reasoningEfforts?: readonly string[];
   toolCall?: boolean;

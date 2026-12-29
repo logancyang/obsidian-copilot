@@ -70,6 +70,15 @@ jest.mock("@/modelManagement/state/atoms", () => {
         origin: { kind: "byok", templateId: "ollama" },
         addedAt: 0,
       },
+      {
+        providerId: "p-router",
+        providerType: "openai-compatible",
+        displayName: "Router",
+        baseUrl: "https://router.example/v1",
+        requiresApiKey: false,
+        origin: { kind: "byok" },
+        addedAt: 0,
+      },
     ]),
     configuredModelsAtom: jotai.atom([
       {
@@ -98,6 +107,12 @@ jest.mock("@/modelManagement/state/atoms", () => {
         configuredModelId: "cm-ollama",
         providerId: "p-ollama",
         info: { id: "bonsai:dev", displayName: "bonsai:dev", limits: { context: 90112 } },
+        configuredAt: 0,
+      },
+      {
+        configuredModelId: "cm-router",
+        providerId: "p-router",
+        info: { id: "auto", displayName: "auto", userContextWindow: 60000 },
         configuredAt: 0,
       },
     ]),
@@ -175,6 +190,10 @@ const anthropicCatalogMetadata = {
 function manualAddId(id: string): void {
   fireEvent.change(screen.getByTestId("model-checklist-manual-input"), { target: { value: id } });
   fireEvent.click(screen.getByRole("button", { name: "Add" }));
+}
+
+function contextWindowField(id: string): HTMLInputElement {
+  return screen.getByRole<HTMLInputElement>("textbox", { name: `Context window of ${id}` });
 }
 
 function rowCheckbox(id: string): HTMLElement {
@@ -628,7 +647,9 @@ describe("ConfigureProviderDialog", () => {
       );
       await waitFor(() => expect(mockListProviderModels).toHaveBeenCalled());
       await waitFor(() =>
-        expect(within(screen.getByTestId("model-row-work-model")).getByText(/262/)).toBeTruthy()
+        expect(
+          within(screen.getByTestId("model-row-work-model")).getByPlaceholderText(/262/)
+        ).toBeTruthy()
       );
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
@@ -636,6 +657,90 @@ describe("ConfigureProviderDialog", () => {
       expect(mockBulkSet).toHaveBeenCalledWith("p-custom", [
         { id: "work-model", displayName: "Work model", limits: { context: 262144 } },
       ]);
+    });
+
+    it("https://github.com/logancyang/obsidian-copilot/issues/5014 saves the context window the user enters for a model whose endpoint reports none", async () => {
+      render(
+        <ConfigureProviderForm
+          state={{ mode: "edit", providerId: "p-custom" }}
+          onClose={jest.fn()}
+        />
+      );
+      await waitFor(() => expect(mockListProviderModels).toHaveBeenCalled());
+      fireEvent.change(contextWindowField("Work model"), { target: { value: "128k" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(mockBulkSet).toHaveBeenCalled());
+      expect(mockBulkSet).toHaveBeenCalledWith("p-custom", [
+        { id: "work-model", displayName: "Work model", userContextWindow: 128000 },
+      ]);
+    });
+
+    it("https://github.com/logancyang/obsidian-copilot/issues/5014 keeps the context window the user entered when the endpoint reports another", async () => {
+      mockListProviderModels.mockResolvedValue({
+        ok: true,
+        modelIds: ["auto"],
+        contextWindows: { auto: 262144 },
+      });
+      render(
+        <ConfigureProviderForm
+          state={{ mode: "edit", providerId: "p-router" }}
+          onClose={jest.fn()}
+        />
+      );
+      await waitFor(() => expect(contextWindowField("auto").placeholder).toBe("262K"));
+      expect(contextWindowField("auto").value).toBe("60000");
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(mockBulkSet).toHaveBeenCalled());
+      expect(mockBulkSet).toHaveBeenCalledWith("p-router", [
+        {
+          id: "auto",
+          displayName: "auto",
+          limits: { context: 262144 },
+          userContextWindow: 60000,
+        },
+      ]);
+    });
+
+    it("https://github.com/logancyang/obsidian-copilot/issues/5014 removes the entered context window when the field is emptied", async () => {
+      render(
+        <ConfigureProviderForm
+          state={{ mode: "edit", providerId: "p-router" }}
+          onClose={jest.fn()}
+        />
+      );
+      await waitFor(() => expect(mockListProviderModels).toHaveBeenCalled());
+      fireEvent.change(contextWindowField("auto"), { target: { value: "" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(mockBulkSet).toHaveBeenCalled());
+      expect(mockBulkSet).toHaveBeenCalledWith("p-router", [{ id: "auto", displayName: "auto" }]);
+    });
+
+    it("https://github.com/logancyang/obsidian-copilot/issues/5014 disables Save while a selected model's context window cannot be read", async () => {
+      render(
+        <ConfigureProviderForm
+          state={{ mode: "edit", providerId: "p-router" }}
+          onClose={jest.fn()}
+        />
+      );
+      await waitFor(() => expect(mockListProviderModels).toHaveBeenCalled());
+      const save = screen.getByRole("button", { name: "Save" });
+      fireEvent.change(contextWindowField("auto"), { target: { value: "big" } });
+      expect(save.hasAttribute("disabled")).toBe(true);
+      fireEvent.click(rowCheckbox("auto"));
+      manualAddId("other");
+      expect(save.hasAttribute("disabled")).toBe(false);
+    });
+
+    it("https://github.com/logancyang/obsidian-copilot/issues/5014 offers no context window field for a catalog provider, whose sizes OpenCode already knows", async () => {
+      mockGetProvider.mockReturnValue(anthropicCatalogMetadata);
+      render(
+        <ConfigureProviderForm state={{ mode: "edit", providerId: "p1" }} onClose={jest.fn()} />
+      );
+      await waitFor(() => expect(mockListProviderModels).toHaveBeenCalled());
+      expect(screen.queryByRole("textbox", { name: /^Context window of/ })).toBeNull();
     });
 
     it("replaces the saved context window of a model outside the catalog with the one its endpoint now reports when the provider is saved again (https://github.com/logancyang/obsidian-copilot/issues/4710)", async () => {
@@ -649,7 +754,9 @@ describe("ConfigureProviderDialog", () => {
         <ConfigureProviderForm state={{ mode: "edit", providerId: "p-ollama" }} onClose={onClose} />
       );
       await waitFor(() =>
-        expect(within(screen.getByTestId("model-row-bonsai:dev")).getByText(/131/)).toBeTruthy()
+        expect(
+          within(screen.getByTestId("model-row-bonsai:dev")).getByPlaceholderText(/131/)
+        ).toBeTruthy()
       );
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
@@ -689,7 +796,9 @@ describe("ConfigureProviderDialog", () => {
         <ConfigureProviderForm state={{ mode: "edit", providerId: "p-custom" }} onClose={onClose} />
       );
       await waitFor(() =>
-        expect(within(screen.getByTestId("model-row-work-model")).getByText(/262/)).toBeTruthy()
+        expect(
+          within(screen.getByTestId("model-row-work-model")).getByPlaceholderText(/262/)
+        ).toBeTruthy()
       );
       const baseUrlInput = screen.getByText("Base URL").parentElement?.querySelector("input");
       expect(baseUrlInput).not.toBeNull();
