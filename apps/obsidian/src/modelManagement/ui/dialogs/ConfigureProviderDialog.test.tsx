@@ -117,6 +117,11 @@ jest.mock("@/modelManagement/providers/adapters/listProviderModels", () => ({
   listProviderModels: (...args: unknown[]) => mockListProviderModels(...args),
 }));
 
+const mockFindOllamaModel = jest.fn<Promise<unknown>, unknown[]>();
+jest.mock("@/modelManagement/providers/adapters/listOllamaModels", () => ({
+  findOllamaModel: (...args: unknown[]) => mockFindOllamaModel(...args),
+}));
+
 import type { ProviderDefinition } from "@/modelManagement/types/runtime";
 import { CUSTOM_OPENAI_DEFINITION } from "@/modelManagement/catalog/builtinDefinitions";
 import { ConfigureProviderForm } from "./ConfigureProviderDialog";
@@ -125,6 +130,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockGetApiKey.mockResolvedValue("existing-key");
   mockListProviderModels.mockResolvedValue({ ok: true, modelIds: [] });
+  mockFindOllamaModel.mockImplementation(async (typed) => ({ id: typed }));
 });
 
 const anthropicSource: ProviderDefinition = {
@@ -262,6 +268,145 @@ describe("ConfigureProviderDialog", () => {
       );
     });
 
+    it("selects the listed model that Ollama runs for a typed name, so typing and picking save the same model (https://github.com/logancyang/obsidian-copilot/issues/4980)", async () => {
+      mockListProviderModels.mockResolvedValue({
+        ok: true,
+        modelIds: ["gemma4-obsidian:latest"],
+        contextWindows: { "gemma4-obsidian:latest": 12288 },
+      });
+      mockFindOllamaModel.mockResolvedValue({
+        id: "gemma4-obsidian:latest",
+        contextWindow: 12288,
+      });
+      render(
+        <ConfigureProviderForm state={{ mode: "new", source: ollamaSource }} onClose={jest.fn()} />
+      );
+      await screen.findByTestId("model-row-gemma4-obsidian:latest");
+      manualAddId("gemma4-obsidian");
+
+      await waitFor(() =>
+        expect(rowCheckbox("gemma4-obsidian:latest").getAttribute("aria-checked")).toBe("true")
+      );
+      expect(mockFindOllamaModel).toHaveBeenCalledWith(
+        "gemma4-obsidian",
+        "http://localhost:11434/v1",
+        { apiKey: null }
+      );
+      expect(screen.queryByTestId("model-row-gemma4-obsidian")).toBeNull();
+      expect(screen.queryByTestId("model-row-remove-gemma4-obsidian:latest")).toBeNull();
+      expect(
+        screen.getByText(/“gemma4-obsidian” is gemma4-obsidian:latest in Ollama/)
+      ).toBeTruthy();
+
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(mockSetupProvider).toHaveBeenCalledTimes(1));
+      expect(mockSetupProvider).toHaveBeenCalledWith(
+        expect.objectContaining({
+          models: [
+            {
+              id: "gemma4-obsidian:latest",
+              displayName: "gemma4-obsidian:latest",
+              limits: { context: 12288 },
+            },
+          ],
+        })
+      );
+    });
+
+    it("saves a typed Ollama model that the list does not show with the context window Ollama reports for it (https://github.com/logancyang/obsidian-copilot/issues/4980)", async () => {
+      mockFindOllamaModel.mockResolvedValue({
+        id: "just-pulled:8b",
+        contextWindow: 40960,
+      });
+      render(
+        <ConfigureProviderForm state={{ mode: "new", source: ollamaSource }} onClose={jest.fn()} />
+      );
+      manualAddId("just-pulled:8b");
+      expect(
+        within(await screen.findByTestId("model-row-just-pulled:8b")).getByText("41K")
+      ).toBeTruthy();
+
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(mockSetupProvider).toHaveBeenCalledTimes(1));
+      expect(mockSetupProvider).toHaveBeenCalledWith(
+        expect.objectContaining({
+          models: [
+            { id: "just-pulled:8b", displayName: "just-pulled:8b", limits: { context: 40960 } },
+          ],
+        })
+      );
+    });
+
+    it("keeps the context window of a typed model when the model list arrives after it (https://github.com/logancyang/obsidian-copilot/issues/4980)", async () => {
+      let list: (result: unknown) => void = () => {};
+      mockListProviderModels.mockReturnValue(new Promise((resolve) => (list = resolve)));
+      mockFindOllamaModel.mockResolvedValue({ id: "just-pulled:8b", contextWindow: 40960 });
+      render(
+        <ConfigureProviderForm state={{ mode: "new", source: ollamaSource }} onClose={jest.fn()} />
+      );
+      await waitFor(() => expect(mockListProviderModels).toHaveBeenCalled());
+      manualAddId("just-pulled:8b");
+      await screen.findByTestId("model-row-just-pulled:8b");
+
+      list({
+        ok: true,
+        modelIds: ["llama3.2:latest"],
+        contextWindows: { "llama3.2:latest": 8192 },
+      });
+      await screen.findByTestId("model-row-llama3.2:latest");
+      expect(within(screen.getByTestId("model-row-just-pulled:8b")).getByText("41K")).toBeTruthy();
+    });
+
+    it("says that Ollama has no such model, adds nothing, and keeps the typed name for correction (https://github.com/logancyang/obsidian-copilot/issues/4980)", async () => {
+      mockFindOllamaModel.mockResolvedValue(null);
+      render(
+        <ConfigureProviderForm state={{ mode: "new", source: ollamaSource }} onClose={jest.fn()} />
+      );
+      manualAddId("gema4");
+
+      expect(await screen.findByText(/Ollama has no model named “gema4”/)).toBeTruthy();
+      expect(screen.queryByTestId("model-row-gema4")).toBeNull();
+      expect(screen.getByTestId<HTMLInputElement>("model-checklist-manual-input").value).toBe(
+        "gema4"
+      );
+    });
+
+    it("disables Save until Ollama has answered about a typed name, so the name is not left out (https://github.com/logancyang/obsidian-copilot/issues/4980)", async () => {
+      let answer: (found: unknown) => void = () => {};
+      mockFindOllamaModel.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      mockListProviderModels.mockResolvedValue({ ok: true, modelIds: ["llama3.2:latest"] });
+      render(
+        <ConfigureProviderForm state={{ mode: "new", source: ollamaSource }} onClose={jest.fn()} />
+      );
+      await screen.findByTestId("model-row-llama3.2:latest");
+      fireEvent.click(rowCheckbox("llama3.2:latest"));
+      const save = screen.getByRole("button", { name: "Save" });
+      expect(save.hasAttribute("disabled")).toBe(false);
+
+      manualAddId("gemma4:12b");
+      expect(save.hasAttribute("disabled")).toBe(true);
+
+      await waitFor(() => expect(mockFindOllamaModel).toHaveBeenCalled());
+      answer({ id: "gemma4:12b" });
+      await screen.findByTestId("model-row-gemma4:12b");
+      expect(save.hasAttribute("disabled")).toBe(false);
+    });
+
+    it("asks Ollama about the saved model names too, so a name saved without a context window gets one on the next save (https://github.com/logancyang/obsidian-copilot/issues/4980)", async () => {
+      render(
+        <ConfigureProviderForm
+          state={{ mode: "edit", providerId: "p-ollama" }}
+          onClose={jest.fn()}
+        />
+      );
+      await waitFor(() => expect(mockListProviderModels).toHaveBeenCalled());
+      expect(mockListProviderModels).toHaveBeenCalledWith(
+        "openai-compatible",
+        "http://192.168.1.20:11434/v1",
+        expect.objectContaining({ savedModelIds: ["bonsai:dev"] })
+      );
+    });
+
     it("lists models from a typed custom URL only after Test is clicked (https://github.com/logancyang/obsidian-copilot/issues/2895)", async () => {
       mockVerifyCredentials.mockResolvedValue({ ok: true, checkedAt: 1 });
       render(
@@ -310,6 +455,7 @@ describe("ConfigureProviderDialog", () => {
       const save = screen.getByRole("button", { name: "Save" });
       expect(save.hasAttribute("disabled")).toBe(true);
       manualAddId("llama3.2");
+      await screen.findByTestId("model-row-llama3.2");
       expect(save.hasAttribute("disabled")).toBe(false);
     });
 
@@ -349,6 +495,7 @@ describe("ConfigureProviderDialog", () => {
         <ConfigureProviderForm state={{ mode: "new", source: ollamaSource }} onClose={onClose} />
       );
       manualAddId("nomic-embed-text");
+      await screen.findByTestId("model-row-nomic-embed-text");
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
       await waitFor(() => expect(mockSetupProvider).toHaveBeenCalled());
       expect(mockSetupProvider).toHaveBeenCalledWith(
@@ -968,6 +1115,7 @@ describe("ConfigureProviderDialog", () => {
       fireEvent.click(screen.getByRole("button", { name: "Test" }));
       await waitFor(() => expect(mockVerifyCredentials).toHaveBeenCalled());
       manualAddId("llama3.2");
+      await screen.findByTestId("model-row-llama3.2");
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
       await waitFor(() => expect(mockSetupProvider).toHaveBeenCalledTimes(1));
       expect(mockSetupProvider).toHaveBeenCalledWith(

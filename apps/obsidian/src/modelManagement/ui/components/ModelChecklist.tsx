@@ -13,6 +13,7 @@ import {
   formatReleaseDate,
 } from "@/modelManagement/ui/utils/formatModelMetadata";
 import { orderCatalogModels } from "@/modelManagement/ui/utils/orderCatalogModels";
+import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 import { Loader2, X, XCircle } from "lucide-react";
 import React, { useMemo, useState } from "react";
 
@@ -20,7 +21,10 @@ export interface ModelChecklistProps {
   availableModels: readonly ModelInfo[];
   selected: ReadonlySet<string>;
   onToggle: (id: string, next: boolean) => void;
-  onAddId: (id: string) => void;
+  onAddId: (id: string) => Promise<boolean>;
+  adding?: boolean;
+  addError?: string | null;
+  addNote?: string | null;
   onRemoveId?: (id: string) => void;
   query: string;
   onQueryChange: (query: string) => void;
@@ -30,11 +34,21 @@ export interface ModelChecklistProps {
   customIds?: ReadonlySet<string>;
 }
 
+const InlineError: React.FC<{ message: string }> = ({ message }) => (
+  <div className="tw-flex tw-items-center tw-gap-1.5 tw-text-xs tw-text-error">
+    <XCircle className="tw-size-3.5 tw-shrink-0" />
+    <span>{message}</span>
+  </div>
+);
+
 export const ModelChecklist: React.FC<ModelChecklistProps> = ({
   availableModels,
   selected,
   onToggle,
   onAddId,
+  adding,
+  addError,
+  addNote,
   onRemoveId,
   query,
   onQueryChange,
@@ -57,12 +71,11 @@ export const ModelChecklist: React.FC<ModelChecklistProps> = ({
 
   const checkedCount = filtered.reduce((n, m) => (selected.has(m.id) ? n + 1 : n), 0);
 
-  const handleManualAdd = (): void => {
+  const handleManualAdd = safeAsyncHandler(async (): Promise<void> => {
     const id = manualId.trim();
     if (!id) return;
-    onAddId(id);
-    setManualId("");
-  };
+    if (await onAddId(id)) setManualId("");
+  });
 
   return (
     <div className="tw-flex tw-flex-col tw-gap-2">
@@ -79,12 +92,19 @@ export const ModelChecklist: React.FC<ModelChecklistProps> = ({
               }
             }}
             placeholder={modelInputHint ?? "Enter a model ID"}
+            disabled={adding}
             data-testid="model-checklist-manual-input"
           />
-          <Button variant="secondary" onClick={handleManualAdd} disabled={!manualId.trim()}>
-            Add
+          <Button
+            variant="secondary"
+            onClick={handleManualAdd}
+            disabled={!manualId.trim() || adding}
+          >
+            {adding ? <Loader2 className="tw-size-4 tw-animate-spin" /> : "Add"}
           </Button>
         </div>
+        {addError && <InlineError message={addError} />}
+        {addNote && <div className="tw-text-xs tw-text-muted">{addNote}</div>}
       </FormField>
 
       <SearchBar value={query} onChange={onQueryChange} placeholder="Search available models…" />
@@ -96,12 +116,7 @@ export const ModelChecklist: React.FC<ModelChecklistProps> = ({
         </div>
       )}
 
-      {fetchError && (
-        <div className="tw-flex tw-items-center tw-gap-1.5 tw-text-xs tw-text-error">
-          <XCircle className="tw-size-3.5 tw-shrink-0" />
-          <span>{fetchError}</span>
-        </div>
-      )}
+      {fetchError && <InlineError message={fetchError} />}
 
       {filtered.length > 0 ? (
         <div
