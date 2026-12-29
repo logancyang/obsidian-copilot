@@ -99,6 +99,7 @@ const mockOpenArchivedProjects = jest.fn(
   (..._args: Parameters<CopilotHomeFeatures["openArchivedProjects"]>) => {}
 );
 const ISSUE_1137 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1137";
+const ISSUE_1183 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1183";
 let mockProfileAgent: { slug: string } | null = null;
 let mockShowChatTabsOnboarding: ReturnType<CopilotHomeFeatures["useChatTabsOnboarding"]> = null;
 const ISSUE_1164 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1164";
@@ -723,25 +724,106 @@ describe("CopilotHome", () => {
       expect(chatViewProps().projectControl).toBeUndefined();
     });
 
-    it(`lists the same chats with any project or No project picked for the next chat (${ISSUE_1137})`, () => {
+    it(`lists every chat of the project picked for the next chat as All chats does, those that need the user first, then its pinned ones, then the rest newest first however old, with no other project's chats, no project badge on any row and Archive in place of All chats, and lists today's home again with No project picked (${ISSUE_1183})`, () => {
+      const DAY = 24 * HOUR;
       HISTORY.chatHistoryItems = [
-        listedChat({ id: "chats/launch.md", title: "Launch plan", projectId: "fall-launch" }),
-        listedChat({ id: "chats/reading.md", title: "Reading list" }),
+        repliedChat("chats/reading.md", "Reading list", NOW - HOUR),
+        {
+          ...repliedChat("chats/other-pin.md", "Other pinned", NOW - 2 * HOUR),
+          pinnedAt: 2,
+        },
+        {
+          ...repliedChat("chats/old-launch.md", "Old launch notes", NOW - 30 * DAY),
+          projectId: "fall-launch",
+        },
+        {
+          ...repliedChat("chats/launch.md", "Launch plan", NOW - 3 * DAY),
+          projectId: "fall-launch",
+        },
+        {
+          ...repliedChat("chats/brief.md", "Launch brief", NOW - 10 * DAY),
+          projectId: "fall-launch",
+          pinnedAt: 1,
+        },
+        {
+          ...repliedChat("chats/waiting.md", "Launch reply", NOW - 5 * DAY),
+          projectId: "fall-launch",
+          unread: true,
+        },
       ];
       const listed = () =>
-        screen
-          .getAllByRole("button", { name: /Launch plan|Reading list/ })
-          .map((card) => card.textContent);
+        Array.from(document.querySelectorAll<HTMLElement>("[data-recent-chat-card]")).map(
+          (card) => card.dataset.recentChatCard
+        );
       mockNewChatProjectId = "fall-launch";
       renderHome(false, "fall-launch");
-      const inProject = listed();
+
+      expect(listed()).toEqual([
+        "chats/waiting.md",
+        "chats/brief.md",
+        "chats/launch.md",
+        "chats/old-launch.md",
+      ]);
+      expect(screen.queryByLabelText("Project: Fall launch")).toBeNull();
+      expect(screen.getByRole("button", { name: "Archive" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "All chats" })).toBeNull();
       cleanup();
 
       mockNewChatProjectId = "global";
       renderHome(false);
 
-      expect(listed()).toEqual(inProject);
-      expect(inProject).toHaveLength(2);
+      expect(listed()).toEqual([
+        "chats/waiting.md",
+        "chats/other-pin.md",
+        "chats/brief.md",
+        "chats/reading.md",
+      ]);
+      expect(allChatsLink()).toBeTruthy();
+    });
+
+    it(`opens the picked project's Archive as a page named Archive with only that project's archived chats and the input hidden, and Back or Escape returns to the home with the keyboard on Archive (${ISSUE_1183})`, () => {
+      HISTORY.chatHistoryItems = [
+        listedChat({ id: "chats/launch.md", title: "Launch plan", projectId: "fall-launch" }),
+      ];
+      HISTORY.archivedChatItems = [
+        listedChat({ id: "chats/old.md", title: "Old trip notes", archivedAt: 1 }),
+        listedChat({
+          id: "chats/kickoff.md",
+          title: "Kickoff agenda",
+          projectId: "fall-launch",
+          archivedAt: 1,
+        }),
+      ];
+      mockNewChatProjectId = "fall-launch";
+      renderHome(false, "fall-launch");
+      const archiveRow = () => screen.getByRole("button", { name: "Archive" });
+
+      fireEvent.click(archiveRow());
+      expect(screen.getByRole("heading", { name: "Archive" })).toBeTruthy();
+      expect(document.activeElement).toBe(backButton());
+      expect(chatViewProps().composerClassName).toContain("tw-hidden");
+      expect(screen.getByRole("button", { name: /Kickoff agenda/ })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /Old trip notes/ })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Filter chats" })).toBeNull();
+
+      fireEvent.click(backButton());
+      expect(screen.getByText("What can I do for you?")).toBeTruthy();
+      expect(document.activeElement).toBe(archiveRow());
+
+      fireEvent.click(archiveRow());
+      fireEvent.keyDown(screen.getByRole("button", { name: /Kickoff agenda/ }), { key: "Escape" });
+      expect(screen.getByText("What can I do for you?")).toBeTruthy();
+      expect(document.activeElement).toBe(archiveRow());
+    });
+
+    it(`lists nothing and shows no Archive for a picked project with no chats and nothing archived, while other chats exist (${ISSUE_1183})`, () => {
+      HISTORY.chatHistoryItems = [listedChat({ id: "chats/reading.md", title: "Reading list" })];
+      mockNewChatProjectId = "fall-launch";
+      renderHome(false, "fall-launch");
+
+      expect(screen.queryByRole("button", { name: /Reading list/ })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "All chats" })).toBeNull();
     });
 
     it(`greets with What can I do for you? with or without teammates (${ISSUE})`, () => {
@@ -784,7 +866,7 @@ describe("CopilotHome", () => {
       expect(within(recent()).getByText("Shortened to two lines.")).toBeTruthy();
     });
 
-    it(`lists every chat of every project and teammate, archived projects' chats included, whichever teammate and project are picked (${ISSUE_1134})`, () => {
+    it(`lists every chat of every project and teammate, archived projects' chats included, whichever teammate is picked while no project is (${ISSUE_1134})`, () => {
       mockTeammates = {
         ...WITH_TEAMMATES,
         agents: [{ slug: "maya", name: "Maya", faceSrc: "app://maya" }],
