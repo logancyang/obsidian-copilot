@@ -27,5 +27,23 @@ describe("AdvancedSettings", () => {
 
       expect(settingsStore.get(settingsAtom).enableTabManagement).toBe(true);
     });
+
+    it("lets a paid Copilot Plus user turn on flagging chats waiting on them, which starts off (https://github.com/Brevilabs/obsidian-copilot-private/issues/1187)", () => {
+      setSettings({ ...DEFAULT_SETTINGS, isPaidUser: true });
+      render(<AdvancedSettings />);
+
+      const row = screen.getByText("Flag chats waiting on you").parentElement!.parentElement!;
+      expect(within(row).getByText(/until you reply or mark it as done/)).not.toBeNull();
+      expect(settingsStore.get(settingsAtom).flagChatsWaitingOnYou).toBe(false);
+      fireEvent.click(within(row).getByRole("switch"));
+
+      expect(settingsStore.get(settingsAtom).flagChatsWaitingOnYou).toBe(true);
+    });
+
+    it("hides flagging chats waiting on you from a user without a paid Copilot Plus license (https://github.com/Brevilabs/obsidian-copilot-private/issues/1187)", () => {
+      render(<AdvancedSettings />);
+
+      expect(screen.queryByText("Flag chats waiting on you")).toBeNull();
+    });
   });
 });

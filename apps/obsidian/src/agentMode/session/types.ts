@@ -629,6 +629,8 @@ export interface ChatChangedFile {
 
 export type ChatReplyKind = "reply" | "waiting" | "failed";
 
+export type ChatAttention = "waiting" | "done";
+
 export interface ChatReply {
   kind: ChatReplyKind;
   text: string;

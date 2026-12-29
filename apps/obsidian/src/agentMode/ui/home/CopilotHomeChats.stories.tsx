@@ -196,6 +196,7 @@ function HomeStory({
     onOpen: () => {},
     onOpenFile: () => {},
     onMarkRead: () => {},
+    onMarkDone: () => {},
     onFocusLost: () => {},
     oneLine,
   };

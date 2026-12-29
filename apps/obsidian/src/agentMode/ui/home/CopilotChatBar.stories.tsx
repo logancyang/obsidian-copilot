@@ -175,6 +175,7 @@ function ChatStory({
             onOpen={closeList}
             onOpenFile={() => {}}
             onMarkRead={() => {}}
+            onMarkDone={() => {}}
             onOpenAllChats={closeList}
           />
         )}

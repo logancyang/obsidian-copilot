@@ -73,6 +73,7 @@ export interface CopilotSettings {
   noteSelectionToolbar: boolean;
   enableTabManagement: boolean;
   chatTabsOnboardingSeen: boolean;
+  flagChatsWaitingOnYou: boolean;
   customPromptsFolder: string;
   chatNoteContextPath: string;
   chatNoteContextTags: string[];
@@ -618,6 +619,10 @@ export function sanitizeSettings(settings: CopilotSettings): CopilotSettings {
 
   if (typeof sanitizedSettings.chatTabsOnboardingSeen !== "boolean") {
     sanitizedSettings.chatTabsOnboardingSeen = DEFAULT_SETTINGS.chatTabsOnboardingSeen;
+  }
+
+  if (typeof sanitizedSettings.flagChatsWaitingOnYou !== "boolean") {
+    sanitizedSettings.flagChatsWaitingOnYou = DEFAULT_SETTINGS.flagChatsWaitingOnYou;
   }
 
   // Settings saved before this switch existed must keep showing the note selection toolbar. https://github.com/Brevilabs/obsidian-copilot-private/issues/1105

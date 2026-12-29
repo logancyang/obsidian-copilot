@@ -359,6 +359,19 @@ describe("RecentChatCard", () => {
       expect(onOpen).toHaveBeenCalledTimes(1);
     });
 
+    it("offers Mark as done in place of Mark as read for a chat whose agent waits on the user, without opening it (https://github.com/Brevilabs/obsidian-copilot-private/issues/1187)", () => {
+      const onMarkDone = jest.fn();
+      const { onOpen, onMarkRead } = renderCard({ onMarkDone, status: "waiting" });
+
+      fireEvent.click(screen.getByRole("button", { name: "Mark as done" }));
+
+      expect(screen.queryByRole("button", { name: "Mark as read" })).toBeNull();
+      expect(onMarkDone).toHaveBeenCalledWith("Copilot/Chats/q4-reading-list.md");
+      expect(onMarkRead).not.toHaveBeenCalled();
+      expect(onOpen).not.toHaveBeenCalled();
+      expect(headerLine().className).toContain("group-hover:tw-pr-20");
+    });
+
     it(`selects the chat instead of opening it when the selection takes the click, as Shift-click and Cmd-click do (${ISSUE_1134})`, () => {
       const handleClick = jest.fn(() => true);
       const { onOpen } = renderCard({ selection: { ...fixedSelection(), handleClick } });
@@ -715,7 +728,7 @@ describe("RecentChatCard", () => {
 
     it.each([
       ["unread", "Unread result"],
-      ["waiting", "Waiting for permission"],
+      ["waiting", "Waiting for you"],
       ["running", "Responding"],
     ] as const)(
       "shows a %s chat's row status icon in place of the time (https://github.com/Brevilabs/obsidian-copilot-private/issues/1122)",

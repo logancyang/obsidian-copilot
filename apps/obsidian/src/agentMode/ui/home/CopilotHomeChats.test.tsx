@@ -50,6 +50,7 @@ function renderList(props: Partial<CopilotHomeChatsProps> = {}) {
         onOpen={onOpen}
         onOpenFile={jest.fn()}
         onMarkRead={onMarkRead}
+        onMarkDone={jest.fn()}
         onFocusLost={jest.fn()}
         {...next}
       />
@@ -96,10 +97,12 @@ function fakeManager() {
     getWaitingChatIds: () => NONE,
     getAttentionChatIds: () => NONE,
     markRead: jest.fn(async (_id: string) => {}),
+    markDone: jest.fn(async (_id: string) => {}),
   };
   return {
     manager: manager as unknown as AgentSessionManager,
     markRead: manager.markRead,
+    markDone: manager.markDone,
     changeHistory: () =>
       act(() => {
         revision += 1;
@@ -330,6 +333,7 @@ describe("CopilotHomeChats", () => {
             onOpen={jest.fn()}
             onOpenFile={jest.fn()}
             onMarkRead={jest.fn()}
+            onMarkDone={jest.fn()}
             onFocusLost={jest.fn()}
           />
         </AppContext.Provider>
@@ -592,6 +596,22 @@ describe("CopilotHomeChats", () => {
       expect(onMarkRead).toHaveBeenCalledWith("chats/unread.md");
     });
 
+    it("keeps a read chat whose agent waits on the user among the chats that need the user, offering Mark as done instead of Mark as read (https://github.com/Brevilabs/obsidian-copilot-private/issues/1187)", () => {
+      const onMarkDone = jest.fn();
+      renderList({
+        items: [
+          chat("answered", { lastMessageAt: NOW }),
+          chat("asks", { attention: "waiting", unread: true, lastMessageAt: NOW - HOUR }),
+        ],
+        onMarkDone,
+      });
+
+      expect(screen.queryByRole("button", { name: "Mark as read" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Mark as done" }));
+      expect(onMarkDone).toHaveBeenCalledWith("chats/asks.md");
+      expect(screen.getByText("Waiting for you")).toBeTruthy();
+    });
+
     it(`names each card's project and opens the chat on click (${ISSUE_1134})`, () => {
       const { onOpen } = renderList({
         items: [chat("launch", { projectId: "fall" })],
@@ -645,6 +665,7 @@ describe("CopilotHomeChats", () => {
               onOpen={jest.fn()}
               onOpenFile={jest.fn()}
               onMarkRead={jest.fn()}
+              onMarkDone={jest.fn()}
               onFocusLost={onFocusLost}
             />
           </AppContext.Provider>
@@ -742,6 +763,17 @@ describe("CopilotHomeChats", () => {
       expect(markRead).toHaveBeenCalledWith("chats/a.md");
       expect(history.openSourceFile).toHaveBeenCalledWith("chats/a.md");
       expect(history.archiveChats).toHaveBeenCalledWith(["chats/a.md"]);
+    });
+
+    it("marks a chat done through the manager (https://github.com/Brevilabs/obsidian-copilot-private/issues/1187)", () => {
+      const { manager, markDone } = fakeManager();
+      const { result } = renderHook(() =>
+        useHomeChatData(manager, fakePlugin().plugin, fakeHistory())
+      );
+
+      result.current.onMarkDone("chats/a.md");
+
+      expect(markDone).toHaveBeenCalledWith("chats/a.md");
     });
   });
 });

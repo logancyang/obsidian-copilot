@@ -514,6 +514,7 @@ interface ManagerOptions {
   chatExtensions?: ManagerDeps["chatExtensions"];
   resolveAgent?: ManagerDeps["resolveAgent"];
   onChatReopened?: ManagerDeps["onChatReopened"];
+  judgeWaitingOnYou?: ManagerDeps["judgeWaitingOnYou"];
 }
 
 const builtManagers: AgentSessionManager[] = [];
@@ -549,6 +550,7 @@ function buildManager(options: ManagerOptions = {}): AgentSessionManager {
     teammateAccess,
     resolveAgent: options.resolveAgent ?? mockResolveAgent,
     onChatReopened: options.onChatReopened,
+    judgeWaitingOnYou: options.judgeWaitingOnYou,
   });
   builtManagers.push(manager);
   return manager;
@@ -952,12 +954,20 @@ const ISSUE_1064 = "https://github.com/Brevilabs/obsidian-copilot-private/issues
 const ISSUE_1135 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1135";
 const ISSUE_1136 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1136";
 const ISSUE_1137 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1137";
+const ISSUE_1187 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1187";
 const UNREAD_INDEX_FILE = "plugins/copilot/index.json";
 
-function buildIndexedManager(storage = makeIndexStorage()) {
+function buildIndexedManager(
+  storage = makeIndexStorage(),
+  judgeWaitingOnYou?: ManagerDeps["judgeWaitingOnYou"]
+) {
   jest.useFakeTimers();
   const index = new AgentSessionIndex(storage, UNREAD_INDEX_FILE);
-  return { mgr: buildManager({ sessionIndex: index }), index, storage };
+  return { mgr: buildManager({ sessionIndex: index, judgeWaitingOnYou }), index, storage };
+}
+
+async function savedAttention(index: AgentSessionIndex, session: AgentSession) {
+  return (await index.getEntry(session.backendId, session.getBackendSessionId()!))?.attention;
 }
 
 async function finishBackgroundReply(
@@ -4054,6 +4064,47 @@ describe("AgentSessionManager", () => {
       });
     });
 
+    describe("markDone()", () => {
+      it(`marks a chat Copilot judged waiting on the user as done and read, and clears its live flag (${ISSUE_1187})`, async () => {
+        const { mgr, index } = buildIndexedManager(undefined, async () => true);
+        const { background } = await finishBackgroundReply(mgr);
+        expect(await savedAttention(index, background)).toBe("waiting");
+
+        await mgr.markDone(nativeIdOf(background));
+
+        expect(background.getNeedsAttention()).toBe(false);
+        expect(await listedChat(mgr, background)).toMatchObject({
+          attention: "done",
+          unread: undefined,
+        });
+      });
+
+      it(`keeps the done mark when Copilot's verdict on the same reply arrives later (${ISSUE_1187})`, async () => {
+        let answer: (waiting: boolean) => void = () => {};
+        const { mgr, index } = buildIndexedManager(
+          undefined,
+          () => new Promise<boolean>((resolve) => (answer = resolve))
+        );
+        const { background } = await finishBackgroundReply(mgr);
+
+        await mgr.markDone(nativeIdOf(background));
+        answer(true);
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect(await savedAttention(index, background)).toBe("done");
+      });
+
+      it(`leaves a chat waiting on a permission answer as it is (${ISSUE_1063})`, async () => {
+        const { mgr, index } = buildIndexedManager();
+        const { background } = await leaveBackgroundWaiting(mgr);
+
+        await mgr.markDone(nativeIdOf(background));
+
+        expect(await savedUnread(index, background)).toBe(true);
+        expect(await savedAttention(index, background)).toBeUndefined();
+      });
+    });
+
     describe("getWaitingChatIds()", () => {
       it("lists a session that waits on a permission answer by its native chat id for https://github.com/Brevilabs/obsidian-copilot-private/issues/801", async () => {
         const mgr = buildManager();
@@ -6472,6 +6523,77 @@ describe("AgentSessionManager", () => {
         handle.setMessages([...messages, { sender: AI_SENDER, message: "June is $9k." }], true);
         await jest.advanceTimersByTimeAsync(2000);
         expect((await listedChat(mgr, background))?.lastMessage?.text).toBe("June is $9k.");
+      });
+
+      it(`lists a chat whose reply Copilot judged to wait on the user as waiting, judged on the reply's closing text, also after Copilot restarts (${ISSUE_1187})`, async () => {
+        const storage = makeIndexStorage();
+        const judge = jest.fn(async () => true);
+        const { mgr, index } = buildIndexedManager(storage, judge);
+        const { background } = await finishBackgroundReply(mgr);
+        await index.flush();
+
+        expect(judge).toHaveBeenCalledWith("The budget is $8k.");
+        const restarted = buildIndexedManager(storage).mgr;
+        expect((await listedChat(restarted, background))?.attention).toBe("waiting");
+      });
+
+      it(`lists a chat whose reply Copilot judged finished as done (${ISSUE_1187})`, async () => {
+        const { mgr } = buildIndexedManager(undefined, async () => false);
+        const { background } = await finishBackgroundReply(mgr);
+
+        expect((await listedChat(mgr, background))?.attention).toBe("done");
+      });
+
+      it(`judges nothing when the turn left background tasks running, failed, or stopped on a permission prompt (${ISSUE_1187})`, async () => {
+        const judge = jest.fn(async () => true);
+        const { mgr } = buildIndexedManager(undefined, judge);
+        const { background } = await createActiveAndBackgroundSessions(mgr);
+        const handle = getSessionTestHandle(background);
+        handle.setTaskStatuses(["running"], ["subagent"]);
+        handle.setMessages([{ message: "Started two researchers." }], true);
+        endTurn(background);
+        await jest.advanceTimersByTimeAsync(2000);
+        await finishBackgroundReply(mgr, "error");
+        await leaveBackgroundWaiting(mgr);
+
+        expect(judge).not.toHaveBeenCalled();
+      });
+
+      it(`lists a chat with no verdict when judging is off or fails, as before (${ISSUE_1187})`, async () => {
+        const off = buildIndexedManager(undefined, async () => null);
+        const offChat = (await finishBackgroundReply(off.mgr)).background;
+        const failing = buildIndexedManager(undefined, async () => {
+          throw new Error("Upstream service timed out");
+        });
+        const failedChat = (await finishBackgroundReply(failing.mgr)).background;
+
+        expect((await listedChat(off.mgr, offChat))?.attention).toBeUndefined();
+        expect((await listedChat(failing.mgr, failedChat))?.attention).toBeUndefined();
+        expect((await listedChat(failing.mgr, failedChat))?.unread).toBe(true);
+      });
+
+      it(`clears the verdict as soon as the user sends a message, and drops a verdict that arrives after it (${ISSUE_1187})`, async () => {
+        let answer: (waiting: boolean) => void = () => {};
+        const judge = jest
+          .fn<Promise<boolean | null>, [string]>()
+          .mockResolvedValueOnce(true)
+          .mockImplementationOnce(() => new Promise<boolean>((resolve) => (answer = resolve)));
+        const { mgr, index } = buildIndexedManager(undefined, judge);
+        const { background } = await finishBackgroundReply(mgr);
+        const handle = getSessionTestHandle(background);
+
+        handle.sendPrompt();
+        await jest.advanceTimersByTimeAsync(0);
+        expect(await savedAttention(index, background)).toBeUndefined();
+
+        handle.setMessages([{ message: "Should I email Priya?" }], true);
+        endTurn(background);
+        await jest.advanceTimersByTimeAsync(2000);
+        handle.sendPrompt();
+        answer(true);
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect(await savedAttention(index, background)).toBeUndefined();
       });
 
       it(`lists a chat whose turn ended while the user was on another chat as unread with its reply, also after Copilot restarts (${ISSUE_1059})`, async () => {
