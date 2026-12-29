@@ -14,7 +14,7 @@ How a reply appears in a conversation: streaming text, reasoning, tool and activ
 - reply-earlier-messages: a long chat opens at its latest messages; scrolling up loads earlier messages above them without moving what is on screen, and expanded activity stays expanded.
 - reply-plan: the agent's `Plan` checklist, with each step's progress.
 - reply-connector-tools: a tool call to a connected service is named `<service> · <tool>`, such as `Notion · Search`, with every agent; OpenCode calls connected tools directly, with a separate named step for each call. Native OpenCode code execution still shows `Execute`; older saved wrapped calls keep their recorded labels.
-- reply-subagents: a subagent's card shows its type and task, such as `general-purpose · Count lines in notes.md`, with a spinner while it runs and a check when it is done. With Claude, open it to see its prompt, its steps, and its result, then `Back to chat`; with other agents it expands in place, with its `Prompt`.
+- reply-subagents: a subagent's card shows its type and task, such as `general-purpose · Count lines in notes.md`, with a spinner while it runs and a check when it is done. With Claude or OpenCode, open it to see its prompt, its steps, and its result, then `Back to chat`; with other agents it expands in place, with its `Prompt`.
 - reply-tasks: a background command shows as a card with a spinner, then a check; open it to see the command and its output, then `Back to chat`.
 - reply-task-follow-up: when a background task or subagent finishes, the agent replies again on its own.
 - reply-compaction: `Compacting conversation…`, then `Context compacted` with the token count before and after; when the context fills up, `Context is full, compacting…`, then `Context compacted automatically`.
@@ -48,7 +48,7 @@ Send a message from the [chat input](chat-input.md). The reply shows below the m
 - Plan: ask an agent with a plan tool to plan two steps and follow them. A `Plan` checklist shows each step's progress.
 - Connector tool: with Notion connected, ask the agent to search Notion. The step reads `Notion · Search`, not the tool's internal name.
 - OpenCode connector batch: ask OpenCode to use a connected service twice. Each call appears as its own named step, without an Execute prefix. A native resource-discovery or tool-search script can still appear as Execute.
-- Subagent: ask Claude to start a subagent that reads a note. A card such as `general-purpose · Get first sentence of <note>` shows a spinner, then a check. Open it: the subagent's prompt, its steps, and its answer show. `Back to chat` returns to the conversation.
+- Subagent: ask Claude or OpenCode to start a subagent that reads a note. A card such as `general-purpose · Get first sentence of <note>` shows a spinner, then a check. Open it: the subagent's prompt, its steps, and its answer show. `Back to chat` returns to the conversation.
 - Background task: ask Claude to run `ping -c 15 127.0.0.1` as a background command. Its card shows a spinner and the chat controls show `1 task running`. Open it: `Background command`, the command, and its output show.
 - Follow-up: wait for the subagent or background command to finish. The agent posts a new reply about the result without a new message.
 - Compaction: send `/compact`. `Compacting conversation…` shows, then `Context compacted · 41k → 12k tokens` (the numbers vary).
