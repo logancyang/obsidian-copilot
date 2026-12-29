@@ -5,6 +5,7 @@ import { activeDrawingSelection, getExcalidrawApi } from "./excalidrawApi";
 const ISSUE_787 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/787";
 const ISSUE_792 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/792";
 const ISSUE_794 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/794";
+const ISSUE_1175 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1175";
 const FLOW = "Drawings/Flow.excalidraw.md";
 const ELEMENTS = [{ id: "box1", type: "rectangle", x: 0, y: 0, width: 10, height: 10 }];
 
@@ -63,8 +64,12 @@ function appWith(
   openPaths: string[] = [],
   saveWithOutcome = jest
     .fn()
-    .mockResolvedValue({ status: "saved", requestedRevision: 2, acknowledgedRevision: 2 })
+    .mockResolvedValue({ status: "saved", requestedRevision: 2, acknowledgedRevision: 2 }),
+  recentTab = 0
 ): App {
+  const leaves = openPaths.map((path, i) => ({
+    view: { id: `tab${i + 1}`, file: { path }, saveWithOutcome },
+  }));
   return {
     plugins: {
       getPlugin: (id: string) => (id === "obsidian-excalidraw-plugin" && ea ? { ea } : null),
@@ -77,10 +82,8 @@ function appWith(
         path === FLOW || path === "Notes/Plan.md" ? Object.assign(new TFile(), { path }) : null,
     },
     workspace: {
-      getLeavesOfType: (type: string) =>
-        type === "excalidraw"
-          ? openPaths.map((path) => ({ view: { file: { path }, saveWithOutcome } }))
-          : [],
+      getLeavesOfType: (type: string) => (type === "excalidraw" ? leaves : []),
+      getMostRecentLeaf: () => leaves[recentTab - 1] ?? { view: {} },
     },
   } as unknown as App;
 }
@@ -208,11 +211,36 @@ describe("excalidrawApi", () => {
       expect(ea.executeCLI).toHaveBeenCalledWith({ apiVersion: 1, command: "open", path: FLOW });
     });
 
+    it(`${ISSUE_1175} picks the tab in front when a drawing is open in several, otherwise the first, and none when it is closed`, () => {
+      const { ea } = fakeEa();
+      const pick = (openPaths: string[], recentTab?: number) =>
+        getExcalidrawApi(appWith(ea, openPaths, undefined, recentTab))!.openViewId(
+          `/Users/me/Vault/${FLOW}`
+        );
+
+      expect(pick([FLOW, FLOW], 2)).toBe("tab2");
+      expect(pick(["Drawings/Other.excalidraw.md", FLOW, FLOW], 1)).toBe("tab2");
+      expect(pick([FLOW, FLOW])).toBe("tab1");
+      expect(pick(["Drawings/Other.excalidraw.md"], 1)).toBeUndefined();
+    });
+
+    it(`${ISSUE_1175} draws a styled connection on the tab it is given when the drawing is open in several`, async () => {
+      const { ea } = fakeEa();
+
+      await getExcalidrawApi(appWith(ea, [FLOW, FLOW]))!.connectLabelled(FLOW, "tab2", {
+        from: "box1",
+        to: "box2",
+        label: "No",
+      });
+
+      expect(ea.getAPI).toHaveBeenCalledWith(expect.objectContaining({ id: "tab2" }));
+    });
+
     it(`${ISSUE_787} connects two shapes on the open drawing with a dashed, coloured arrow whose label is bound both ways, and saves`, async () => {
       const { ea, fresh, elements } = fakeEa();
       const api = getExcalidrawApi(appWith(ea, [FLOW]))!;
 
-      const result = await api.connectLabelled(FLOW, {
+      const result = await api.connectLabelled(FLOW, "tab1", {
         from: "box1",
         to: "box2",
         fromSide: "bottom",
@@ -236,7 +264,7 @@ describe("excalidrawApi", () => {
     it(`${ISSUE_792} draws the connecting arrow with the roughness and stroke width asked for`, async () => {
       const { ea, fresh } = fakeEa();
 
-      await getExcalidrawApi(appWith(ea, [FLOW]))!.connectLabelled(FLOW, {
+      await getExcalidrawApi(appWith(ea, [FLOW]))!.connectLabelled(FLOW, "tab1", {
         from: "box1",
         to: "box2",
         roughness: 2,
@@ -255,7 +283,7 @@ describe("excalidrawApi", () => {
       const { ea, elements } = fakeEa();
       const api = getExcalidrawApi(appWith(ea, [FLOW]))!;
 
-      await api.connectLabelled(FLOW, {
+      await api.connectLabelled(FLOW, "tab1", {
         from: "box1",
         to: "box2",
         via: [
@@ -286,7 +314,7 @@ describe("excalidrawApi", () => {
       const api = getExcalidrawApi(appWith(ea, [FLOW], unsaved))!;
 
       await expect(
-        api.connectLabelled(FLOW, { from: "box1", to: "box2", label: "No" })
+        api.connectLabelled(FLOW, "tab1", { from: "box1", to: "box2", label: "No" })
       ).rejects.toThrow("the new arrow is in the open drawing but did not save (skipped).");
     });
 
@@ -294,10 +322,10 @@ describe("excalidrawApi", () => {
       const { ea, fresh } = fakeEa();
 
       await expect(
-        getExcalidrawApi(appWith(ea))!.connectLabelled(FLOW, { from: "box1", to: "box2" })
+        getExcalidrawApi(appWith(ea))!.connectLabelled(FLOW, "tab1", { from: "box1", to: "box2" })
       ).rejects.toThrow(`${FLOW} is not open.`);
       await expect(
-        getExcalidrawApi(appWith(ea, [FLOW]))!.connectLabelled(FLOW, {
+        getExcalidrawApi(appWith(ea, [FLOW]))!.connectLabelled(FLOW, "tab1", {
           from: "box1",
           to: "gone",
           label: "x",
