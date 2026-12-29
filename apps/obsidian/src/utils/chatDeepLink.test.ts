@@ -12,6 +12,7 @@ jest.mock("@/settings/copilotFolder", () => ({
   getEffectiveConversationsFolder: () => "Copilot/conversations",
 }));
 jest.mock("@/utils/vaultAdapterUtils", () => ({
+  ...jest.requireActual<typeof import("@/utils/vaultAdapterUtils")>("@/utils/vaultAdapterUtils"),
   listMarkdownFiles: jest.fn(),
   readFrontmatterViaAdapter: jest.fn(),
 }));
@@ -19,13 +20,20 @@ jest.mock("@/utils/vaultAdapterUtils", () => ({
 const mockList = jest.mocked(listMarkdownFiles);
 const mockReadFrontmatter = jest.mocked(readFrontmatterViaAdapter);
 const chat = (path: string) => ({ path }) as TFile;
-const app = { metadataCache: { getCache: jest.fn() } } as unknown as App;
+const app = {
+  metadataCache: { getCache: jest.fn(), getFileCache: jest.fn() },
+  vault: { getMarkdownFiles: jest.fn((): TFile[] => []) },
+} as unknown as App;
 const mockGetCache = jest.mocked(app.metadataCache.getCache);
+const mockGetFileCache = jest.mocked(app.metadataCache.getFileCache);
+const mockGetMarkdownFiles = jest.mocked(app.vault.getMarkdownFiles);
 
 describe("chatDeepLink", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockGetCache.mockReturnValue(null);
+    mockGetFileCache.mockReturnValue(null);
+    mockGetMarkdownFiles.mockReturnValue([]);
     mockList.mockReturnValue([]);
     mockReadFrontmatter.mockResolvedValue(null);
   });
@@ -98,6 +106,39 @@ describe("chatDeepLink", () => {
     it("returns null when no conversation owns the epoch", async () => {
       mockList.mockReturnValue([chat("Copilot/conversations/chat.md")]);
       mockReadFrontmatter.mockResolvedValue({ epoch: "1600000000000" });
+      expect(await findChatFileByDeepLinkId(app, "epoch:1735732800000")).toBeNull();
+    });
+
+    it("finds a chat note moved outside the conversations folder by its saved epoch (https://github.com/logancyang/obsidian-copilot/issues/5043)", async () => {
+      const moved = chat("Archive/Saved chat.md");
+      const frontmatter = {
+        mode: "agent",
+        backendId: "claude",
+        epoch: 1735732800000,
+      };
+      mockGetMarkdownFiles.mockReturnValue([moved]);
+      mockGetCache.mockImplementation((path) =>
+        path === moved.path ? ({ frontmatter } as never) : null
+      );
+      mockGetFileCache.mockReturnValue({ frontmatter } as never);
+
+      expect(await findChatFileByDeepLinkId(app, "epoch:1735732800000")).toBe(moved);
+      expect(mockReadFrontmatter).not.toHaveBeenCalled();
+    });
+
+    it("returns null when an in-folder chat and a moved chat share the epoch (https://github.com/logancyang/obsidian-copilot/issues/3271)", async () => {
+      const inFolder = chat("Copilot/conversations/chat.md");
+      const moved = chat("Archive/Saved chat.md");
+      const frontmatter = {
+        mode: "agent",
+        backendId: "claude",
+        epoch: 1735732800000,
+      };
+      mockList.mockReturnValue([inFolder]);
+      mockGetMarkdownFiles.mockReturnValue([moved]);
+      mockGetCache.mockReturnValue({ frontmatter } as never);
+      mockGetFileCache.mockReturnValue({ frontmatter } as never);
+
       expect(await findChatFileByDeepLinkId(app, "epoch:1735732800000")).toBeNull();
     });
 

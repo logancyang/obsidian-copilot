@@ -1,5 +1,9 @@
 import { getEffectiveConversationsFolder } from "@/settings/copilotFolder";
-import { listMarkdownFiles, readFrontmatterViaAdapter } from "@/utils/vaultAdapterUtils";
+import {
+  isMovedAgentChatFile,
+  listMarkdownFiles,
+  readFrontmatterViaAdapter,
+} from "@/utils/vaultAdapterUtils";
 import { App, TFile } from "obsidian";
 
 const EPOCH_ID = /^epoch:(\d+)$/;
@@ -37,11 +41,19 @@ export async function findChatFileByDeepLinkId(app: App, id: string): Promise<TF
   const epoch = Number(EPOCH_ID.exec(id)?.[1]);
   if (!epoch) return null;
   const folder = getEffectiveConversationsFolder();
-  let found: TFile | null = null;
+  const candidates: TFile[] = [];
   for (const file of listMarkdownFiles(app, folder)) {
     // The listing matches by plain prefix and also returns siblings such as "conversations-backup"; continuing a chat there would overwrite it.
     // https://github.com/logancyang/obsidian-copilot/issues/3271
     if (!file.path.startsWith(`${folder}/`)) continue;
+    candidates.push(file);
+  }
+  for (const file of app.vault.getMarkdownFiles()) {
+    if (await isMovedAgentChatFile(app, file, folder)) candidates.push(file);
+  }
+
+  let found: TFile | null = null;
+  for (const file of candidates) {
     if ((await readEpoch(app, file.path)) !== epoch) continue;
     // A duplicated note or sync conflict copy keeps the epoch; opening either could autosave into the wrong transcript.
     // https://github.com/logancyang/obsidian-copilot/issues/3271
