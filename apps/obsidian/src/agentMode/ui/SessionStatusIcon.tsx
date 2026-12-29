@@ -16,7 +16,7 @@ export const SessionStatusIcon: React.FC<{ status: SessionStatus }> = ({ status 
       return (
         <span className="tw-flex tw-shrink-0">
           <CircleHelp className="tw-size-3.5 tw-text-error" />
-          <span className="tw-sr-only">Waiting for permission</span>
+          <span className="tw-sr-only">Waiting for you</span>
         </span>
       );
     case "unread":

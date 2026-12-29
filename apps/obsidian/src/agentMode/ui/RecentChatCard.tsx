@@ -38,6 +38,7 @@ export interface RecentChatCardProps {
   onOpen: (id: string) => void;
   onOpenFile: (path: string) => void;
   onMarkRead?: (id: string) => void;
+  onMarkDone?: (id: string) => void;
   onArchive: (id: string) => void;
   onFocusLost?: () => void;
   actions: RecentChatActions;
@@ -436,6 +437,7 @@ export const RecentChatCard = memo(function RecentChatCard({
   onOpen,
   onOpenFile,
   onMarkRead,
+  onMarkDone,
   onArchive,
   onFocusLost,
   actions,
@@ -471,7 +473,10 @@ export const RecentChatCard = memo(function RecentChatCard({
   };
   // The header line gives the hover buttons their own width, so they never sit over its text.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
-  const roomForActions = ROOM_FOR_ACTIONS[onMarkRead ? 3 : 2][menuOpen ? "open" : "atRest"];
+  const mark = onMarkDone
+    ? { label: "Mark as done", run: onMarkDone }
+    : onMarkRead && { label: "Mark as read", run: onMarkRead };
+  const roomForActions = ROOM_FOR_ACTIONS[mark ? 3 : 2][menuOpen ? "open" : "atRest"];
   const hiddenWithActions = menuOpen
     ? "tw-hidden"
     : "group-focus-within:tw-hidden group-hover:tw-hidden";
@@ -576,15 +581,15 @@ export const RecentChatCard = memo(function RecentChatCard({
           !menuOpen && HOME_ROW_ACTIONS_AT_REST_CLASS
         )}
       >
-        {onMarkRead && (
+        {mark && (
           <RowActionButton
-            label="Mark as read"
+            label={mark.label}
             className={HOME_ROW_BUTTON_CLASS}
             onClick={() => {
               // Mark as read drops its own button even when the card stays listed, so focus moves to the card first.
               // https://github.com/Brevilabs/obsidian-copilot-private/issues/1060
               openRef.current?.focus();
-              onMarkRead(item.id);
+              mark.run(item.id);
             }}
           >
             <Check className="tw-size-3.5" />

@@ -484,6 +484,7 @@ export const DEFAULT_SETTINGS: CopilotSettings = {
   noteSelectionToolbar: true,
   enableTabManagement: false,
   chatTabsOnboardingSeen: false,
+  flagChatsWaitingOnYou: false,
   defaultOpenArea: DEFAULT_OPEN_AREA.VIEW,
   defaultSendShortcut: SEND_SHORTCUT.ENTER,
   customPromptsFolder: DEFAULT_CUSTOM_PROMPTS_FOLDER,

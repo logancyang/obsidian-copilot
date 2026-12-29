@@ -84,6 +84,15 @@ export const AdvancedSettings: React.FC = () => {
           checked={settings.enableTabManagement}
           onCheckedChange={(checked) => updateSetting("enableTabManagement", checked)}
         />
+        {settings.isPaidUser && (
+          <SettingItem
+            type="switch"
+            title="Flag chats waiting on you"
+            description="When a reply asks you something, keep its chat with the chats that need you after you read it, until you reply or mark it as done. Copilot Plus checks the end of each reply to decide."
+            checked={settings.flagChatsWaitingOnYou}
+            onCheckedChange={(checked) => updateSetting("flagChatsWaitingOnYou", checked)}
+          />
+        )}
       </SettingSection>
 
       <DebuggingSupportSection

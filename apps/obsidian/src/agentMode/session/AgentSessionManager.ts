@@ -41,7 +41,7 @@ import type { QuoteContext } from "@/types/message";
 import { App, FileSystemAdapter, Notice, Platform, TFile } from "obsidian";
 import { v4 as uuidv4 } from "uuid";
 import { AgentSession, ATTENTION_TRIGGER_STATUSES } from "./AgentSession";
-import { summarizeLastMessage, summarizeTurnEnd } from "./chatReply";
+import { lastReplyClosingText, summarizeLastMessage, summarizeTurnEnd } from "./chatReply";
 import type { AgentChatPersistenceManager, LoadedAgentChat } from "./AgentChatPersistenceManager";
 import type { AgentModelPreloader } from "./AgentModelPreloader";
 import { buildNativeChatId, parseNativeChatId } from "@/utils/nativeChatId";
@@ -201,6 +201,7 @@ export interface AgentSessionManagerOptions {
   teammateAccess: TeammateAccess;
   resolveAgent?: (slug: string) => Promise<SessionAgent | null>;
   onChatReopened?: (chat: AgentSession) => void;
+  judgeWaitingOnYou?: (replyText: string) => Promise<boolean | null>;
 }
 
 export class AgentSessionManager {
@@ -287,6 +288,7 @@ export class AgentSessionManager {
       carriedMessages?: number;
       repliedThisRun?: boolean;
       lastReplyAtMs?: number;
+      attentionEpoch?: number;
     }
   >();
 
@@ -706,18 +708,71 @@ export class AgentSessionManager {
     return this.chatIdsWhere((session) => session.getNeedsAttention());
   }
 
-  async markRead(chatId: string): Promise<void> {
+  markRead(chatId: string): Promise<void> {
+    return this.dismissChat(chatId, (index, ref) => index.markRead(ref.backendId, ref.sessionId));
+  }
+
+  markDone(chatId: string): Promise<void> {
+    return this.dismissChat(chatId, (index, ref) => index.markDone(ref.backendId, ref.sessionId));
+  }
+
+  private async dismissChat(
+    chatId: string,
+    dismiss: (
+      index: AgentSessionIndex,
+      ref: { backendId: BackendId; sessionId: string }
+    ) => Promise<boolean>
+  ): Promise<void> {
     // Mark as read cannot dismiss a chat whose agent waits on the user; only an answer can.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1063
     if (this.getWaitingChatIds().has(chatId)) return;
     for (const [internalId, session] of this.sessions) {
       if (this.recentChatIdsForSession(internalId, session).includes(chatId)) {
         session.clearNeedsAttention();
+        this.supersedeAttention(internalId);
       }
     }
     const ref = parseNativeChatId(chatId) ?? (await this.readSessionRefFromFile(chatId));
-    if (ref) await this.opts.sessionIndex?.markRead(ref.backendId, ref.sessionId);
+    const index = this.opts.sessionIndex;
+    if (ref && index) await dismiss(index, ref);
     this.markHistoryChanged();
+  }
+
+  // A verdict on an older reply must not land after the user answered it or marked the chat done.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1187
+  private supersedeAttention(internalId: string): void {
+    const state = this.getSessionState(internalId);
+    state.attentionEpoch = (state.attentionEpoch ?? 0) + 1;
+  }
+
+  private clearAttention(session: AgentSession): void {
+    this.supersedeAttention(session.internalId);
+    const index = this.opts.sessionIndex;
+    const sessionId = session.getBackendSessionId();
+    if (!index || !sessionId) return;
+    void index.setAttention(session.backendId, sessionId, undefined).then((changed) => {
+      if (changed) this.markHistoryChanged();
+    });
+  }
+
+  private async judgeAttention(
+    session: AgentSession,
+    replyText: string,
+    epoch: number | undefined
+  ): Promise<void> {
+    const judge = this.opts.judgeWaitingOnYou;
+    const index = this.opts.sessionIndex;
+    const sessionId = session.getBackendSessionId();
+    if (!judge || !index || !sessionId || !replyText.trim()) return;
+    const state = this.getSessionState(session.internalId);
+    const waiting = await judge(replyText).catch((error: unknown) => {
+      logInfo(`[AgentMode] judging whether ${session.internalId} waits on the user failed`, error);
+      return null;
+    });
+    if (waiting === null || state.attentionEpoch !== epoch) return;
+    if (await index.setAttention(session.backendId, sessionId, waiting ? "waiting" : "done")) {
+      this.markHistoryChanged();
+    }
   }
 
   getHistoryRevision(): number {
@@ -2814,6 +2869,7 @@ export class AgentSessionManager {
       onDisconnected: () => void this.flushDeferredBackendRestartIfReady(session.backendId),
       onPromptSent: () => {
         this.promptedChatInputIds.add(session.chatInputId);
+        this.clearAttention(session);
       },
       onStatusChanged: (next) => {
         const wasRunning = prev === "running";
@@ -2858,6 +2914,13 @@ export class AgentSessionManager {
     const index = this.opts.sessionIndex;
     if (!index) return;
     const reply = this.summarizeReply(session);
+    // A chat with background work still running counts as running, so only a reply that hands the chat back is judged.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1187
+    const judgedText =
+      reply.kind === "reply" && !hasRunningTask(session)
+        ? lastReplyClosingText(session.store.getDisplayMessages())
+        : "";
+    const attentionEpoch = state.attentionEpoch;
     state.repliedThisRun = true;
     const replyFiles = this.takeUnlistedFileChanges(session);
     const record = async () => {
@@ -2875,6 +2938,7 @@ export class AgentSessionManager {
         replyFiles
       );
       this.markHistoryChanged();
+      void this.judgeAttention(session, judgedText, attentionEpoch);
       // Stop hands the chat back before its reply has read the changed files, so they are listed once that reply closes.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/1064
       await session.whenReplyClosed();

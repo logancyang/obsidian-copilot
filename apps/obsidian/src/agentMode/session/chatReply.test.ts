@@ -1,5 +1,10 @@
 import { AI_SENDER, USER_SENDER } from "@/constants";
-import { summarizeLastMessage, summarizeTurnEnd, type TurnEndSession } from "./chatReply";
+import {
+  lastReplyClosingText,
+  summarizeLastMessage,
+  summarizeTurnEnd,
+  type TurnEndSession,
+} from "./chatReply";
 import type { AgentChatMessage, AgentMessagePart } from "./types";
 
 const ISSUE_1059 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1059";
@@ -40,6 +45,25 @@ function session(overrides: Partial<TurnEndSession> & { messages?: AgentChatMess
 }
 
 describe("chatReply", () => {
+  describe("lastReplyClosingText()", () => {
+    it("returns the full closing text of the last reply, after its tool calls", () => {
+      const closing = "Budget updated to $8k. Should I also email Priya the new numbers?";
+      const messages = [
+        message(USER_SENDER, "Update the budget"),
+        message(AI_SENDER, "Reading the note.\n\n" + closing, [
+          { kind: "text", text: "Reading the note." },
+          { kind: "text", text: closing },
+        ]),
+      ];
+
+      expect(lastReplyClosingText(messages)).toBe(closing);
+    });
+
+    it("returns nothing when the chat has no reply yet", () => {
+      expect(lastReplyClosingText([message(USER_SENDER, "Update the budget")])).toBe("");
+    });
+  });
+
   describe("summarizeLastMessage()", () => {
     const issue = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1060";
     const first = message(USER_SENDER, "Check **May**.");
