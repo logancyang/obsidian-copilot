@@ -709,32 +709,27 @@ export class AgentSessionManager {
   }
 
   markRead(chatId: string): Promise<void> {
-    return this.dismissChat(chatId, (index, ref) => index.markRead(ref.backendId, ref.sessionId));
+    return this.dismissChat(chatId, false);
   }
 
   markDone(chatId: string): Promise<void> {
-    return this.dismissChat(chatId, (index, ref) => index.markDone(ref.backendId, ref.sessionId));
+    return this.dismissChat(chatId, true);
   }
 
-  private async dismissChat(
-    chatId: string,
-    dismiss: (
-      index: AgentSessionIndex,
-      ref: { backendId: BackendId; sessionId: string }
-    ) => Promise<boolean>
-  ): Promise<void> {
+  private async dismissChat(chatId: string, done: boolean): Promise<void> {
     // Mark as read cannot dismiss a chat whose agent waits on the user; only an answer can.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1063
     if (this.getWaitingChatIds().has(chatId)) return;
     for (const [internalId, session] of this.sessions) {
       if (this.recentChatIdsForSession(internalId, session).includes(chatId)) {
         session.clearNeedsAttention();
-        this.supersedeAttention(internalId);
+        if (done) this.supersedeAttention(internalId);
       }
     }
     const ref = parseNativeChatId(chatId) ?? (await this.readSessionRefFromFile(chatId));
     const index = this.opts.sessionIndex;
-    if (ref && index) await dismiss(index, ref);
+    if (ref && done) await index?.markDone(ref.backendId, ref.sessionId);
+    else if (ref) await index?.markRead(ref.backendId, ref.sessionId);
     this.markHistoryChanged();
   }
 

@@ -4062,6 +4062,22 @@ describe("AgentSessionManager", () => {
         expect(background.getNeedsAttention()).toBe(true);
         expect(await savedUnread(index, background)).toBe(true);
       });
+
+      it(`keeps a verdict that arrives after the chat was read, since reading does not answer it (${ISSUE_1187})`, async () => {
+        let answer: (waiting: boolean) => void = () => {};
+        const { mgr, index } = buildIndexedManager(
+          undefined,
+          () => new Promise<boolean>((resolve) => (answer = resolve))
+        );
+        const { background } = await finishBackgroundReply(mgr);
+
+        await mgr.markRead(nativeIdOf(background));
+        answer(true);
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect(await savedAttention(index, background)).toBe("waiting");
+        expect(await savedUnread(index, background)).toBeUndefined();
+      });
     });
 
     describe("markDone()", () => {

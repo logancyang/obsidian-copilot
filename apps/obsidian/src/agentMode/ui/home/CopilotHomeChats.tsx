@@ -324,36 +324,33 @@ export function CopilotHomeChats({
     };
   }, [homeList]);
   if (listed.length === 0) return null;
-  const renderCard = (item: ChatHistoryItem, row = oneLine) => {
-    const status = homeChatStatus(item, live);
-    return (
-      <RecentChatCard
-        key={item.id}
-        item={item}
-        status={status}
-        current={item.id === currentChatId}
-        teammate={getTeammate(item)}
-        projectName={item.projectId ? projectNamesById[item.projectId] : undefined}
-        resolveImageSrc={resolveImageSrc}
-        onOpen={onOpen}
-        onOpenFile={onOpenFile}
-        // Mark as read cannot dismiss a chat whose agent waits on the user; only an answer can.
-        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1063
-        onMarkRead={item.unread && !live.waiting.has(item.id) ? onMarkRead : undefined}
-        // Copilot can misjudge a reply as waiting on the user, and only the user can say the chat is done.
-        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1187
-        onMarkDone={isWaitingOnYou(item, live) ? onMarkDone : undefined}
-        onArchive={archive}
-        onFocusLost={onFocusLost}
-        actions={actions}
-        isNoteBacked={!isNativeChatId(item.id)}
-        isSessionOpen={openChatIds.has(item.id)}
-        selection={selection}
-        oneLine={row}
-        size={picks ? (oneLine ? "home-short" : "home") : "list"}
-      />
-    );
-  };
+  const renderCard = (item: ChatHistoryItem, row = oneLine) => (
+    <RecentChatCard
+      key={item.id}
+      item={item}
+      status={homeChatStatus(item, live)}
+      current={item.id === currentChatId}
+      teammate={getTeammate(item)}
+      projectName={item.projectId ? projectNamesById[item.projectId] : undefined}
+      resolveImageSrc={resolveImageSrc}
+      onOpen={onOpen}
+      onOpenFile={onOpenFile}
+      // Mark as read cannot dismiss a chat whose agent waits on the user; only an answer can.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1063
+      onMarkRead={item.unread && !live.waiting.has(item.id) ? onMarkRead : undefined}
+      // Copilot can misjudge a reply as waiting on the user, and only the user can say the chat is done.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1187
+      onMarkDone={isWaitingOnYou(item, live) ? onMarkDone : undefined}
+      onArchive={archive}
+      onFocusLost={onFocusLost}
+      actions={actions}
+      isNoteBacked={!isNativeChatId(item.id)}
+      isSessionOpen={openChatIds.has(item.id)}
+      selection={selection}
+      oneLine={row}
+      size={picks ? (oneLine ? "home-short" : "home") : "list"}
+    />
+  );
   const trackFocus = (event: React.FocusEvent) => {
     const card = event.target.closest<HTMLElement>("[data-recent-chat-card]");
     const index = listed.findIndex((item) => item.id === card?.dataset.recentChatCard);
