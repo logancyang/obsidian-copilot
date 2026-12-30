@@ -16,7 +16,7 @@ A conversation in the lists on the [Copilot home](copilot-home.md), under `Chats
 - row-close: `More actions` → `Shut down` stops a running agent and keeps the chat.
 - row-archive: `Archive chat` hides the chat from the list; it stays under `All chats` → `Archive`. If that chat is busy, confirm `Stop and archive` to close it. If an idle chat is open, it stays open with the [archived banner](chat-controls.md).
 - row-delete: `More actions` → `Delete` asks for confirmation.
-- row-note: `Open chat note`, `Copy chat link`, and bookmarking, for chats saved as notes.
+- row-note: `Open chat note`, for chats saved as notes; `Copy chat link` and bookmarking, for every chat.
 - row-multi-select: Shift-click selects the rows between the last clicked row and this one, and Cmd-click (Ctrl-click on Windows) adds or removes one row. Right-clicking a selected row offers only `Archive N chats` and `Delete N chats`, each confirmed first.
 
 ## How to get to it
@@ -48,4 +48,4 @@ A conversation in the lists on the [Copilot home](copilot-home.md), under `Chats
 
 - An idle background chat shuts down after an hour. When more than five chats are loaded, the least recently used idle chats can shut down sooner. The current chat and chats with drafts, pending replies, unread results or requests that need an answer stay open.
 - A row shows its teammate's face with every license, and with none; a chat whose teammate's folder is gone shows its agent's icon.
-- A Shift-click range covers only rows on screen: chats the list has not loaded yet are skipped. A plain click or Esc clears the selection.
+- A Shift-click range covers every row between the two clicks, including rows scrolled out of view. A plain click or Esc clears the selection.

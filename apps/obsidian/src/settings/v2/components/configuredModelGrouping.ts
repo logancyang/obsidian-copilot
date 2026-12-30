@@ -1,6 +1,10 @@
 import type { ModelEnableGroup, ModelEnableRow } from "@/components/ui/ModelEnableList";
 import type { Destination } from "@/types/destination";
-import { isOpencodeZenWireId, OPENCODE_ZEN_PROVIDER_ID } from "@/utils/opencodeModelId";
+import {
+  isOpencodeLocalProviderId,
+  isOpencodeZenWireId,
+  OPENCODE_ZEN_PROVIDER_ID,
+} from "@/utils/opencodeModelId";
 import {
   COPILOT_PLUS_DESTINATION,
   providerDestination,
@@ -110,13 +114,9 @@ export function rowMatches(row: ModelEnableRow, q: string): boolean {
 
 type OriginKind = Provider["origin"]["kind"];
 
-// opencode's built-in local providers default to a server on this computer.
-// https://github.com/logancyang/obsidian-copilot/issues/2889
-const OPENCODE_LOCAL_PROVIDER_IDS = new Set(["lmstudio", "ollama"]);
-
 function opencodeProviderDestination(providerId: string): Destination {
   if (providerId === OPENCODE_ZEN_PROVIDER_ID) return { kind: "cloud", label: "OpenCode Zen" };
-  if (OPENCODE_LOCAL_PROVIDER_IDS.has(providerId)) {
+  if (isOpencodeLocalProviderId(providerId)) {
     return { kind: "local", label: `The ${providerId} server set in OpenCode` };
   }
   return { kind: "cloud", label: providerId };
