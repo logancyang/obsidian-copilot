@@ -6612,6 +6612,41 @@ describe("AgentSessionManager", () => {
         expect(await savedAttention(index, background)).toBeUndefined();
       });
 
+      it(`judges the reply again when its closing question arrives after the turn ended, dropping the verdict on the shorter text (${ISSUE_1187})`, async () => {
+        let answerFirst: (waiting: boolean) => void = () => {};
+        const judge = jest
+          .fn<Promise<boolean | null>, [string]>()
+          .mockImplementationOnce(() => new Promise<boolean>((resolve) => (answerFirst = resolve)))
+          .mockResolvedValueOnce(true);
+        const { mgr, index } = buildIndexedManager(undefined, judge);
+        const { background } = await finishBackgroundReply(mgr);
+
+        getSessionTestHandle(background).setMessages(
+          [{ message: "The budget is $8k. Should I email Priya?" }],
+          true
+        );
+        await jest.advanceTimersByTimeAsync(2000);
+        answerFirst(false);
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect(judge).toHaveBeenLastCalledWith("The budget is $8k. Should I email Priya?");
+        expect(await savedAttention(index, background)).toBe("waiting");
+      });
+
+      it(`drops a verdict that arrives after its chat was shut down (${ISSUE_1187})`, async () => {
+        let answer: (waiting: boolean) => void = () => {};
+        const judge = jest.fn(() => new Promise<boolean>((resolve) => (answer = resolve)));
+        const { mgr, index } = buildIndexedManager(undefined, judge);
+        const { background } = await finishBackgroundReply(mgr);
+
+        await mgr.closeSession(background.internalId);
+        answer(true);
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect(judge).toHaveBeenCalled();
+        expect(await savedAttention(index, background)).toBeUndefined();
+      });
+
       it(`lists a chat whose turn ended while the user was on another chat as unread with its reply, also after Copilot restarts (${ISSUE_1059})`, async () => {
         const storage = makeIndexStorage();
         const { mgr, index } = buildIndexedManager(storage);
