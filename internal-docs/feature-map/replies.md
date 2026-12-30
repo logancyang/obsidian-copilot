@@ -9,6 +9,7 @@ How a reply appears in a conversation: streaming text, reasoning, tool and activ
 - reply-links: on desktop, right-clicking a web link in a reply shows `Open in default browser`, which opens it in the system browser even when Obsidian's Web Viewer is on, and `Copy link`, which copies its URL.
 - reply-images: right-clicking an image in a reply shows `Copy image`, which copies the picture, and `Open in new tab` for an image from the vault, or `Open in default browser` on desktop for an image from the web.
 - reply-duration: `Worked for <time>`, counting up while the response runs.
+- reply-provider-retry: with OpenCode, while a failed call to the model provider is tried again, the reply reads `Retrying after an error from the model provider: “<message>” (attempt <n>)` above `Worked for`. It goes away when the provider answers. Stopping the reply meanwhile leaves the provider's message as the reply's error.
 - reply-reasoning: `Reasoning...` while the agent thinks, then `Thought for <time>`; expand it to read the reasoning.
 - reply-activity: the agent's tool calls collapse into a one-line summary, such as `Ran 2 commands, read 1 file`; expand it to see each step.
 - reply-earlier-messages: a long chat opens at its latest messages; scrolling up loads earlier messages above them without moving what is on screen, and expanded activity stays expanded.
@@ -39,6 +40,7 @@ Send a message from the [chat input](chat-input.md). The reply shows below the m
 ## Driving it
 
 - Stream and duration: send a short question. `Worked for <time>` counts up, the reply's text appears, then the time stops.
+- Provider retry: add a local model server under an OpenCode provider, such as Ollama, pick its model, quit the server, and send a message. The retry line shows the provider's message and the attempt number goes up. Start the server: the line goes away and the reply appears. Quit it, send again, and choose `Stop generating` while the line shows: the provider's message stays as an error.
 - Tables: ask for a Markdown table with short headers and long cell values. During streaming and after completion, headers align with their columns. In a narrow pane, a wide table scrolls horizontally without widening the reply.
 - Links: with Obsidian's Web Viewer on, ask for a link to obsidian.md. Right-click the link: choose `Open in default browser` and it opens in the system browser; choose `Copy link` and the clipboard holds its URL. A left click still opens it in the Web Viewer.
 - Images: ask for a reply that embeds a vault image (`![[picture.png]]`) and a web image (`![](https://…/logo.png)`). Right-click the vault image: `Copy image` puts the picture on the clipboard, and `Open in new tab` opens the file. Right-click the web image: `Copy image` puts it on the clipboard, and `Open in default browser` opens its address.

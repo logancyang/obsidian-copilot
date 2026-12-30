@@ -7,6 +7,7 @@ import {
   AgentMessagePart,
   AgentToolCallOutput,
   NewAgentChatMessage,
+  ProviderRetry,
   StopReason,
   TurnFileChange,
 } from "@/agentMode/session/types";
@@ -29,6 +30,7 @@ interface StoredAgentMessage {
   turnStopReason?: StopReason;
   declinedPermission?: boolean;
   agentCancelCause?: AgentCancelCause;
+  providerRetry?: ProviderRetry;
   turnDurationMs?: number;
   fileChanges?: TurnFileChange[];
   toolsUsed?: readonly string[];
@@ -264,6 +266,14 @@ export class AgentMessageStore {
     if (!msg) return;
     msg.agentCancelCause = msg.declinedPermission ? "permission_declined" : "unspecified";
     this.touch(msg);
+  }
+
+  setProviderRetry(id: string, retry: ProviderRetry | null): boolean {
+    const msg = this.messages.find((m) => m.id === id);
+    if (!msg) return false;
+    msg.providerRetry = retry ?? undefined;
+    this.touch(msg);
+    return true;
   }
 
   extendTurnDuration(id: string, durationMs: number): boolean {
@@ -557,6 +567,7 @@ export class AgentMessageStore {
       parts: m.parts,
       turnStopReason: m.turnStopReason,
       agentCancelCause: m.agentCancelCause,
+      providerRetry: m.providerRetry,
       turnDurationMs: m.turnDurationMs,
       fileChanges: m.fileChanges,
       toolsUsed: m.toolsUsed,

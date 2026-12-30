@@ -1335,6 +1335,7 @@ export class AgentSession implements ChatStateHost, ChatView {
         case "tool_call":
         case "plan":
         case "compaction":
+        case "provider_retry":
           logWarn(
             `[AgentMode] dropping ${update.sessionUpdate} from cancelled turn ${this.internalId}`
           );
@@ -1465,6 +1466,11 @@ export class AgentSession implements ChatStateHost, ChatView {
         if (upserted || metered) this.scheduleNotifyMessages();
         return;
       }
+      case "provider_retry":
+        if (this.store.setProviderRetry(targetMessageId, update.retry)) {
+          this.scheduleNotifyMessages();
+        }
+        return;
       default:
         logInfo(
           `[AgentMode] ignoring session/update kind=${(update as { sessionUpdate: string }).sessionUpdate}`
