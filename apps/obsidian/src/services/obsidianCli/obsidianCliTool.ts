@@ -13,6 +13,10 @@ export const OBSIDIAN_CLI_TOOL_NAME = "obsidian_cli";
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/833
 const OUTPUT_BUDGET_BYTES = 32_000;
 
+// Bounds a CLI that never answers, which would hold up every later search.
+// https://github.com/logancyang/obsidian-copilot/issues/4905
+const SEARCH_TIMEOUT_MS = 300_000;
+
 const SEARCH_COMMANDS: ReadonlySet<string> = new Set(["search", "search:context"]);
 
 export const OBSIDIAN_CLI_TOOL = Object.freeze({
@@ -55,15 +59,19 @@ export function createObsidianCliCall(
   deps: ObsidianCliToolDeps
 ): (input: unknown) => Promise<ObsidianCliToolResult> {
   let lastSearch: Promise<unknown> = Promise.resolve();
+  const unfinishedSearches = new Map<string, Promise<ObsidianCliProcessResult>>();
 
   // Obsidian reads every note for each search that starts before its note cache is full, so searches run at once multiply the wait; one at a time, the first fills the cache for the rest.
-  // A queued search keeps the deadline it arrived with, because the agent's own limit counts from then.
+  // Stopping the CLI leaves Obsidian reading, so a repeated search joins the one still running instead of reading the same notes beside it.
   // https://github.com/logancyang/obsidian-copilot/issues/4905
-  function runSearchInTurn(command: string, args: string[]): Promise<ObsidianCliProcessResult> {
-    const deadline = Date.now() + OBSIDIAN_CLI_TIMEOUT_MS;
-    const search = lastSearch.then(() =>
-      deps.run(command, args, Math.max(1, deadline - Date.now()))
-    );
+  function startOrJoinSearch(command: string, args: string[]): Promise<ObsidianCliProcessResult> {
+    const key = JSON.stringify(args);
+    const unfinished = unfinishedSearches.get(key);
+    if (unfinished) return unfinished;
+    const search = lastSearch
+      .then(() => deps.run(command, args, SEARCH_TIMEOUT_MS))
+      .finally(() => unfinishedSearches.delete(key));
+    unfinishedSearches.set(key, search);
     lastSearch = search.catch(() => undefined);
     return search;
   }
@@ -88,27 +96,44 @@ export function createObsidianCliCall(
     let result: ObsidianCliProcessResult;
     try {
       const vaultArgs = [`vault=${deps.getVaultName()}`, ...args];
-      result = SEARCH_COMMANDS.has(command)
-        ? await runSearchInTurn(command, vaultArgs)
-        : await deps.run(command, vaultArgs);
+      if (SEARCH_COMMANDS.has(command)) {
+        const finished = await resultWithinCallLimit(startOrJoinSearch(command, vaultArgs));
+        if (!finished) return { text: SEARCH_UNFINISHED_TEXT, isError: false };
+        result = finished;
+      } else {
+        result = await deps.run(command, vaultArgs);
+      }
     } catch (error) {
       return { text: `The Obsidian CLI could not run: ${err2String(error)}`, isError: true };
     }
     const output = [result.stdout.trim(), result.stderr.trim()].filter(Boolean).join("\n");
     if (result.ok) return withinBudget(output || "(no output)", false);
     if (result.timedOut) {
-      // Notes a stopped search already read stay cached in Obsidian, so repeating it continues the work instead of failing; any other command could apply a change twice.
+      const timedOut = `"${command}" timed out after ${Math.round(result.durationMs / 1000)}s`;
+      // Obsidian may still finish a command after its CLI is stopped, so repeating one that changes something could apply it twice.
       // https://github.com/logancyang/obsidian-copilot/issues/4905
-      return SEARCH_COMMANDS.has(command)
-        ? { text: SEARCH_UNFINISHED_TEXT, isError: false }
-        : withinBudget(
-            `"${command}" timed out after ${OBSIDIAN_CLI_TIMEOUT_MS / 1000}s and may still be running. Check whether it took effect before retrying.\n\n${output}`.trim(),
-            true
-          );
+      const message = SEARCH_COMMANDS.has(command)
+        ? `${timedOut}.`
+        : `${timedOut} and may still be running. Check whether it took effect before retrying.`;
+      return withinBudget(`${message}\n\n${output}`.trim(), true);
     }
     const status = result.exitCode ?? result.signal ?? result.errorCode;
     return withinBudget(`The Obsidian CLI failed (${String(status)}). ${output}`.trim(), true);
   };
+}
+
+async function resultWithinCallLimit(
+  search: Promise<ObsidianCliProcessResult>
+): Promise<ObsidianCliProcessResult | null> {
+  let timer: number | undefined;
+  const limit = new Promise<null>((resolve) => {
+    timer = window.setTimeout(() => resolve(null), OBSIDIAN_CLI_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([search, limit]);
+  } finally {
+    window.clearTimeout(timer);
+  }
 }
 
 export async function runInRunningObsidian(

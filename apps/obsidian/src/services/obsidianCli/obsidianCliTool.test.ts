@@ -203,14 +203,14 @@ describe("obsidianCliTool", () => {
       beforeEach(() => jest.useFakeTimers());
       afterEach(() => jest.useRealTimers());
 
-      it(`runs searches requested together one at a time, each within 45 s of its own request (${ISSUE_4905})`, async () => {
+      it(`runs searches requested together one at a time (${ISSUE_4905})`, async () => {
         const { call, run, finish } = setupPendingSearches();
 
         const first = call({ args: ["search", "query=one"] });
         const second = call({ args: ["search:context", "query=two"] });
         await jest.advanceTimersByTimeAsync(20_000);
         expect(run.mock.calls).toEqual([
-          ["search", ["vault=My Vault", "search", "query=one"], 45_000],
+          ["search", ["vault=My Vault", "search", "query=one"], 300_000],
         ]);
 
         finish[0](processResult({ stdout: "One.md" }));
@@ -219,7 +219,7 @@ describe("obsidianCliTool", () => {
         expect(run.mock.calls[1]).toEqual([
           "search:context",
           ["vault=My Vault", "search:context", "query=two"],
-          25_000,
+          300_000,
         ]);
 
         finish[1](processResult({ stdout: "Two.md" }));
@@ -240,6 +240,48 @@ describe("obsidianCliTool", () => {
         await expect(second).resolves.toEqual({ text: "Two.md", isError: false });
       });
 
+      it(`answers a search that needs over 45 s as unfinished, and hands its result to the same search asked again instead of starting a second one (${ISSUE_4905})`, async () => {
+        const { call, run, finish } = setupPendingSearches();
+
+        const first = call({ args: ["search", "query=one"] });
+        await jest.advanceTimersByTimeAsync(45_000);
+        await expect(first).resolves.toEqual({
+          text: "No results yet: Obsidian is still reading the vault. Run the same search again to continue.",
+          isError: false,
+        });
+
+        const again = call({ args: ["search", "query=one"] });
+        await jest.advanceTimersByTimeAsync(20_000);
+        finish[0](processResult({ stdout: "One.md" }));
+        await expect(again).resolves.toEqual({ text: "One.md", isError: false });
+        expect(run).toHaveBeenCalledTimes(1);
+      });
+
+      it(`answers a search as unfinished 45 s after it was requested, even while it waits for another (${ISSUE_4905})`, async () => {
+        const { call } = setupPendingSearches();
+
+        void call({ args: ["search", "query=one"] });
+        const waiting = call({ args: ["search", "query=two"] });
+        await jest.advanceTimersByTimeAsync(45_000);
+
+        expect((await waiting).text).toMatch(/^No results yet/);
+      });
+
+      it(`searches afresh when a finished search is asked again (${ISSUE_4905})`, async () => {
+        const { call, run, finish } = setupPendingSearches();
+
+        const first = call({ args: ["search", "query=one"] });
+        await jest.advanceTimersByTimeAsync(0);
+        finish[0](processResult({ stdout: "One.md" }));
+        await first;
+        const again = call({ args: ["search", "query=one"] });
+        await jest.advanceTimersByTimeAsync(0);
+        finish[1](processResult({ stdout: "One.md\nNew.md" }));
+
+        await expect(again).resolves.toEqual({ text: "One.md\nNew.md", isError: false });
+        expect(run).toHaveBeenCalledTimes(2);
+      });
+
       it(`runs other commands without waiting for a search (${ISSUE_4905})`, async () => {
         const { call, run } = setupPendingSearches();
 
@@ -251,21 +293,26 @@ describe("obsidianCliTool", () => {
       });
     });
 
-    it.each(["search", "search:context"])(
-      `reports a %s that needs more time as unfinished rather than failed, and asks for it again (${ISSUE_4905})`,
-      async (command) => {
-        const { call } = setup(processResult({ ok: false, timedOut: true, signal: "SIGTERM" }));
+    it(`reports a search stopped at its 5-minute limit as an error (${ISSUE_4905})`, async () => {
+      const { call } = setup(
+        processResult({ ok: false, timedOut: true, signal: "SIGTERM", durationMs: 300_020 })
+      );
 
-        await expect(call({ args: [command, "query=6747"] })).resolves.toEqual({
-          text: "No results yet: Obsidian is still reading the vault. Run the same search again to continue.",
-          isError: false,
-        });
-      }
-    );
+      await expect(call({ args: ["search", "query=6747"] })).resolves.toEqual({
+        text: '"search" timed out after 300s.',
+        isError: true,
+      });
+    });
 
     it(`runs a timed-out command that may change something only once, and asks the agent to check its effect (${ISSUE_4905})`, async () => {
       const { call, run } = setup(
-        processResult({ ok: false, timedOut: true, signal: "SIGTERM", stdout: "partial" })
+        processResult({
+          ok: false,
+          timedOut: true,
+          signal: "SIGTERM",
+          stdout: "partial",
+          durationMs: 45_030,
+        })
       );
 
       await expect(call({ args: ["eval", "code=reindex()"] })).resolves.toEqual({
