@@ -29,15 +29,18 @@ jest.mock("@/components/ui/ModelSelector", () => ({
 }));
 jest.mock("@/components/chat-components/ContextControl", () => ({
   ContextControl: ({
+    activeNote,
     contextFolders,
     onAddToContext,
     onRemoveFromContext,
   }: {
+    activeNote: { path: string } | null;
     contextFolders: string[];
     onAddToContext: (category: string, data: { path: string }) => void;
     onRemoveFromContext: (category: string, data: string) => void;
   }) => (
     <>
+      <span data-testid="active-note">{activeNote?.path}</span>
       <span data-testid="folder-badges">{contextFolders.join("|")}</span>
       <button type="button" onClick={() => onAddToContext("folders", { path: "Daily" })}>
         add Daily folder
@@ -248,6 +251,58 @@ describe("ChatInput", () => {
       fireEvent.click(screen.getByText("remove Research folder"));
 
       expect(mockEditor.getEditorState().read(() => $getRoot().getTextContent())).toBe(before);
+    });
+
+    describe("active note", () => {
+      let openFile: string;
+      let switchTab: () => void;
+      const active = (isAgentMode: boolean) =>
+        composer("", [], {
+          isAgentMode,
+          includeActiveNote: true,
+          app: {
+            workspace: {
+              getActiveFile: () => new (TFile as unknown as new (path: string) => TFile)(openFile),
+              on: (_event: string, handler: () => void) => {
+                switchTab = handler;
+              },
+              offref: jest.fn(),
+            },
+            vault: { getAbstractFileByPath: () => null },
+            metadataCache: { getFirstLinkpathDest: () => null },
+          } as unknown as ChatInputProps["app"],
+        }).node;
+
+      beforeEach(() => jest.useFakeTimers());
+      afterEach(() => jest.useRealTimers());
+
+      it("offers the open file as the active note of an agent chat whatever its type, because the agent receives it either way (https://github.com/logancyang/obsidian-copilot/issues/4902)", () => {
+        openFile = "paper.tex";
+        render(active(true));
+        expect(screen.getByTestId("active-note").textContent).toBe("paper.tex");
+
+        for (const path of ["Plan.md", "diagram.png"]) {
+          openFile = path;
+          act(() => {
+            switchTab();
+            jest.runAllTimers();
+          });
+          expect(screen.getByTestId("active-note").textContent).toBe(path);
+        }
+      });
+
+      it("offers only a file type Quick Chat can read as its active note (https://github.com/logancyang/obsidian-copilot/issues/4902)", () => {
+        openFile = "paper.tex";
+        render(active(false));
+        expect(screen.getByTestId("active-note").textContent).toBe("");
+
+        openFile = "report.pdf";
+        act(() => {
+          switchTab();
+          jest.runAllTimers();
+        });
+        expect(screen.getByTestId("active-note").textContent).toBe("report.pdf");
+      });
     });
   });
   describe("prependContent()", () => {

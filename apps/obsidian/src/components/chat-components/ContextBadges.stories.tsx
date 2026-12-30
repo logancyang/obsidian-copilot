@@ -193,3 +193,19 @@ export const AttachedFileTypes: StoryObj<Props> = {
     </div>
   ),
 };
+
+export const ActiveFileTypes: StoryObj<Props> = {
+  render: () => (
+    <div className="tw-flex tw-flex-wrap tw-gap-1">
+      {["Research notes.md", "report.pdf", "thesis.tex", "diagram.png"]
+        .map(attachedFile)
+        .map((file) => (
+          <ContextActiveNoteBadge
+            key={file.path}
+            currentActiveFile={file}
+            onRemove={() => undefined}
+          />
+        ))}
+    </div>
+  ),
+};
