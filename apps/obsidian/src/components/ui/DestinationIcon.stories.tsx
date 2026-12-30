@@ -21,6 +21,6 @@ export const Local: StoryObj<DestinationIconProps> = {
 export const CopilotPlusWithoutLicense: StoryObj<DestinationIconProps> = {
   args: {
     destination: { kind: "lock", label: "Brevilabs servers (US)" },
-    note: "Copilot license required",
+    note: "Included with Plus",
   },
 };

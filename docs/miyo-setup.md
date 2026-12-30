@@ -1,10 +1,10 @@
-# Connect Miyo with Obsidian Copilot
+# Connect Miyo
 
-Miyo is the companion app that powers Copilot's search by meaning. It replaces the old index inside the plugin, helping Copilot find relevant notes even when your question uses different words.
+Miyo is the companion app that powers Copilot's search by meaning. It finds relevant notes even when your question uses different words from the note. To learn what Miyo adds to Copilot, see [Miyo: search your notes by meaning](vault-search-and-indexing.md).
 
 This guide connects the Obsidian vault on your computer to Miyo and walks you through your first search. To share one Miyo server across devices, see [remote Miyo setup with Tailscale](miyo-remote-setup.md).
 
-## Before you start
+## Before you connect Miyo
 
 Use desktop Obsidian with Copilot 4.0.8 or newer. Download Miyo for your operating system from [miyo.md](https://www.miyo.md/) and open it. Use Miyo 0.2.27 or newer if you also want live suggestions while typing in Copilot Chat.
 
@@ -26,7 +26,7 @@ The next screen separates on-device connections from remote access. Copilot uses
 
 ## 2. Connect your vault
 
-In Obsidian, open **Settings → Copilot → Miyo** and click **Connect**.
+In Obsidian, open **Settings → Copilot → Miyo**, check that **Local** is selected, and click **Connect**.
 
 If Copilot asks you to register the vault, check that it is the vault you want Miyo to search, then choose **Register & connect**. This adds the vault folder to Miyo and starts indexing its contents.
 
@@ -34,19 +34,25 @@ If Copilot asks you to register the vault, check that it is the vault you want M
 
 If the vault is already registered, Copilot can connect directly. If it cannot find Miyo, make sure the app is running and try the connection again.
 
-**What to look for:** a connected status in Copilot's Miyo settings. A running Miyo app and a registered vault are both needed.
+**What to look for:** **Connected** beside **Local** in Copilot's Miyo settings. A running Miyo app and a registered vault are both needed.
+
+### Miyo connection status and buttons
+
+The badge beside the connection you saved shows **Connected**, **Checking…** or **Offline**. Copilot checks Miyo when a feature needs it and when you open the Miyo settings tab, not in the background.
+
+- **Check connection** checks the saved connection again.
+- **Disconnect** turns Miyo off for Copilot and removes the agents' Miyo search tool.
+- Choosing another connection or editing the server address keeps the current connection running until you click **Connect**.
 
 ### Connecting to a remote server
 
-In **Settings → Copilot → Miyo**, select the remote connection option and enter
-its full HTTP or HTTPS address. Include any path prefix configured by your proxy,
-such as `https://your-server.example/miyo`. Click **Connect**.
+Choose **Remote server** to use Miyo on another computer. You don't need Miyo installed on the device running Copilot, and on a phone or tablet **Remote server** is the only option.
 
-For Tailscale Serve on the Mac running Miyo, you can map that path with
-`tailscale serve --bg --https=443 --set-path=/miyo http://127.0.0.1:8742`.
-Use `https://your-machine.your-tailnet.ts.net/miyo` in Copilot. The device running
-Obsidian must have access to that tailnet. Check the mapping with
-`tailscale serve status`.
+1. In **Settings → Copilot → Miyo**, select **Remote server**.
+2. Enter the full HTTP or HTTPS address in **Server address**, including any path prefix your proxy uses, such as `https://your-server.example/miyo`.
+3. Click **Connect**.
+
+Copilot connects without registering this vault on the server, and it never sends this computer's folder path there. Add the vault in Miyo on the host. To set up a server with Tailscale, follow [Use one Miyo server from several devices](miyo-remote-setup.md).
 
 ## 3. Review which notes are included
 
@@ -59,7 +65,9 @@ To exclude a folder, open its **Folder settings**, choose **Add** under **Indexi
   <a href="https://pub-d0d5db63b5e446cc848d32b65229d622.r2.dev/copilot/2026-09/miyo-folder-exclusions-live-8565a84e34cc.mp4">Watch: Choose a folder to exclude from Miyo indexing</a>
 </video>
 
-Miyo controls which files it indexes. If you used Copilot's older search exclusions, review your choices in Miyo rather than assuming those settings carried over. Keep folders you do not want searched excluded.
+Miyo controls which files it indexes, for every Copilot feature. Keep folders you do not want searched excluded.
+
+When Copilot registers a vault, it starts Miyo's exclusions with the subfolders of Copilot's own folders, except `projects/`, and with the paths Obsidian ignores. Copilot never changes the rules after that. Exclusions name folder paths, so Miyo indexes an excluded folder after you move or rename it. Add a rule for its new path in Miyo.
 
 **What to look for:** your vault is listed and its indexing status has finished. A large vault can take longer on its first scan. Miyo watches registered folders for later changes.
 
@@ -99,15 +107,8 @@ In a recorded example, an agent searched for notes about using several short-liv
 
 The discovered file was a stub, so this example demonstrates finding a file that keyword search missed. It does not measure answer quality or a token-saving percentage.
 
-## If something is missing
+## If Miyo won't connect or misses a note
 
-| What you see                 | What to check                                                                                                  |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Miyo is not connected        | Open Miyo on the same computer, then reconnect from Copilot settings.                                          |
-| Your vault is not registered | Register the current vault. A connected service does not mean every vault has been added.                      |
-| A note is still indexing     | Let Miyo finish processing it, then try again.                                                                 |
-| A note is excluded           | Review its folder rules in Miyo.                                                                               |
-| No relevant result           | Confirm the expected note is indexed and contains useful text. Try describing the idea with more context.      |
-| Registration fails           | Review the error and the folders already registered in Miyo, including naming or overlapping-folder conflicts. |
+Keep Miyo running while you use these features. If Copilot can't connect, a vault or note is missing, or registration fails, see [Miyo is unavailable or search is not running](troubleshooting-and-faq.md#miyo-is-unavailable-or-search-is-not-running).
 
-Keep Miyo running while using these features. Local indexing happens on your computer; when you use a cloud chat model, the context sent to that model follows your chat configuration. Relay is a separate remote-access feature.
+Local indexing happens on your computer. When you use a cloud chat model, the notes a search finds go to that model as context. Relay is a separate remote-access feature. See [What Miyo sends and keeps](vault-search-and-indexing.md#what-miyo-sends-and-keeps).

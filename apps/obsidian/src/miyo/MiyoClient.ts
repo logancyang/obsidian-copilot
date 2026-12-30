@@ -287,11 +287,7 @@ export class MiyoClient {
     const errorPayload = this.parseResponseJson<{ detail?: string }>(response.json, response.text);
     const detail = errorPayload?.detail || response.text || "";
     logWarn(`Miyo add-folder failed (${response.status}): ${detail}`);
-    throw new Error(
-      detail
-        ? `Miyo add-folder failed with status ${response.status}: ${detail}`
-        : `Miyo add-folder failed with status ${response.status}`
-    );
+    throw new MiyoRequestError(response.status, detail);
   }
 
   public async checkFolderRegistration(

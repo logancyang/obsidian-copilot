@@ -94,7 +94,9 @@ export function AgentFacePicker({
                 aria-label={face.alt || face.id}
                 aria-pressed={face.id === selectedPresetId}
                 className={cn(
-                  "clickable-icon tw-size-10 tw-rounded-full tw-bg-transparent tw-p-0.5 tw-shadow-none",
+                  // A theme that sets `contain: content` on buttons clips the selected ring drawn outside the face.
+                  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1169
+                  "clickable-icon tw-size-10 tw-rounded-full tw-bg-transparent tw-p-0.5 tw-shadow-none ![contain:none]",
                   fadedIds.includes(face.id) && "tw-opacity-30"
                 )}
                 onClick={() =>
