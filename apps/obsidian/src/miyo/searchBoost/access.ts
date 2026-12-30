@@ -8,7 +8,8 @@ export const BOOST_KEY = "copilot-search-ai-boost";
 // The dedicated AI boost grant protects scoring even if a different license replaces the one that enabled it.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1143
 export function canBoost(): boolean {
-  return hasVerifiedFeature("search_ai_boost") && shouldUseMiyo(getSettings());
+  const settings = getSettings();
+  return settings.aiBoostSearch && hasVerifiedFeature("search_ai_boost") && shouldUseMiyo(settings);
 }
 
 export function isBoostEnabled(app: App): boolean {

@@ -18,6 +18,7 @@ import {
 } from "@/miyo/CopilotSearchModal";
 import type { CopilotSearchEntry, CopilotSearchType } from "@/miyo/ui/CopilotSearchDialog";
 import { EMPTY_MIYO_NOTE_MATCHES, type NoteMatch } from "@/miyo/searchNotesWithMiyo";
+import { setSettings } from "@/settings/model";
 import { openCopilotSettings } from "@/settings/openSettings";
 import { act, fireEvent, within } from "@testing-library/react";
 import { type App, type Modifier, TFile } from "obsidian";
@@ -823,6 +824,28 @@ describe("CopilotSearchModal", () => {
         expect(shown(modal)).toContain("Launch");
         pickType(modal, "Chats");
         expect(dialog(modal).queryByText(/AI boost/)).toBeNull();
+      });
+      it("shows no AI boost control and never reranks while AI boost search is switched off, even with this device's consent saved (https://github.com/Brevilabs/obsidian-copilot-private/issues/1193)", async () => {
+        const { app } = appWithLeaf();
+        jest.mocked(app.loadLocalStorage).mockReturnValue(true);
+        setSettings({ aiBoostSearch: false });
+        try {
+          const booster = idleBooster();
+          const modal = openModal(
+            jest.fn().mockResolvedValue([match("Launch.md")]),
+            booster,
+            app,
+            [],
+            homeWith()
+          );
+          pickType(modal, "Notes");
+          await searchAndWait(modal, "launch");
+          expect(shown(modal)).toEqual(["Launch"]);
+          expect(dialog(modal).queryByText(/AI boost/)).toBeNull();
+          expect(booster.rerank).not.toHaveBeenCalled();
+        } finally {
+          setSettings({ aiBoostSearch: true });
+        }
       });
       it("checks access before choosing the upgrade dialog and never enables on denial (https://github.com/Brevilabs/obsidian-copilot-private/issues/1143)", async () => {
         const { app } = appWithLeaf();

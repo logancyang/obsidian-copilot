@@ -1289,11 +1289,36 @@ describe("isCopilotToolOn()", () => {
     }
   );
 
-  it("https://github.com/Brevilabs/obsidian-copilot-private/issues/746 offers the OpenArtifacts tools to every user", () => {
-    expect(
-      isCopilotToolOn("openartifacts_publish", off({ plusLicenseKey: "" }), noExcalidraw)
-    ).toBe(true);
-  });
+  it.each([
+    [
+      "a licensed user with the switch on",
+      { isPaidUser: true, plusLicenseKey: "k", openArtifacts: true },
+      true,
+    ],
+    [
+      "a licensed user with the switch off",
+      { isPaidUser: true, plusLicenseKey: "k", openArtifacts: false },
+      false,
+    ],
+    [
+      "a free user with the switch on",
+      { isPaidUser: false, plusLicenseKey: "", openArtifacts: true },
+      false,
+    ],
+  ])(
+    "https://github.com/Brevilabs/obsidian-copilot-private/issues/1193 offers the five OpenArtifacts tools to %s accordingly",
+    (_state, update, on) => {
+      for (const name of [
+        "openartifacts_publish",
+        "openartifacts_share",
+        "openartifacts_open",
+        "openartifacts_comments",
+        "openartifacts_unpublish",
+      ]) {
+        expect(isCopilotToolOn(name, off(update), noExcalidraw)).toBe(on);
+      }
+    }
+  );
 
   it.each([
     ["on", true],

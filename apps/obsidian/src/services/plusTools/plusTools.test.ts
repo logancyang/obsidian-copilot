@@ -3,6 +3,7 @@ import {
   COPILOT_WEB_FETCH_TOOL_NAME,
   COPILOT_WEB_SEARCH_TOOL_NAME,
   createPlusTools,
+  isPlusSwitchOn,
   isPlusTool,
   isPlusToolOn,
   plusToolsChanged,
@@ -13,6 +14,7 @@ import {
 } from "@/services/plusTools/plusTools";
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1191";
+const OPENARTIFACTS_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1193";
 const TOOL_NAMES: PlusToolName[] = [
   COPILOT_WEB_SEARCH_TOOL_NAME,
   COPILOT_WEB_FETCH_TOOL_NAME,
@@ -27,6 +29,7 @@ function settings(update: Partial<CopilotSettings> = {}): CopilotSettings {
     premiumWebSearch: true,
     youtubeTranscripts: true,
     xPosts: true,
+    openArtifacts: true,
     ...update,
   } as CopilotSettings;
 }
@@ -101,11 +104,21 @@ describe("plusTools", () => {
     });
   });
 
+  describe("isPlusSwitchOn()", () => {
+    it(`turns a Plus switch on only for a licensed user whose switch is on ${OPENARTIFACTS_ISSUE}`, () => {
+      expect(isPlusSwitchOn("openArtifacts", settings())).toBe(true);
+      expect(isPlusSwitchOn("openArtifacts", settings({ openArtifacts: false }))).toBe(false);
+      expect(isPlusSwitchOn("openArtifacts", settings({ isPaidUser: false }))).toBe(false);
+      expect(isPlusSwitchOn("openArtifacts", settings({ plusLicenseKey: "" }))).toBe(false);
+    });
+  });
+
   describe("plusToolsChanged()", () => {
     it.each([
       ["premium web search is switched off", { premiumWebSearch: false }],
       ["YouTube is switched off", { youtubeTranscripts: false }],
       ["X is switched off", { xPosts: false }],
+      [`OpenArtifacts is switched off ${OPENARTIFACTS_ISSUE}`, { openArtifacts: false }],
       ["the license turns inactive", { isPaidUser: false }],
       ["the license key is removed", { plusLicenseKey: "" }],
     ])(`reports a change in the offered Plus tools when %s ${ISSUE}`, (_change, update) => {

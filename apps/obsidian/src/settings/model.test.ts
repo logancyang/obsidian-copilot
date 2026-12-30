@@ -654,6 +654,18 @@ describe("model", () => {
       ).toBe(false);
     });
 
+    it.each(["openArtifacts", "aiBoostSearch"] as const)(
+      "turns %s on for settings written before the switch existed, and keeps a saved choice to turn it off (https://github.com/Brevilabs/obsidian-copilot-private/issues/1193)",
+      (key) => {
+        const withoutField = { ...DEFAULT_SETTINGS } as unknown as Record<string, unknown>;
+        delete withoutField[key];
+
+        expect(sanitizeSettings(withoutField as unknown as CopilotSettings)[key]).toBe(true);
+        expect(sanitizeSettings({ ...DEFAULT_SETTINGS, [key]: false })[key]).toBe(false);
+        expect(sanitizeSettings({ ...DEFAULT_SETTINGS, [key]: "no" })[key]).toBe(true);
+      }
+    );
+
     it("shows the chat tabs onboarding for settings written before the field existed, and keeps it seen once seen (https://github.com/Brevilabs/obsidian-copilot-private/issues/1164)", () => {
       const withoutField = { ...DEFAULT_SETTINGS } as unknown as Record<string, unknown>;
       delete withoutField.chatTabsOnboardingSeen;

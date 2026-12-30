@@ -13,6 +13,7 @@ import {
   type CopilotSearchType,
 } from "@/miyo/ui/CopilotSearchDialog";
 import { renderCopilotSearchPreview } from "@/miyo/copilotSearchPreview";
+import { getSettings } from "@/settings/model";
 import { openCopilotSettings } from "@/settings/openSettings";
 import { EMPTY_MIYO_NOTE_MATCHES, type NoteMatch } from "@/miyo/searchNotesWithMiyo";
 import { formatCompactRelativeTime } from "@/utils/formatRelativeTime";
@@ -335,7 +336,7 @@ export class CopilotSearchModal extends Modal {
         query: this.query,
         onSetUpMiyo: this.noteSearch.booster ? undefined : (event) => this.openMiyoSettings(event),
         boost:
-          this.noteSearch.booster && this.searchesNotes
+          this.noteSearch.booster && this.searchesNotes && getSettings().aiBoostSearch
             ? { enabled: isBoostEnabled(this.app), onClick: () => this.toggleBoost() }
             : undefined,
         placeholder: this.home
