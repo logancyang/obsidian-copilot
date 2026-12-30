@@ -28,7 +28,7 @@ describe("AdvancedSettings", () => {
       expect(settingsStore.get(settingsAtom).enableTabManagement).toBe(true);
     });
 
-    it("lets a paid Copilot Plus user turn on flagging chats waiting on them, which starts off and is tagged Plus required (https://github.com/Brevilabs/obsidian-copilot-private/issues/1187)", () => {
+    it("lets a paid Copilot Plus user turn off flagging chats waiting on them, which starts on and is tagged Plus required (https://github.com/Brevilabs/obsidian-copilot-private/issues/1187)", () => {
       setSettings({ ...DEFAULT_SETTINGS, isPaidUser: true });
       render(<AdvancedSettings />);
 
@@ -39,14 +39,14 @@ describe("AdvancedSettings", () => {
           /needs your attention, based on whether its last reply asks you something/
         )
       ).not.toBeNull();
-      expect(settingsStore.get(settingsAtom).flagChatsWaitingOnYou).toBe(false);
+      expect(within(row).getByRole("switch").getAttribute("aria-checked")).toBe("true");
       fireEvent.click(within(row).getByRole("switch"));
 
-      expect(settingsStore.get(settingsAtom).flagChatsWaitingOnYou).toBe(true);
+      expect(settingsStore.get(settingsAtom).flagChatsWaitingOnYou).toBe(false);
     });
 
     it("shows flagging chats waiting on you turned off and unavailable to a user without a paid Copilot Plus license (https://github.com/Brevilabs/obsidian-copilot-private/issues/1187)", () => {
-      setSettings({ ...DEFAULT_SETTINGS, flagChatsWaitingOnYou: true });
+      setSettings(DEFAULT_SETTINGS);
       render(<AdvancedSettings />);
 
       const row = screen.getByText("Flag chats waiting on you").closest<HTMLElement>(".tw-py-4")!;
