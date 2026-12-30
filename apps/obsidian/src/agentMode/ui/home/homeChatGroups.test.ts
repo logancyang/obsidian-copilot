@@ -3,6 +3,7 @@ import {
   chatLastMessageAt,
   groupHomeChats,
   homeChatStatus,
+  isUnread,
   isWaitingOnYou,
   needsYou,
   type LiveChatIds,
@@ -62,6 +63,19 @@ describe("homeChatGroups", () => {
       const item = chat("a", { attention: "waiting" });
 
       expect(homeChatStatus(item, live({ running: new Set(["a"]) }))).toBe("running");
+    });
+  });
+
+  describe("isUnread()", () => {
+    it(`says a chat with an unread reply, a flag on its live chat, or an unseen request is unread (${ISSUE_1187})`, () => {
+      expect(isUnread(chat("a", { unread: true }), live())).toBe(true);
+      expect(isUnread(chat("a", { needsAttention: true }), live())).toBe(true);
+      expect(isUnread(chat("a"), live({ attention: new Set(["a"]) }))).toBe(true);
+    });
+
+    it(`says a read chat is not unread, even when its last reply waits on the user (${ISSUE_1187})`, () => {
+      expect(isUnread(chat("a"), live())).toBe(false);
+      expect(isUnread(chat("a", { attention: "waiting" }), live())).toBe(false);
     });
   });
 
