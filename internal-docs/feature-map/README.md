@@ -16,6 +16,7 @@ The map holds what has been mapped so far, not everything the product does. An e
 
 The feature file a change touches defines its coverage set. Also drive every journey in [`multi-surface-journeys.md`](multi-surface-journeys.md) whose `Touches:` line names a feature the change affects.
 
+- Walk the entries as the base branch has them, per [`FEATURE_MAP_GUIDE.md`](../FEATURE_MAP_GUIDE.md), "Testing a change against the map".
 - Exercise every entry point and every path the change can affect.
 - Record the action and the resulting screen, not only the final one.
 - A chat's agent is running when `More actions` on its row offers `Shut down`.

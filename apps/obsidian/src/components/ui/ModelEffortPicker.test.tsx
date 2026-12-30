@@ -69,7 +69,7 @@ describe("ModelEffortPicker", () => {
                   provider: "copilot-plus",
                   enabled: true,
                   _needsLicense: true,
-                  _disabledReason: "Copilot license required",
+                  _disabledReason: "Included with Plus",
                 },
               ],
               value: "model|agent",
@@ -114,9 +114,7 @@ describe("ModelEffortPicker", () => {
         }
         const target =
           action === "icon"
-            ? within(link)
-                .getByText("Copilot license required")
-                .parentElement!.querySelector("svg")!
+            ? within(link).getByText("Included with Plus").parentElement!.querySelector("svg")!
             : link;
         const click =
           action === "middle-click"

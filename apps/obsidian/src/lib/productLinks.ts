@@ -11,7 +11,6 @@ export type ProductUtmMedium =
   | "settings"
   | "license_settings"
   | "usage_footer"
-  | "pairing"
   | "miyo_settings"
   | "miyo_note_search_dialog"
   | "connection"

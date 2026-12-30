@@ -20,7 +20,7 @@ The `<service> tools` page in Copilot settings: what agents can do with one conn
 - Names: on Notion's tools, a tool reads `Search`, not `Notion search`, with a one-line description.
 - Show more: find a tool whose description runs past two lines. It ends at two lines with `Show more`; choosing it shows the rest.
 - Search: open a service with more than 8 tools and type "comment". Only tools whose name or description mentions comments stay. Type text that matches nothing: `No tools match "<query>"` shows.
-- Couldn't reach: with the service's server down, open its tools page or choose `Try again` on its row. The page reads `Couldn't reach <service>`; `Try again` is disabled until the check ends, and the tools show once the service answers.
+- Couldn't reach: open a connected service's tools page, take its server down, and ask the agent in a chat to use the service. The open page switches to `Couldn't reach <service>`; `Try again` is disabled until the check ends, and the tools show once the service answers.
 - Back: choose `Back`. The [Connectors tab](connectors-tab.md) shows again.
 
 ## Gotchas

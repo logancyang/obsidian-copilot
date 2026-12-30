@@ -109,7 +109,7 @@ export const LockedCopilotCatalog: StoryObj<ModelEnableListProps> = {
         label: "Copilot",
         badge: "privacy",
         destination: { kind: "lock", label: "Brevilabs servers (US)" },
-        destinationNote: "Copilot license required",
+        destinationNote: "Included with Plus",
         highlight: true,
         rows: [
           {

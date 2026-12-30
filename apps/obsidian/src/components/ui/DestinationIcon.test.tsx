@@ -9,9 +9,9 @@ describe("DestinationIcon", () => {
       const { rerender } = render(<DestinationIcon destination={lock} />);
       expect(screen.getByText("Sends requests to: Brevilabs servers (US)")).toBeTruthy();
 
-      rerender(<DestinationIcon destination={lock} note="Copilot license required" />);
+      rerender(<DestinationIcon destination={lock} note="Included with Plus" />);
       expect(
-        screen.getByText("Sends requests to: Brevilabs servers (US) Copilot license required", {
+        screen.getByText("Sends requests to: Brevilabs servers (US) Included with Plus", {
           normalizer: (text) => text.replace(/\s+/g, " "),
         })
       ).toBeTruthy();

@@ -1,84 +1,107 @@
-# Getting Started with Copilot V4
+# Get started with your own API key or subscription
 
-Copilot V4 is built around **Copilot Chat**, a desktop workspace where OpenCode, Claude Code, or Codex can read your vault, use tools, and complete multi-step work with the permissions you choose.
+In a few minutes you'll be asking Copilot about your notes with a model you bring: an API key from a provider such as OpenAI, Anthropic or OpenRouter, or a model running on your computer with Ollama or LM Studio. Usage and billing stay with your provider. You need Obsidian on desktop.
 
-Copilot Chat is available in Obsidian on desktop. Quick Chat, Copilot Commands, and Quick Ask remain available for shorter tasks and on mobile.
+Have a Copilot Plus license? Follow [Get started with Copilot Plus](plus-getting-started.md) instead. It needs no API key.
 
-## Install Copilot
+Already use Claude Code, or have a Codex or ChatGPT plan? Do step 1, then [use Claude Code or Codex instead](#use-claude-code-or-codex-instead).
 
-1. Open **Obsidian Settings → Community plugins**.
-2. Select **Browse**, search for **Copilot**, and install it.
-3. Enable Copilot. The Copilot Chat icon appears in the left ribbon on desktop.
+On Windows, also see [Set up agents on Windows](agent-mode-windows-setup.md).
 
-## Set Up Your First Agent
+## 1. Install Copilot
 
-Open **Settings → Copilot → Basic** and find **Agents**. For most people, the quickest path is the managed OpenCode setup.
+1. Open **Obsidian Settings → Community plugins** and click **Browse**.
+2. Search for **Copilot**, then click **Install** and **Enable**.
 
-### Recommended: Download OpenCode
+## 2. Set up OpenCode
 
-1. Select the **OpenCode** tab under **Agents**.
-2. Open **Configure**, choose **Managed by Copilot**, then click **Download & install**. Copilot downloads the `opencode` binary and manages it for you.
-3. Choose how OpenCode gets models:
-   - **Copilot-hosted models:** enter an eligible license under **Copilot license** on the Basic tab. Eligible hosted models then appear in OpenCode and Quick Chat.
-   - **Bring your own key:** open the **BYOK** tab, select **Add a provider**, enter your provider details, and choose models. Copilot stores the key in this device's Obsidian Keychain and enables the selected models for OpenCode and Quick Chat.
-4. Return to **Basic → Agents → OpenCode** and choose the default model for new chats.
+OpenCode is the agent that works in your vault with the model you bring.
 
-Already have the `opencode` binary? Open **Configure**, choose **My own installation**, then select **Auto-detect** or enter its absolute path and click **Apply**.
+1. Close Settings and click **Open Copilot Chat** in the left ribbon. If the panel stays closed, click it again.
 
-### Alternative: Link Claude Code
+![The Open Copilot Chat icon in the left ribbon](https://images.brevilabs.com/newsletters/copilot-docs/plus-getting-started/open-copilot-a0290c6f.png)
 
-If Claude Code is already installed, Copilot checks its common install locations automatically and marks **Claude** as installed. If it is not found:
+2. Under **Select your agent**, choose **OpenCode** and click **Configure**.
 
-1. Open **Basic → Agents → Claude → Configure**.
-2. Select **Auto-detect**, or enter the path to the `claude` binary.
-3. Sign in when prompted.
+![Select your agent with OpenCode picked and the Configure button](https://images.brevilabs.com/newsletters/copilot-docs/plus-getting-started/select-opencode-81a4bbee.png)
 
-Claude uses the account held by the Claude Code CLI. You do not paste that account's key into Copilot.
+3. Keep **Managed by Copilot** and click **Download & install**. You don't need npm, Node or any other tool.
 
-### Alternative: Link Codex
+![Configure OpenCode with Managed by Copilot selected and the Download & install button](https://images.brevilabs.com/newsletters/copilot-docs/plus-getting-started/install-opencode-c3f77239.png)
 
-Copilot connects to Codex through the `codex-acp` adapter, which includes a compatible Codex CLI:
+4. When it says **Ready**, click **Done**. If you see **OpenCode ran into a problem**, click **Retry**.
 
-1. Open **Basic → Agents → Codex → Configure** and choose **Download & install** under **Managed by Copilot**. Copilot installs the adapter version tested with that plugin release with its bundled runtime. You do not need Node.js or npm.
-2. Click **Sign in**, complete authentication in your browser, and return to Obsidian. If the browser does not open, click **Open sign-in page**. You can cancel or retry sign-in.
-3. To use your own adapter instead, choose **My own installation**, then use **Auto-detect** or enter its path. Copilot never updates a custom binary.
+## 3. Give OpenCode a model
 
-If your adapter is below the supported minimum, open **Configure** in Settings to manage the installation. Copilot Chat also offers **Update**, with shared progress and errors. You can also choose **Sign in to Codex** on the chat's status card. For terminal login, run your configured adapter with `cli login` using the same `CODEX_HOME` as Copilot.
+Add your API key or your local model on the **BYOK** tab. Copilot turns on its models for OpenCode and Quick Chat.
 
-For manual installations, Copilot requires a supported `@agentclientprotocol/codex-acp` adapter and checks compatibility in **Configure**. See [Codex installation details](agent-mode-and-tools.md#codex). Codex uses the login stored by the bundled Codex CLI; there is no Codex key to paste into Copilot.
+### Your API key
 
-## Start Your First Chat
+1. Open **Settings → Copilot → BYOK** and click **Add a provider**.
 
-1. Click the **Open Copilot Chat** ribbon icon, or run **Open Copilot Chat window** from the command palette.
-2. If **Select your agent** appears, choose an **Installed** agent and select **Start chat**. When the default backend is already ready, Copilot opens its chat automatically.
-3. Pick a model and permission setting beside the message box, then describe the outcome you want.
+![The Add a provider dialog with Recommended providers, Ollama and LM Studio under Self-host, and Add a custom provider](https://images.brevilabs.com/newsletters/copilot-docs/getting-started/add-provider-952c32da.png)
 
-Try a concrete first request such as: “Review the unfinished tasks in this vault and make a short plan.” With **Default** selected, the chat shows its work and asks before actions that need your approval.
+2. Choose your provider under **Recommended**, or search for it by name.
+3. Paste your key under **API key**. To check it, click **Test**.
+4. Tick the models you want. If a model isn't listed, type its ID under **Model ID** and click **Add**.
+5. Click **Save**.
 
-## Projects, Skills, and Commands
+### A model on your computer
 
-### Keep Work Focused with Projects
+1. Start Ollama or LM Studio and download a model there.
+2. Open **Settings → Copilot → BYOK** and click **Add a provider**.
+3. Under **Self-host**, choose **Ollama** or **LM Studio**. Copilot fills in the **Base URL**, and you don't need an API key.
+4. Tick the models you want, then click **Save**.
 
-From the Copilot Chat home screen, choose **No project** or the current project name above the input, then **New project**. A project keeps its own instructions, reusable context, and chat history, so work for one client or topic stays together. See [Projects](projects.md) for supported context sources and setup.
+To use another compatible server, choose **Add a custom provider** and enter its **Base URL** and model ID. See [Local and custom endpoints](llm-providers.md#local-and-custom-endpoints) for more.
 
-### Share Skills Across Agents
+### Choose a default model
 
-Skills are reusable instruction packets for jobs such as reviewing a change or drafting a release note. Open **Settings → Copilot → Skills** to see skills from Copilot's shared skills folder and the native OpenCode, Claude, and Codex skill folders. Enable each skill for the agents that should use it; Copilot links shared skills into the right agent folders for you.
+1. Open **Settings → Copilot → Basic → Agents** and open the **OpenCode** tab.
+2. Choose one of your models under **Default model**.
 
-Type `/` in Copilot Chat to choose an available skill. Copilot also includes skills for Obsidian Markdown, Bases, and Canvas. Learn more in [Skills across agents](agent-mode-and-tools.md#skills-across-agents).
+## 4. Send your first message
 
-### Reuse Copilot Commands
+1. Close Settings and click **Open Copilot Chat** in the left ribbon.
+2. If **Select your agent** appears, choose the **Installed** agent you set up and click **Start chat**.
+3. Check that the model under the message box is the one you chose.
+4. Type a request and press **Enter**. For example: "Review the unfinished tasks in this vault and make a short plan."
 
-Create preset prompts under **Settings → Copilot → Command**. Run them from the command palette, the editor's **Copilot** menu, or by typing `/` in Copilot Chat. See [Copilot Commands and Quick Ask](custom-commands.md).
+With **Safe** selected beside the message box, the agent asks before it changes anything.
 
-### Ask Without Leaving the Editor
+A few more to try:
 
-Run **Quick Ask** from the command palette, or assign it a hotkey under **Obsidian Settings → Hotkeys**. It opens a small prompt beside your cursor or selection for quick rewrites, explanations, and follow-up questions. Quick Ask uses your Quick Chat model, so set up a Copilot-hosted or BYOK model first.
+- "Turn this note into a checklist."
+- "Which notes mention this client? Link them here."
 
-## Next Steps
+## Use Claude Code or Codex instead
 
-- [Copilot Chat](agent-mode-and-tools.md): agents, permissions, context, models, and skills
-- [Projects](projects.md): focused agent workspaces
-- [Copilot Commands and Quick Ask](custom-commands.md): reusable prompts and in-editor help
-- [Model Sources and BYOK](llm-providers.md): BYOK setup for OpenCode and Quick Chat
-- [Copilot Settings](settings.md): every settings tab explained
+Claude and Codex use the account you already pay for, with its own models and limits. An API key on the **BYOK** tab doesn't sign you in to either one.
+
+### Claude
+
+You need Claude Code 2.1.281 or newer on your computer.
+
+1. Click **Open Copilot Chat** in the left ribbon. Under **Select your agent**, choose **Claude** and click **Configure**. If Claude already shows **Installed**, it's ready: click **Start chat** instead.
+2. Click **Auto-detect**, or enter the path to `claude` and click **Apply**. If Claude Code is missing, run the install command shown there first.
+3. If you're signed out, click **Sign in with your browser**.
+
+Then [send your first message](#4-send-your-first-message). Details are in [Claude](agents.md#claude).
+
+### Codex
+
+Codex works with your Codex or ChatGPT account.
+
+1. Click **Open Copilot Chat** in the left ribbon. Under **Select your agent**, choose **Codex** and click **Configure**.
+2. Under **Managed by Copilot**, click **Download & install**.
+3. Click **Sign in with your browser** and finish there.
+
+Then [send your first message](#4-send-your-first-message). Details are in [Codex](agents.md#codex).
+
+## Next steps
+
+- [Copilot Chat](agent-mode-and-tools.md): what an agent can do in your vault
+- [API keys and local models](llm-providers.md): change providers, add models, and fix connection problems
+- [Projects](projects.md): keep one topic's instructions, files and chats together
+- [Skills](skills.md): teach every agent the same workflow
+- [Quick Chat](chat-interface.md): short questions, also on mobile
