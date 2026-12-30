@@ -51,6 +51,7 @@ import {
   DESKTOP_VIEW_TYPES,
   EVENT_NAMES,
   PLAN_PREVIEW_VIEW_TYPE,
+  MIYO_MAP_VIEWTYPE,
   RELEVANT_NOTES_VIEWTYPE,
   SHARED_VIEW_TYPES,
   TURN_DIFF_VIEW_TYPE,
@@ -81,6 +82,7 @@ import {
   readStoredSettings,
   resetPersistenceState,
 } from "@/services/settingsPersistence";
+import { MiyoMapView } from "@/miyo/MiyoMapView";
 import { watchMiyoFolderName } from "@/miyo/miyoUtils";
 import type { CopilotSearchHome } from "@/miyo/CopilotSearchModal";
 import { openCopilotSearch } from "@/miyo/openCopilotSearch";
@@ -553,6 +555,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
       RELEVANT_NOTES_VIEWTYPE,
       (leaf) => new RelevantNotesView(leaf, (note) => void this.addNoteToActiveChat(note))
     );
+    this.startedViewCreators.set(MIYO_MAP_VIEWTYPE, (leaf) => new MiyoMapView(leaf));
     if (this.CopilotAgentView && this.PlanPreviewView && this.TurnDiffView && homeFeatures) {
       const AgentView = this.CopilotAgentView;
       const features = homeFeatures;
@@ -574,6 +577,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
       agentReady ? "Open Copilot Chat" : "Open Copilot Quick Chat",
       () => (this.canUseAgentView() ? this.activateAgentView() : this.activateView())
     );
+    this.addRibbonIcon("map", "Open Miyo Map", () => void this.openMiyoMap());
 
     const publishFile = (file: TFile): void => {
       void openArtifactsPublisher
@@ -1097,6 +1101,18 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
     const leaf = await this.openOrRevealView(RELEVANT_NOTES_VIEWTYPE);
     if (leaf) this.app.workspace.setActiveLeaf(leaf, { focus: true });
     return leaf;
+  }
+
+  async openMiyoMap(): Promise<void> {
+    const { workspace } = this.app;
+    let leaf = workspace.getLeavesOfType(MIYO_MAP_VIEWTYPE)[0];
+    // A second Map tab would ask Miyo twice and lose the place the user zoomed to, so an open one is brought forward.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1104
+    if (!leaf) {
+      leaf = workspace.getLeaf("tab");
+      await leaf.setViewState({ type: MIYO_MAP_VIEWTYPE, active: true });
+    }
+    workspace.revealLeaf(leaf);
   }
 
   async addNoteToActiveChat(note: TFile): Promise<void> {
