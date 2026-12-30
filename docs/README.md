@@ -12,6 +12,11 @@ style links to `/getting-started/`. Slugs are the source filenames, so every gui
 had on the previous site minus its `/docs` prefix. Only the Markdown files directly next to this
 README are published; `README.md`, `plans/`, and the non-Markdown installers stay excluded.
 
+The build also writes [`llms.txt`](https://llmstxt.org/), `llms-full.txt` and `llms-small.txt` to
+`dist/` with [`starlight-llms-txt`](https://github.com/delucis/starlight-llms-txt), so AI assistants
+can read the guides as plain Markdown. Its options sit in the `plugins` list in `astro.config.mjs`.
+`llms-small.txt` leaves out the Miyo API reference, and `llms-full.txt` puts it last.
+
 ## Building
 
 Astro 7 requires Node 22.12 or newer, which is ahead of what the plugin build uses. The `.nvmrc`

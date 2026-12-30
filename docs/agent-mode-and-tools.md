@@ -1,182 +1,91 @@
 # Copilot Chat
 
-Copilot Chat is the default Copilot experience on desktop. It gives an AI agent a working view of your vault so it can answer questions, use tools, and make permissioned changes while you follow the work in chat.
+Copilot Chat is where an AI agent works in your vault with you. It reads your notes, uses tools and changes files with your permission, and you can follow each step. It runs on desktop.
 
-The chat follows a growing response until you scroll up to read earlier messages. Select the round down-arrow near the bottom of the chat, or scroll to the end, to follow new output again.
+New here? Start with [Get started with Copilot Plus](plus-getting-started.md) if you have a license, or [Get started with your own API key or subscription](getting-started.md).
 
-Quick Chat remains available for lightweight conversation and is the main chat experience on mobile. For multi-step work, Projects, Skills, or file changes, start with Copilot Chat.
+## Copilot Chat or Quick Chat?
 
-Your sent messages display Markdown formatting, including headings, lists, code blocks, links, and image embeds. Copy and Edit keep the original Markdown text. Links and image embeds in saved chats resolve from the conversation note, even when another note is open.
+|                                                | Copilot Chat                                             | Quick Chat                                                                               |
+| ---------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| **Best for**                                   | Work with several steps, or work that changes your notes | A quick question or rewrite                                                              |
+| **Who answers**                                | An agent: OpenCode, Claude or Codex                      | A chat model                                                                             |
+| **Can change your notes**                      | Yes, with your approval                                  | Only in **Copilot Plus** mode, and you review each edit first                            |
+| **Teammates, projects, skills and connectors** | Yes                                                      | No                                                                                       |
+| **Works on**                                   | Desktop                                                  | Desktop and mobile                                                                       |
+| **Open it with**                               | The Copilot icon in the ribbon                           | **Open Copilot Quick Chat window** in the command palette, or the Copilot icon on mobile |
 
-Selecting a note in a chat, such as a file on a tool card, a drawing on a Copilot card, a link in a reply, or **Open note** in a change review, switches to the tab where that note is already open, including one in a popout window. A new tab opens only when the note isn't open. To open another tab anyway, Cmd-click (Ctrl-click on Windows and Linux) or middle-click it.
+Not sure? Use Copilot Chat on desktop and [Quick Chat](chat-interface.md) on mobile.
 
 ## Choose an agent
 
-Open [**Settings → Copilot → Basic → Agents**](settings.md#basic). Configure at least one agent, then choose the **Default agent** for new chats.
+OpenCode, Claude or Codex does the work. OpenCode is the best start for most people. [Set up your agents](agents.md) covers each one.
 
-| Agent        | Best starting point                             | Where model access comes from                                              |
-| ------------ | ----------------------------------------------- | -------------------------------------------------------------------------- |
-| **OpenCode** | Recommended for most people                     | Copilot-hosted models, your API providers, or local OpenAI-compatible APIs |
-| **Claude**   | You already use Claude Code                     | Your Claude Code installation and Anthropic account                        |
-| **Codex**    | You already use the Codex CLI and Codex account | Your Codex CLI login through the `codex-acp` adapter                       |
+## Start a chat
 
-For OpenCode and Codex, **Managed by Copilot** uses the version Copilot tests. **My own installation** remains available, but other versions may not work correctly with Copilot. The Configure dialog reminds you of this when you choose your own installation.
+1. Click the **Open Copilot Chat** ribbon icon, or run **Open Copilot Chat window** from the command palette. Copilot Chat opens in the right sidebar, or comes into view if it is already open.
+2. To ask about the note you're reading, click the Copilot icon beside the note's view controls instead. The note is attached to your next message.
+3. Type your message. Type `@` to add context or `/` for skills and commands.
+4. Press Enter to send, or the key you chose under **Send shortcut**.
 
-A one-agent chat can work without a Copilot license when you bring your own model access. An eligible paid plan adds Copilot-hosted models and cloud-backed features. [Compare Copilot plans](copilot-plus-and-self-host.md).
+If your default agent can't start, Copilot opens **Select your agent**. See [Copilot Chat opens Select your agent](troubleshooting-and-faq.md#copilot-chat-opens-select-your-agent).
 
-### OpenCode
+When a new Copilot release is out, a card on the Copilot Chat home offers **See what’s new**, with the notes for every stable release since yours, newest first, up to ten.
 
-OpenCode is the most flexible choice because it can use Copilot-hosted, BYOK, and local models.
-
-1. In the **OpenCode** tab, open **Configure**, choose **Managed by Copilot**, then click **Download & install**. Progress shows elapsed time while connecting, downloaded bytes during transfer, then extraction, verification, and activation.
-2. If you already installed it, choose **My own installation** in **Configure**, then select **Auto-detect** or enter the absolute path and click **Apply**.
-3. Enable the models you want to see and choose a **Default model**.
-
-Managed installs download and verify a pinned OpenCode release directly. You do not need to install npm, Bun, Node, or a separate archive tool. Copilot accepts your own OpenCode 2.0.21 or newer binary.
-
-If OpenCode's internal service stops responding, Copilot refreshes it. The failed turn explains the problem; send the message again when the agent is ready. If OpenCode cannot reopen the conversation, Copilot starts a new chat. If the service fails before it answers any chat, Copilot stops retrying and shows the error; check the Copilot log for the cause.
-
-There are three ways to provide model access:
-
-- **Copilot-hosted:** add your license under **Basic → Copilot license**. Models included with your plan appear automatically.
-- **Your API key:** open [**Settings → Copilot → BYOK**](settings.md#byok), add a provider, and configure its models. Copilot stores supported secrets in the Obsidian Keychain.
-- **Local:** add an OpenAI-compatible endpoint from software such as Ollama or LM Studio under **BYOK**.
-
-### Claude
-
-The Claude backend runs through Claude Code on your computer:
-
-1. Open **Basic → Agents → Claude → Configure**.
-2. Select **Auto-detect**, or enter the absolute path to the `claude` executable.
-3. Select **Sign in** if Claude Code is not already authenticated, then finish in your browser. If the page does not open, select **Open sign-in page**. You can cancel and try again.
-4. Enable the models you want and choose a default.
-
-Claude Code stores the credentials on your computer. Copilot checks its sign-in status when the login finishes. To run the login command yourself, use **Sign in using a terminal instead**.
-
-Claude models and billing come from your Claude Code account. Models added under **BYOK** do not join the Claude model list.
-
-Claude Code saves what it learns about you and your vault in memory files outside the vault and reads them in later chats. **Auto memory** in Claude's settings tab is **Default**, which follows your Claude Code setting. Choose **On** or **Off** to override it for this vault's new chats. Once Claude has saved memory for the vault, select **Open** under **Memory files** to review it. Deleting a chat doesn't remove what Claude saved from it.
-
-To let Claude use Chrome, install the [Claude in Chrome](https://claude.com/chrome) extension and connect it to Claude Code, then turn on **Claude in Chrome** in Claude's settings tab. New chats can open tabs, read pages, and click or type in Chrome. Browser actions ask for approval like any other tool.
-
-### Codex
-
-The Codex backend uses `@agentclientprotocol/codex-acp`, which includes a compatible Codex CLI:
-
-Managed Codex downloads use the adapter version pinned by Copilot. Copilot uses the system `tar -xf` command to unpack the runtime on all supported desktop platforms:
-
-| Platform | Download format | Extraction                                                         |
-| -------- | --------------- | ------------------------------------------------------------------ |
-| Linux    | `.tar.gz`       | System `tar`, compatible with GNU tar.                             |
-| macOS    | `.zip`          | Built-in `tar`, which uses bsdtar and supports ZIP extraction.     |
-| Windows  | `.zip`          | Built-in `tar.exe`, which uses bsdtar and supports ZIP extraction. |
-
-The archive format and extraction command are separate: bsdtar can unpack ZIP files, while GNU tar does not support ZIP. See [bsdtar's supported formats](https://github.com/libarchive/libarchive/blob/master/tar/bsdtar.1) and [Windows tar documentation](https://learn.microsoft.com/en-us/windows/tar/). Windows includes `tar.exe` starting with Windows 10 version 1803. If installation reports that `tar` is missing, install it and retry; on macOS or Windows, use bsdtar so ZIP extraction works.
-
-For an existing or manually installed `@agentclientprotocol/codex-acp` adapter, Copilot checks compatibility and reports any required update in **Configure**. The adapter version and bundled Codex CLI version are separate.
-
-1. Open **Basic → Agents → Codex → Configure**.
-2. Choose **Download & install** under **Managed by Copilot**. Copilot shows elapsed time while connecting, downloaded bytes during transfer, then labels extraction, verification, and activation while it prepares Codex. It keeps your current installation until the replacement is ready. You do not need Node.js or npm.
-3. Click **Sign in**, finish authentication in your browser, and return to Obsidian. If the browser does not open, click **Open sign-in page**. You can cancel or retry sign-in. Existing credentials are reused when you use the same Codex profile.
-4. If you prefer your own adapter, use **My own installation** to Auto-detect it or enter its absolute path. You remain responsible for updating it.
-5. Enable the models you want and choose a default.
-
-The **Authentication** section shows your signed-in ChatGPT email and plan when Codex provides them. Select **Sign out** beside the account to switch accounts. API-key authentication and accounts without an email show the signed-in badge without an email. An installed agent shows **Sign in required** until it is authenticated.
-
-You can also choose **Sign in** on the chat's status card. For terminal login, run your configured adapter with `cli login` using the same `CODEX_HOME` as Copilot.
-
-Switching to your own Codex binary removes unused managed downloads. Your custom binary and account credentials remain on your computer. Cancel is available during downloads; configuration changes finish before another action can start.
-
-If your adapter is below the supported minimum, select **Configure** in Settings to manage it. Copilot Chat also offers **Update**, with shared progress and errors. Copilot uses the login stored by the bundled Codex CLI. Models added under **BYOK** do not join the Codex model list.
-
-For Windows-specific installation help, see [Windows setup for Copilot Chat](agent-mode-windows-setup.md).
-
-### Start a chat
-
-Select the **Open Copilot Chat** ribbon icon or run **Open Copilot Chat window** from the command palette. From an open note, select the Copilot icon beside the note's view controls to open Copilot Chat with that note attached to your next message. If Copilot Chat is already open, the icon brings it into view; otherwise, it opens in the right sidebar. If the default agent is missing, its custom binary is outdated or unusable, or it is not signed in, Copilot opens **Select your agent** with the reason and a **Configure** action. You can also choose another working agent and select **Start chat**. If an agent is still starting, wait for that launch to finish before starting another agent. **Configure** remains available while you wait. If you already have a chat open, Copilot keeps the conversation and your unsent draft visible and shows a warning above the chat.
-
-An empty chat shows a fixed hint: "Ask anything • @ to add context • / for commands".
+## Follow the agent's work
 
 The chat groups consecutive tool calls and reasoning into a compact activity row. The row reports the total tool commands, distinct files read or edited, and recorded reasoning time. Open it to inspect every step.
 
-After execution, OpenCode steps keep **Execute** and list the connector tools OpenCode reports, such as **Execute · Notion · Search**. A block that runs several tools lists each distinct tool once. Approval cards and steps without reported tool names show **Execute**; expand their details to inspect the code.
+OpenCode steps name the connector tools they ran, such as **Execute · Notion · Search**. A block that runs several tools lists each distinct tool once. Approval cards and steps without reported tool names show **Execute**; expand their details to inspect the code.
 
-Copilot checks for updates in the background when the plugin loads, including when Obsidian starts. If a newer version is available, a notice offers **View release notes** once per release. This is remembered separately from dismissing the Copilot Chat home banner. You can keep using or close Obsidian while the check runs. Copilot reads the version from the published release’s manifest, and Settings and Copilot Chat share that check.
+### When a reply stops early
 
-When a newer Copilot release is available, a card appears at the bottom of the Copilot Chat home. Select **See what’s new** to read the release notes, or dismiss the card for that release. If the release has a demo video, select its thumbnail to watch it.
+A model can only write so much in one reply. When a reply runs out of room partway through a step, such as writing a long note, that step never runs. Its row shows as failed instead of spinning, and Copilot asks the agent once, in the same reply, to continue in smaller steps. Copilot never continues a turn you stopped or one the model refused, and it continues only once per message.
 
-The release notes open with the newest release. If you skipped earlier stable releases, their notes follow below it, newest first, so you can catch up on every change since your installed version. The dialog shows up to ten releases and leaves out prereleases. If GitHub’s release list can’t be loaded, only the newest release appears.
+If the reply still stops early, it ends with a **Stopped early** notice that names the cause: the model hit its output limit, the agent hit its step limit, or the model's safety system stopped it. The last step may not have run. Send another message to continue.
 
-## Models, effort, and permissions
+A step cut short by **Stop** shows as stopped. Any other step the agent left unfinished when its turn ended shows as failed, including in chats you reopen from history.
 
-Each agent has its own model list. The models shown in one agent do not automatically appear in another.
+## While the agent works
 
-- Set the model and effort used by new chats under [**Settings → Copilot → Basic → Agents**](settings.md#basic).
-- Use the controls beside the composer to change the model or effort for the current chat.
-- Before the first message, choosing a model from another installed agent switches the chat to that agent. A chat opened with **Continue from here in a new chat** keeps its earlier messages, title and chat note when it switches. Once you send a message, the chat stays with its agent.
-- **Effort** appears only when the selected agent and model support it. Higher effort can improve difficult reasoning but may take longer and use more of your account allowance.
-- Models with effort controls always use a concrete effort. A supported saved effort is kept; otherwise Copilot chooses the lowest supported effort and updates the saved default. Models without effort controls omit effort. **Agent default** clears the saved model preference; the new chat shows the agent's model and its resolved effort.
-- Reloading an agent keeps each open chat's model and effort. If that model is no longer enabled for the agent, or is still waiting for its API key, the chat falls back to your saved default, or to one of your enabled models.
+### Send a message
 
-The permission picker shows only choices supported by the current agent:
+You can type and send while the agent works. The button beside the message box is **Stop** while the agent's reply runs and the box is empty. Otherwise it is **Send**. With Claude, the message waits above the message box under **The agent reads these at its next step**, then moves into the chat when the agent reads it. Select **Withdraw queued message** to take it back into the message box, or **Send now** to stop the agent's current reply so it reads every waiting message right away. Background subagents and commands keep running. With Codex and OpenCode, the message waits with **Sends when the agent finishes**.
 
-| Choice   | What it does                                                                                         |
-| -------- | ---------------------------------------------------------------------------------------------------- |
-| **Safe** | Allows edits under the agent's approval rules                                                        |
-| **Plan** | Drafts a plan and waits for your approval before editing when the current agent supports this choice |
-| **Auto** | Reduces approval prompts according to the current agent's automatic permission rule                  |
+### Stop the agent
 
-OpenCode supports **Safe** and **Auto**. Claude supports **Safe**, **Plan**, and **Auto**. Codex shows the choices supported by the installed adapter. Claude also has an **Auto mode permissions** setting that controls how much Auto may approve.
+Select **Stop** to cancel the current turn. Messages the agent has not read yet return to the message box, with their notes, web pages, agent mentions and images, so you can edit or resend them. They come before the current draft, and custom commands return as their expanded text. Subagents and background commands keep running; stop each one from the running-tasks list.
 
-With Codex, **Safe** uses the adapter's **Ask for approval** preset. It can edit files in the working directory; the adapter asks before editing external files or using the internet. **Auto** uses automatic review within the same workspace-write sandbox, without enabling full access. **Plan** uses Auto's approval preset while Codex drafts a plan and waits for your approval. Once you approve it, Codex continues in **Auto** mode to implement the plan.
+### Background subagents and commands
 
-When Codex presents a plan, you can **Approve** it, **Reject** it, or type feedback in the plan card. Feedback starts a new chat turn so Codex can revise the plan; review the new proposal before approving it. If you ask Codex to save the plan to a note, approve the revised plan to let it create the note.
+Claude runs subagents and long commands in the background unless it needs to wait on one, so you can keep chatting. A task appears as soon as Claude starts launching it. When one finishes, Claude replies with its result on its own. The chat's spinner stays on until every subagent has finished and Claude has replied about it.
 
-When an action needs approval, the chat displays a **Permission required** card with the proposed change or tool input. Choose one of the temporary or persistent allow or deny options offered by that agent. The one-time allow is highlighted. Hover an "always" option to see what it covers and how long it lasts: Claude names its rule and the settings file it saves to, and Codex and OpenCode say when they save a rule for later chats. Claude offers "Allow always" only when it has a rule to save. To review or remove the rules Claude, Codex, or OpenCode saved, open that agent's tab in Copilot settings and select **Edit approved rules**. A Codex chat that is already open keeps a removed rule until you start a new chat. **Stop** cancels the agent's unanswered requests. A running subagent's requests stay open.
+- Hover the task count above the message box, such as **2 tasks running**, to see each running task.
+- Select a task, or its card in the chat, to open its view: a subagent's steps or a command's output. Select **Back to chat** or press Escape to return.
+- Select **Stop task** on a task to end only that task. It turns on once the task starts.
 
-Approved rules can be shared with other chats using the same agent settings file or project. For file-backed rules, a removed rule stays on the approved-rules page, crossed out, with **Undo** until you leave the page. A restoration preserves other changes made since removal. If the file cannot be safely updated, the rule's row shows an error and keeps Undo available to retry.
+## Add context
 
-When Claude or Codex asks a set of questions, answer the current tab and select **Next**. Clicking an answer to a pick-one question moves to the next tab for you. On the final tab, **Submit** becomes available after every question has an answer. You can use the tabs to review or skip ahead. **Cancel** dismisses the entire request. If Codex withdraws or times out the question, its card disappears.
-
-Codex can ask questions while the permission picker is on **Safe**, **Plan**, or **Auto**. You do not need to switch to Plan to answer a question.
-
-OpenCode does not show question cards yet. If it asks a clarifying question in chat, answer in the message box.
-
-Permission and question cards stay in a scrolling action area above the message box until you answer them, even while the response continues streaming.
-
-Your vault or project is the agent's working directory, not a security sandbox. Auto or bypass permissions can reach other files and services available to the agent or your account. Use **Safe** for unfamiliar work and review persistent permissions carefully.
-
-## Context and history
-
-Each chat keeps its own history, draft, attachments, and queued follow-ups.
-
-- Select **New chat** or **Back** to return home. If you left a first message unsent on the home screen, it will be there when you return. The chat you left can keep working. Choose **Chats** at the top right to switch chats without going home. The count shows how many other chats need you.
-- In **Chats**, a highlight marks your open chat. Under **Recent**, each card shows up to two lines of the latest message. Your question stays visible until the reply starts. If you stop a reply, any text that arrived stays in the preview. If your chat is older than the others, it shows last under **Recent**. When the chats don't fit, the list scrolls and **All chats** stays at the bottom. Select a preview to open that chat.
-- The home lists chats that need you first, followed by **Pinned** and **Recent**. Recent chats have a message from the last 48 hours or an agent still responding. Each **Recent** chat shows up to two lines of its latest message, and older chats are under **All chats**. When the chats don't fit, they scroll under the message box. In a short pane, every chat shows its title alone. Picking a project or teammate for your next chat leaves this list unchanged.
-- Select **Stop** to cancel the current turn. Messages the agent has not read yet return to the message box, with their notes, web pages, agent mentions, and images, so you can edit or resend them. They come before the current draft, and custom commands return as their expanded text. Subagents and background commands keep running; stop each one from the running-tasks list.
-- Choose **All chats** to find older chats. Use **Search chats** to find a chat by name or **Filter chats** to narrow the list to a project or teammate. A long chat opens at its latest messages. Scroll up to load earlier ones.
-- A new Codex chat starts with a title based on your first message. Copilot uses the short title Codex suggests as soon as it arrives, even while Codex is replying. If you choose **Rename**, Copilot keeps your title.
-- Right-click a chat and choose **Pin chat** to keep it under **Pinned**. Choose **Unpin chat** to return it to its usual place. The pin is saved in the chat's Markdown note. Pinning a chat that has no note yet saves it as a note first, even when autosave is off.
-- The bar above the composer holds **Save chat as note** (when autosave is off) and **More actions** (⋯). While background tasks run, the bar starts with a task count, such as **2 tasks running**. **More actions** has **Copy chat link**, **Add to bookmarks**, **Archive chat**, and **Report an issue**. **Copy chat link** and **Add to bookmarks** stay dimmed until you send the chat's first message.
-- Hover a chat and select **Archive chat** to put it away. Choose **All chats** → **Archive** to open or unarchive it. For a busy chat, confirm **Stop and archive** to end its work. Sending a message restores an archived chat. A late reply leaves it archived.
-- To archive or delete several chats at once in **All chats**, Shift-click to select every chat between two chats, or Cmd-click (Ctrl-click on Windows) to add or remove one chat. Right-click a selected chat and choose **Archive N chats** or **Delete N chats**, then confirm. Click a chat or press Esc to clear the selection.
-- To bookmark the open chat in Obsidian's **Bookmarks** pane, select **More actions** above the composer and choose **Add to bookmarks**. To bookmark a chat without opening it, hover it in **All chats**, select **More actions** (or right-click the row), and choose **Add to bookmarks**. The bookmark uses the chat's title, and clicking it opens the chat in Copilot Chat. A chat that has no note yet is saved as one first, even when autosave is off. Choose **Remove from bookmarks** to remove it. Deleting the chat from **All chats** also removes its bookmark, while renaming the chat keeps the bookmark's title. While the **Bookmarks** core plugin is turned off, **Add to bookmarks** is dimmed, with an info icon explaining why. Selecting it opens **Settings → Core plugins** filtered to **Bookmarks** so you can turn it on.
-- Select **More actions** above the composer and choose **Report an issue** to report a problem with the current chat, with its screenshot and agent details ready. See [Reporting from Copilot Chat](troubleshooting-and-faq.md#reporting-from-copilot-chat).
-- Select **More actions** above the composer and choose **Copy chat link** to copy an `obsidian://` link to the current conversation. Paste it into another note to reopen the chat in the same vault. The link points to the conversation's Markdown note, so Copilot saves the note first if it does not exist yet, including when autosave is off. The link keeps working after the note is renamed. To copy a link without opening the chat, hover it in **All chats**, select **More actions**, and choose **Copy chat link**. A chat that has no note yet is saved as one first.
-- To branch off from an earlier point, hover a reply and select **Continue from here in a new chat**. Copilot saves the chat as a note, saves the conversation up to that reply as a new chat note, even when autosave is off, and opens the new chat with the same title, agent, model and Project. The new chat shows that conversation as plain messages with their attached notes and images, without tool steps, and your first message there passes it to the agent, along with an instruction not to read the original chat's note, which holds the later messages. The original chat stays as it was. The option is hidden while the chat is responding.
-- Properties you add to a chat note stay when Copilot saves the chat again. Copilot updates only the properties it manages, such as `backendId`, `sessionId`, `projectId`, `model`, `usage`, `carriedMessages`, `continuedFrom`, and `tags`.
-- A spinner marks a chat while its agent is responding or a background task runs. To stop the agent, right-click the chat and choose **Shut down**. Copilot also shuts down idle chats after an hour, or sooner if more than five chats are loaded. It keeps chats with unsent drafts open. You can reopen a saved chat from **All chats**.
-- Deleting a chat removes Copilot's chat note and its entry in Copilot's chat history. Claude Code, Codex, and OpenCode may keep their own copy of the conversation on your computer. Copilot does not delete or change those files, so you can still resume the chat in that agent's own tool. The confirmation and the notice after the delete both say this. Deleting an open chat closes it and stops any reply in progress.
 - Add the active note, selected text, other notes, folders, a Copilot Web Viewer tab, or supported images. You can also mention a note with `[[Note title]]`.
+- Attachments apply to the next message. For instructions and context to reuse, create a [Project](projects.md) or add rules to [`AGENTS.md`](system-prompts.md). See [Context and mentions](context-and-mentions.md) for every context option.
+- You can send an image without text, for example when the agent asks for a screenshot. Choose a model that supports images.
+- Type `/` to insert an enabled Skill or [Copilot command](custom-commands.md). For a quick question or rewrite beside the current selection, use [Quick Ask](custom-commands.md#quick-ask).
 - Hover the context ring beside the send controls to see how much of the model's context window is in use. The ring stays empty until the agent reports usage, and a stopped response keeps the last reported reading. If the connected account reports usage limits, the same panel shows the available limit and reset time.
 
-You can send an image without adding text, for example when the agent asks for a screenshot. Choose a model that supports images.
+## Choose a model and permissions
 
-Attachments apply to the next message. For instructions and context that should be reused, create a [Project](projects.md) or add rules to [`AGENTS.md`](system-prompts.md). See [Context and Mentions](context-and-mentions.md) for every context option.
+Use the controls beside the message box to change the model, effort or permissions for the current chat.
 
-Uploaded images are embedded in saved conversation notes. Copilot stores the image files under `<Copilot folder>/copilot-conversations/attachments/`, not in your vault attachment folder, and saves each unique image once per conversation. Identical images in the same conversation reuse the saved attachment, including when it has been deleted. Later saves preserve attachment links updated by Obsidian or an attachment organizer; deleting a saved attachment leaves a missing image instead of recreating the file.
+- [Choose models and effort](models-and-parameters.md): each agent's model list, defaults for new chats and effort levels.
+- [Permissions: Safe, Plan and Auto](permissions.md): what the agent may do without asking, approval cards, question cards and the rules you always allow.
 
-Type `/` to insert an enabled Skill or [Copilot command](custom-commands.md). For a quick question or rewrite beside the current selection, use [Quick Ask](custom-commands.md#quick-ask).
+## Manage your chats
+
+Each chat keeps its own history, draft, attachments and queued follow-ups. Select **Chats** at the top right to switch chats, and **All chats** to find older ones. See [Find, pin, archive and save chats](saved-chats.md) to rename, pin, archive, bookmark, link, branch, shut down, delete and save chats.
+
+To report a problem with the current chat, select **More actions** (⋯) above the message box and choose **Report an issue**. See [Reporting from Copilot Chat](troubleshooting-and-faq.md#reporting-from-copilot-chat).
+
+## Find and compact long chats
 
 ### Find text in a chat
 
@@ -208,77 +117,13 @@ When a finished compaction reports its new size, the context ring drops to that 
 
 Reopening a Codex or OpenCode chat from chat history shows its past compactions again, each in the place it happened. A compaction that never finished shows as **Compaction cancelled**. Reopening does not change the context ring.
 
-### When a reply stops early
+## Review and undo changes
 
-A model can only write so much in one reply. When a reply runs out of room partway through a step, such as writing a long note, that step never runs. Its row shows as failed instead of spinning, and Copilot asks the agent once, in the same reply, to continue in smaller steps. Copilot never continues a turn you stopped or one the model refused, and it continues only once per message.
-
-If the reply still stops early, it ends with a **Stopped early** notice that names the cause: the model hit its output limit, the agent hit its step limit, or the model's safety system stopped it. The last step may not have run. Send another message to continue.
-
-A step cut short by **Stop** shows as stopped. Any other step the agent left unfinished when its turn ended shows as failed, including in chats you reopen from history.
-
-## While the agent works
-
-### Send a message
-
-You can type and send while the agent works. The button beside the message box is **Stop** while the agent's reply runs and the box is empty. Otherwise it is **Send**. With Claude, the message waits above the message box under **The agent reads these at its next step**, then moves into the chat when the agent reads it. Select **Withdraw queued message** to take it back into the message box, or **Send now** to stop the agent's current reply so it reads every waiting message right away. Background subagents and commands keep running. With Codex and OpenCode, the message waits with **Sends when the agent finishes**.
-
-### Background subagents and commands
-
-Claude runs subagents and long commands in the background unless it needs to wait on one, so you can keep chatting. A task appears as soon as Claude starts launching it. When one finishes, Claude replies with its result on its own. The chat's spinner stays on until every subagent has finished and Claude has replied about it.
-
-- Hover the task count above the composer, such as **2 tasks running**, to see each running task.
-- Select a task, or its card in the chat, to open its view: a subagent's steps or a command's output. Select **Back to chat** or press Escape to return.
-- Select **Stop task** on a task to end only that task. It turns on once the task starts.
-
-## Review what a turn changed
-
-When a turn finishes after the agent has edited your vault, a **Files changed** card closes that turn. It lists one row per note, with the number of added and removed lines, and a **new** or **deleted** badge for notes the agent created or removed. The card totals the changes in its header and scrolls when a turn touched many files. A subagent's edits show on a card in that subagent's view instead.
-
-Select a row to open that note's before and after as a single tab. Removed text is struck through, added text is highlighted, and everything else reads as the note normally does, including the blank lines between paragraphs, so you can see the exact wording the agent changed without leaving Obsidian. Use **Open note** in its header to open the note itself and edit it there. Files that are not notes, such as canvases, are shown as a plain line-by-line comparison.
-
-To undo part of a turn, hover over a stretch of changes and select **Revoke**. That stretch goes back to what the note said before the turn, and the rest of the note stays as it is. Revoke is unavailable for a stretch that you or a later turn edited after this turn, and for notes the agent created or deleted. The agent is not told about a revoke.
-
-To undo everything the turn did to the note, select **Revoke all** in the tab's header. An edited note goes back to its text from before the turn, a note the agent created is deleted according to your **Files and links > Deleted files** setting, and a note the agent deleted is recreated. Revoke all is unavailable once you or a later turn edits the note, or, for a deleted note, once another file takes its place.
-
-Select text in the tab to attach it to your next message. Removed and added words in the selection stay marked, so a question such as "why did you change this?" is about exactly that change.
-
-In a long note, a narrow strip along the left edge of the tab shows where the changes are. The strip stands for the whole note, with one mark for each change at its position in the note: green where text was added, red where it was removed, and blue where both happened. Select a mark to jump to that change.
-
-The header shows which change you are at, such as "1 of 6". Use the up and down arrows beside it to move to the previous or next change; moving past the last change returns to the first. The **Go to next change in file diff** and **Go to previous change in file diff** commands do the same, so you can assign them hotkeys in Obsidian's settings.
-
-Selecting the same row again returns you to the tab that is already open. This review lasts until you close Obsidian or reload the plugin, which drops the cards and the diff tabs. Earlier turns show no card when you reopen a saved chat.
-
-In a Project chat, the Project info menu beside the Project name lists every file the chat has changed so far. See [See what a chat changed](projects.md#see-what-a-chat-changed).
-
-The card covers the notes an agent changed with its editing tools. Changes an agent makes by running a shell command, such as deleting a note with `rm`, are not listed. Treat the card as a review aid rather than a complete audit of the turn.
+When a turn edits your vault, a **Files changed** card lists each note the agent changed. Open a note's changes, then **Revoke** a stretch or **Revoke all**. See [Review and undo agent changes](review-changes.md).
 
 ## Skills across agents
 
-Skills are reusable instruction packets built around a `SKILL.md` file. One Skill can be made available to OpenCode, Claude, and Codex without maintaining three copies.
-
-1. Open [**Settings → Copilot → Skills**](settings.md#skills).
-2. Find a Skill and toggle the OpenCode, Claude, or Codex icons for the agents that should use it.
-3. Type `/` in Copilot Chat to choose it, or describe the task and let the agent select an enabled Skill.
-
-Shared Skills live under `<Copilot folder>/skills/`. Copilot links them into the native folders used by each agent: `.opencode/skills/`, `.claude/skills/`, and `.agents/skills/`. Skills already present in those native folders also appear in the settings list.
-
-The **Built-in skills** table contains Copilot's bundled skills with read-only previews. Turn off a whole skill to remove its generated files, or turn off an individual agent to exclude it. These choices survive restarts and updates. Copilot generates built-in skills only when an available agent can use them. Setting up another agent enables eligible built-ins for that agent unless you previously opted out. Your own skills remain editable in **Your skills**.
-
-Custom Skills and built-in Obsidian Skills are free. Active Plus access adds cloud-backed Skills for web research, YouTube transcripts, and X posts. When Plus is inactive or no license key is configured, Copilot automatically makes these Skills unavailable and removes their managed files and agent links. Settings shows why they are unavailable. Your saved choices are kept and apply again after Plus is activated.
-
-The web search and web fetch Skills (`copilot-web-search` and `copilot-web-fetch`) start turned off in new installs, so agents use their own web tools. Turn them on in **Built-in skills** to route those requests through Copilot instead.
-
-In new installs, `obsidian-markdown` and `obsidian-bases` start turned on for every agent, and `json-canvas` for OpenCode. Turn them on for other agents in **Built-in skills**.
-
-While **Miyo document processing** is on, which is the default, agents read PDF and EPUB files through Copilot's Miyo parse tool, which asks the connected Miyo to parse them and does not need Plus access. The tool is available only while Miyo is connected. With a remote Miyo server, files in the vault parse on that server, and files outside the vault can't be parsed. If Miyo cannot parse a file, the agent tells you and reads the file with its own tools. With **Miyo document processing** off, agents read documents with their own tools.
-
-Built-in skill preferences record only the skills and agents that are turned off. New skills use the defaults, and content updates keep your saved choices. Copilot fully manages built-in skill folders. Updating a built-in skill replaces its entire folder; removing it deletes the folder. Both operations remove any files you added inside it. Keep custom skills and files in separate folders. When a skill is retired, Copilot also clears its saved preferences. A renamed skill starts with fresh defaults. If file permissions prevent removal, Copilot reports the failure and keeps your disabled preference. After you restore access, Copilot retries cleanup when skills refresh or the plugin reloads.
-
-In Self-Host Mode with OpenCode selected, Copilot Chat's built-in web-search Skill uses the search provider selected under **Settings → Copilot → Self-Host**. Provider credentials stay inside Obsidian rather than being passed to OpenCode, and the feature does not require Obsidian's command line interface. Copilot disables OpenCode's native web-search and web-fetch tools so they cannot bypass that route. Full-page web fetching is unavailable through OpenCode in Self-Host Mode because the supported search providers do not share a page-fetch interface; Copilot Chat can still use the configured provider's search results. If the web-search Skill is turned off, turn on `copilot-web-search` in **Built-in skills** to give OpenCode web search in Self-Host Mode.
-
-If you set a custom `OPENCODE_CONFIG_CONTENT` for OpenCode, Self-Host Mode adds final deny rules for the native web tools in its top-level and per-agent `permissions`. Other permission rules in your custom configuration remain in their original order.
-
-On Windows, creating the folder links may require **Developer Mode** or administrator access. If a sync service replaces a link, toggle that Skill off and on for the affected agent to recreate it.
+Type `/` to choose a skill, a saved set of instructions that works with every agent. See [Skills](skills.md).
 
 ## The running Obsidian app
 
@@ -293,11 +138,26 @@ While the Excalidraw plugin (2.29 or later) is enabled, Claude Code, Codex, and 
 - When the agent edits a drawing, Obsidian opens it in a tab and saves each change.
 - After drawing or editing, the agent looks at a picture of the result and fixes overlaps before it answers.
 - In the chat, a Copilot card marks each drawing the agent draws, edits or reads. Click the drawing's name to open it.
-- Codex asks you to approve each change to a drawing unless the chat is in **Auto**.
+- Codex asks you to approve each change to a drawing unless the chat is in **Auto**. See [Permissions](permissions.md).
 
 ## Outside services
 
-Connect services such as Notion, Linear, and Todoist under **Settings → Copilot → Connectors**, and Claude Code, Codex, and OpenCode can use them in your chats. See [Connectors](connectors.md). OpenCode calls connected tools individually, so each step and permission request names its tool. Native OpenCode code execution still uses Execute.
+Agents can use Notion, Linear, Jira and more through [Connectors](connectors.md). OpenCode calls connected tools individually, so each step and permission request names its tool.
+
+## Make it yours
+
+These are under **Settings → Copilot → Basic → General**, unless noted:
+
+| Setting                                        | Default          | What it does                                                                                                                |
+| ---------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| **Open plugin in**                             | **Sidebar view** | Opens Copilot in the sidebar or as an **Editor** tab.                                                                       |
+| **Send shortcut**                              | **Enter**        | Sends with **Enter** or **Shift + Enter**. If it doesn't work, check **Obsidian Settings → Hotkeys** for a conflict.        |
+| **Auto-attach active note**                    | On               | Attaches the open note to each new chat. See [Context and mentions](context-and-mentions.md#active-note-and-selected-text). |
+| **Note selection toolbar**                     | On               | Shows **Add to chat** when you select text in a note or PDF.                                                                |
+| **Enable tab management** under **Advanced**   | Off              | Shows a tab for each chat you open. Closing a tab never stops or deletes the chat.                                          |
+| Hotkeys, under **Obsidian Settings → Hotkeys** | None             | Give **Open Copilot Chat window**, **Add note selection to chat** or **Find in chat** a key of your own.                    |
+
+You can also get [a sound when an agent finishes](agents.md#get-a-sound-when-an-agent-finishes) and choose [how chats are saved](saved-chats.md#save-chats-as-notes).
 
 ## Applying a settings change
 
@@ -311,57 +171,14 @@ Turning on Self-Host Mode never waits: it restarts the agent straight away, so n
 
 ## Related
 
-- [Getting Started](getting-started.md)
-- [Models, Effort, and Permissions](models-and-parameters.md)
+- [Set up your agents](agents.md)
+- [Choose models and effort](models-and-parameters.md)
+- [Permissions: Safe, Plan and Auto](permissions.md)
+- [Review and undo agent changes](review-changes.md)
+- [Find, pin, archive and save chats](saved-chats.md)
+- [Skills](skills.md)
 - [Projects](projects.md)
 - [Connectors](connectors.md)
-- [Instructions for Copilot Chat and Quick Chat](system-prompts.md)
+- [Custom instructions](system-prompts.md)
 - [Copilot Commands and Quick Ask](custom-commands.md)
-- [Copilot Plans, Privacy, and Self-Hosting](copilot-plus-and-self-host.md)
-
-### Publishing from Copilot Chat
-
-Claude Code, Codex, and OpenCode publish through Copilot's own OpenArtifacts tools, which send your Copilot Plus license key to `api.openartifacts.ai` over HTTPS. There is nothing to install and no skill to turn on. Every chat has the tools; without Copilot Plus, the agent tells you that OpenArtifacts comes with Copilot Plus and gives you an upgrade link, and nothing is published.
-
-Ask the agent to publish a Markdown note or an existing HTML file. For Markdown, the agent renders the note to HTML and publishes it in the same turn, without writing a file. For an HTML file, it publishes that file's contents; only that page is uploaded, so relative local images or styles in it will not load. A page the agent creates is always private: only you, and anyone you name, can open it. Copilot opens a new page in your browser, already signed in, and to make it open to anyone with the link, choose **Anyone with the link** in **Share** on the page. Updating a page that is already published keeps who can open it.
-
-After publishing a Markdown note, Copilot saves the link in the note's `openartifacts` property, so publishing the note again updates the same page and the regular **Publish file to OpenArtifacts** command recognizes it as published. Notes published under the older `symposium` property keep working and move to `openartifacts` the next time they are published. Ask the agent to withdraw a page to take it down; it confirms first, and Copilot removes the note's link to that page. For HTML, keep the returned OpenArtifacts link to update or withdraw the page later; publishing the HTML file again creates a new page.
-
-Earlier versions shipped an `openartifacts-publish` skill. Updating Copilot removes it.
-
-### Sharing a page with only some people
-
-Private sharing is included with every plan that can publish to OpenArtifacts: Plus and Supporter, including existing Believer licenses. If your plan cannot publish, nothing is published, public or private, and you get an upgrade link. If your plan lapses after you share a page, private pages stay private and invited people keep access. You can still see who has access, remove people, decline requests, and make a page public, but making a page private or adding a person tells you private sharing needs a paid plan, and nothing is changed.
-
-When you name people, the agent adds each address after the private publish. Only you and those people can open it, and they sign in with the address that was invited. **Open** in the Share with OpenArtifacts dialog opens your page without signing in. If the server does not support private documents, or your plan does not include private sharing, the agent tells you and publishes nothing.
-
-You can also ask the agent later to add or remove a person, show who has access and who has asked to open it, or open one of your pages in your browser. It changes one address at a time, and approves or declines a request only when you say so.
-
-People you add can comment on the page by default. Ask the agent to let someone only read it, and it adds them as a viewer; ask again to let them comment. A public link never lets a stranger comment.
-
-### Addressing comments from Copilot Chat
-
-Ask the agent to address the comments on a page. It lists the open threads, revises the note so each comment is addressed, publishes the update, then replies to each thread it addressed, naming the new version, and resolves it. Threads that ask a question or need your decision stay open, and the agent raises them with you. Replies and resolutions show as your agent.
-
-### The Share with OpenArtifacts dialog
-
-The **Publish file to OpenArtifacts** command opens the **Share with OpenArtifacts** dialog.
-
-- **Link access** chooses **Anyone with the link** or **Only those invited**. Choose it before the first publish, or change it later from a published note's dialog. To invite people or answer requests, use the **Share** button on the published page.
-- **Copy link** (**Copy** right after you publish or update) copies the page link, and **Open** opens the page for you without a sign-in.
-
-Without a Copilot Plus license key, the dialog opens on **OpenArtifacts access required** with an **Upgrade** link. If your key cannot publish to OpenArtifacts, publishing shows the same screen with OpenArtifacts' reason, and nothing is published, whichever **Link access** you chose. If your plan has lapsed, choosing **Only those invited** shows the plan message with an **Upgrade** link and changes nothing; **Anyone with the link** keeps working. If OpenArtifacts does not support private documents yet, the dialog says so, and **Update**, **Delete**, **Copy link**, and **Open** keep working.
-
-If your Copilot license is not linked to an OpenArtifacts account, the first new page you publish, from the dialog or the agent, adds one line offering to link it, with a **Link account** link. Linking gets you an email when people you share with comment or ask for access. Copilot shows this once per vault, whichever way you publish, and records that in `.openartifacts/link-offer-shown`; delete that file to see the offer again.
-
-### Updating an agent
-
-When an installed agent needs a supported version, select **Configure** in Basic → Agents. Copilot Chat offers **Update** if Copilot can update that installation. Both surfaces show the same progress and failures, including updates started in Configure. If an update fails, retry in Configure or use **Retry** in Copilot Chat. A failed custom-path selection is reported in Configure and does not turn the update action into a path-validation retry.
-
-Image-only messages appear as "Image attachment" in the queue. Chats with only images use the same fallback title in the chat list until a text or agent-generated title is available.
-
-### Managed runtime updates
-
-When Copilot loads, managed Codex and OpenCode runtimes update to the version shipped with Copilot before that agent starts. Copilot Chat shows download progress, then opens a new chat when the agent is ready. Other agents remain usable during the download. A failed download leaves the previous supported runtime available and retries on a later load after 24 hours. Configure lets you retry immediately or select your own binary, which Copilot does not update automatically.
-
-Codex and OpenCode show **Update required** when the installed runtime is below the minimum supported by Copilot. An unsuccessful update keeps that installation unavailable until you update it; only an older runtime that still meets the minimum remains usable. Configure lets you retry immediately. A new minimum requirement permits a fresh automatic update attempt even if a previous attempt was postponed. Custom binaries require a manual update.
+- [Plans and privacy](copilot-plus-and-self-host.md)
