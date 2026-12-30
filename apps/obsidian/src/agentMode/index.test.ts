@@ -77,7 +77,7 @@ jest.mock("@/utils/appPaths", () => ({
 }));
 jest.mock("./backends/shared/agentSystemPrompt", () => ({
   buildAgentSystemPrompt: (id: string, app: { plugins?: { getPlugin(id: string): unknown } }) =>
-    `prompt:${id}:${JSON.stringify(mockSettings.agentMode.skills.builtinPreferences ?? {})}:${mockSettings.agentMode.offerFeedbackCards}:${mockSettings.enableMiyoSearchSkill}:${mockSettings.enableMiyoDocumentProcessing}:${app.plugins?.getPlugin("obsidian-excalidraw-plugin") != null}:${jest.requireMock<typeof import("@/services/obsidianCli/ObsidianCliClient")>("@/services/obsidianCli/ObsidianCliClient").isObsidianCliEnabled()}`,
+    `prompt:${id}:${JSON.stringify(mockSettings.agentMode.skills.builtinPreferences ?? {})}:${mockSettings.agentMode.offerFeedbackCards}:${mockSettings.enableMiyoSearchSkill}:${mockSettings.enableMiyoDocumentProcessing}:${mockSettings.isPaidUser}:${mockSettings.youtubeTranscripts}:${app.plugins?.getPlugin("obsidian-excalidraw-plugin") != null}:${jest.requireMock<typeof import("@/services/obsidianCli/ObsidianCliClient")>("@/services/obsidianCli/ObsidianCliClient").isObsidianCliEnabled()}`,
 }));
 jest.mock("./backends/shared/builtinSkillEnv", () => ({
   getBuiltinSkillEnvRestartPolicy: () => "none",
@@ -156,6 +156,12 @@ jest.mock("@/agents/customAgentsGate", () => ({
   },
 }));
 jest.mock("@/utils/vaultPath", () => ({ getVaultBase: () => "/vault" }));
+jest.mock("@/plusUtils", () => ({ isSelfHostModeValid: () => false }));
+jest.mock("@/LLMProviders/selfHostServices", () => ({
+  hasSelfHostSearchKey: jest.fn(),
+  selfHostWebSearch: jest.fn(),
+  selfHostYoutube4llm: jest.fn(),
+}));
 
 const ISSUE = "https://github.com/logancyang/obsidian-copilot/issues/3022";
 
@@ -787,6 +793,52 @@ describe("agentMode", () => {
       expect(unsubscribe).toHaveBeenCalledTimes(1);
     });
 
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1191 serves web search, page reading, YouTube and X as Copilot tools", () => {
+      createAgentSessionManager({} as App, plugin, customAgents);
+
+      const hosted = jest.mocked(createCopilotMcpServer).mock.calls[0][1];
+      expect(hosted.map(({ definition }) => definition.name)).toEqual(
+        expect.arrayContaining([
+          "copilot_web_search",
+          "copilot_web_fetch",
+          "youtube_transcript",
+          "x_post",
+        ])
+      );
+    });
+
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1191 has open chats list Copilot's tools again and rebuilds agent prompts when a Plus tool switch or the license changes, and not for other settings", () => {
+      const notifyToolsChanged = jest.fn();
+      const { createCopilotMcpServer: create } = jest.requireActual<
+        typeof import("./session/copilotMcpServer")
+      >("./session/copilotMcpServer");
+      jest
+        .mocked(createCopilotMcpServer)
+        .mockImplementationOnce((...args) => ({ ...create(...args), notifyToolsChanged }));
+      const licensed = {
+        ...mockSettings,
+        isPaidUser: true,
+        plusLicenseKey: "plus-key",
+        premiumWebSearch: true,
+        youtubeTranscripts: true,
+        xPosts: true,
+      } as CopilotSettings;
+      mockSettings = licensed;
+      createAgentSessionManager({} as App, plugin, customAgents);
+
+      emitSettingsChange(licensed, { ...licensed, debug: !licensed.debug });
+      expect(notifyToolsChanged).not.toHaveBeenCalled();
+
+      emitSettingsChange(licensed, { ...licensed, youtubeTranscripts: false });
+      emitSettingsChange(licensed, { ...licensed, isPaidUser: false });
+
+      expect(notifyToolsChanged).toHaveBeenCalledTimes(2);
+      expect(mockManager.noteSpawnConfigChanged).toHaveBeenCalledWith(
+        "opencode",
+        "system prompt changed"
+      );
+    });
+
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/860 offers agents suggest_connector on a device with connectors, and reports connected services in a chat's card outcomes", () => {
       jest.mocked(isConnectorsEnabled).mockReturnValue(true);
       createAgentSessionManager(
@@ -1209,6 +1261,31 @@ describe("isCopilotToolOn()", () => {
           noExcalidraw
         )
       ).toBe(on);
+    }
+  );
+
+  it.each([
+    [
+      "a licensed user with the switch on",
+      { isPaidUser: true, plusLicenseKey: "k", premiumWebSearch: true },
+      true,
+    ],
+    [
+      "a licensed user with the switch off",
+      { isPaidUser: true, plusLicenseKey: "k", premiumWebSearch: false },
+      false,
+    ],
+    [
+      "a free user with the switch on",
+      { isPaidUser: false, plusLicenseKey: "", premiumWebSearch: true },
+      false,
+    ],
+  ])(
+    "https://github.com/Brevilabs/obsidian-copilot-private/issues/1191 offers copilot_web_search and copilot_web_fetch to %s accordingly",
+    (_state, update, on) => {
+      for (const name of ["copilot_web_search", "copilot_web_fetch"]) {
+        expect(isCopilotToolOn(name, off(update), noExcalidraw)).toBe(on);
+      }
     }
   );
 

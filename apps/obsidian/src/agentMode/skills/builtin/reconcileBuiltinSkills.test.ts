@@ -15,6 +15,13 @@ const ISSUE_736 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/
 const ISSUE_656 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/656";
 const ISSUE_740 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/740";
 const ISSUE_833 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/833";
+const ISSUE_1191 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1191";
+const RELAY_SKILL_NAMES = [
+  "copilot-web-search",
+  "copilot-web-fetch",
+  "copilot-youtube-transcript",
+  "copilot-fetch-x",
+];
 const INSTALLED_PLUS_READ_PDF_MD = `---
 name: copilot-read-pdf
 description: Extract the full text of a PDF as Markdown using Copilot Plus.
@@ -123,29 +130,18 @@ describe("reconcileBuiltinSkills", () => {
     });
   });
   describe("reconcileBuiltinSkills()", () => {
-    it("removes inactive Plus skills and restores saved choices after renewal https://github.com/logancyang/obsidian-copilot/issues/4239", async () => {
-      const preferences = { "copilot-web-search": { disabledAgents: ["claude"] } };
-      const f = fixture(preferences);
+    it(`removes installed relay skills, even ones with saved agent choices, now that they are Copilot tools ${ISSUE_1191}`, async () => {
+      const f = fixture({ "copilot-web-search": { disabledAgents: ["claude"] } });
+      for (const name of RELAY_SKILL_NAMES) {
+        f.files.set(
+          f.path(name),
+          BUILTIN_SKILLS[0].skillMd.replace(`name: ${BUILTIN_SKILLS[0].name}`, `name: ${name}`)
+        );
+      }
       f.options.availableAgents = ["opencode"];
       await reconcileBuiltinSkills(f.options);
-      expect(f.files.has(f.path("copilot-web-search"))).toBe(true);
-      expect(f.files.has(f.path("copilot-youtube-transcript"))).toBe(true);
-
-      f.options.settings.isPaidUser = false;
-      await reconcileBuiltinSkills(f.options);
-      for (const skill of BUILTIN_SKILLS.filter((item) => item.requiresPlus)) {
-        expect(f.files.has(f.path(skill.name))).toBe(false);
-      }
+      for (const name of RELAY_SKILL_NAMES) expect(f.files.has(f.path(name))).toBe(false);
       expect(f.files.has(f.path("obsidian-markdown"))).toBe(true);
-      expect(f.options.settings.agentMode.skills.builtinPreferences).toBe(preferences);
-
-      f.options.settings.isPaidUser = true;
-      await reconcileBuiltinSkills(f.options);
-      expect(
-        parseSkillFile(f.files.get(f.path("copilot-web-search"))!, "copilot-web-search").frontmatter
-          .enabledAgents
-      ).toEqual(["codex", "opencode"]);
-      expect(f.files.has(f.path("copilot-youtube-transcript"))).toBe(true);
     });
 
     it(`removes an installed obsidian-cli skill, even one with saved agent choices, now that the CLI is the obsidian_cli tool ${ISSUE_833}`, async () => {
@@ -210,9 +206,7 @@ describe("reconcileBuiltinSkills", () => {
     });
     it(`starts a replacement with defaults and retires its predecessor independently of old preferences ${ISSUE}`, async () => {
       const retired = RETIRED_BUILTIN_SKILLS[0];
-      const replacement = BUILTIN_SKILLS.find(
-        (skill) => skill.name === "copilot-youtube-transcript"
-      )!;
+      const replacement = BUILTIN_SKILLS.find((skill) => skill.name === "obsidian-bases")!;
       const f = fixture({ [retired.name]: { disabled: true, disabledAgents: ["codex"] } });
       f.files.set(
         f.path(retired.name),

@@ -28,6 +28,11 @@ export const RETIRED_BUILTIN_SKILLS: readonly Pick<BuiltinSkill, "name">[] = [
   { name: "openartifacts-publish" },
   // The CLI moved to the obsidian_cli tool, which runs outside agent sandboxes. https://github.com/Brevilabs/obsidian-copilot-private/issues/833
   { name: "obsidian-cli" },
+  // Web search, page reading, YouTube and X moved to Copilot's own tools, which Codex's sandbox can't block. https://github.com/Brevilabs/obsidian-copilot-private/issues/1191
+  { name: "copilot-web-search" },
+  { name: "copilot-web-fetch" },
+  { name: "copilot-youtube-transcript" },
+  { name: "copilot-fetch-x" },
 ];
 
 export const PLUS_ENV = {
@@ -384,9 +389,14 @@ const FETCH_X = relaySkill({
   scriptFile: "fetch-x.sh",
 });
 
-const RELAY_SKILLS: readonly BuiltinSkill[] = [WEB_SEARCH, WEB_FETCH, YOUTUBE_TRANSCRIPT, FETCH_X];
+export const RELAY_SKILLS: readonly BuiltinSkill[] = [
+  WEB_SEARCH,
+  WEB_FETCH,
+  YOUTUBE_TRANSCRIPT,
+  FETCH_X,
+];
 
-export const BUILTIN_SKILLS: readonly BuiltinSkill[] = [...RELAY_SKILLS, ...OBSIDIAN_SKILLS];
+export const BUILTIN_SKILLS: readonly BuiltinSkill[] = OBSIDIAN_SKILLS;
 
 const RELAY_SCRIPT_PATHS: readonly string[] = RELAY_SKILLS.flatMap(({ name, files }) =>
   files.flatMap(({ path }) => [`${name}/${path}`, `${name}\\${path}`])

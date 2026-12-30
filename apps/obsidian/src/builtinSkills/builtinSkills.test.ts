@@ -6,6 +6,8 @@ import {
   isBuiltinSkillEnabledFor,
   getBuiltinSkillUnavailableReason,
   PLUS_ENV,
+  RELAY_SKILLS,
+  RETIRED_BUILTIN_SKILLS,
   runsRelaySkillScript,
   SELF_HOST_WEB_SEARCH_ENV,
   SELF_HOST_WEB_SEARCH_TOKEN_ENV,
@@ -13,16 +15,15 @@ import {
 } from "./builtinSkills";
 
 function scriptOf(name: string, ext: ".sh" | ".cmd" | ".ps1" = ".sh"): string {
-  const skill = BUILTIN_SKILLS.find((s) => s.name === name);
-  if (!skill) throw new Error(`no builtin skill ${name}`);
+  const skill = RELAY_SKILLS.find((s) => s.name === name);
+  if (!skill) throw new Error(`no relay skill ${name}`);
   const file = skill.files.find((f) => f.path.endsWith(ext));
   if (!file) throw new Error(`skill ${name} ships no ${ext} script`);
   return file.content;
 }
 
-const RELAY_SKILLS = BUILTIN_SKILLS.filter((skill) => skill.name.startsWith("copilot-"));
-
 const ISSUE_599 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/599";
+const ISSUE_1191 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1191";
 
 function settingsWith(
   builtinPreferences: NonNullable<CopilotSettings["agentMode"]["skills"]["builtinPreferences"]>,
@@ -42,12 +43,11 @@ function settingsWith(
 
 describe("builtinSkills", () => {
   describe("BUILTIN_SKILLS", () => {
-    it("ships the approved Plus and Obsidian skills in a fixed order", () => {
+    it(`ships only the Obsidian format skills, in a fixed order, and retires the relay skills that became Copilot tools (${ISSUE_1191})`, () => {
+      expect(RETIRED_BUILTIN_SKILLS.map((s) => s.name)).toEqual(
+        expect.arrayContaining(RELAY_SKILLS.map((s) => s.name))
+      );
       expect(BUILTIN_SKILLS.map((s) => s.name)).toEqual([
-        "copilot-web-search",
-        "copilot-web-fetch",
-        "copilot-youtube-transcript",
-        "copilot-fetch-x",
         "obsidian-markdown",
         "obsidian-bases",
         "json-canvas",
@@ -154,7 +154,7 @@ describe("builtinSkills", () => {
     });
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/165 fails Self-Host page fetch closed without invoking the hosted relay", () => {
-      const skill = BUILTIN_SKILLS.find((item) => item.name === "copilot-web-fetch");
+      const skill = RELAY_SKILLS.find((item) => item.name === "copilot-web-fetch");
       expect(skill?.skillMd).toContain("never use an agent-native web");
 
       const sh = scriptOf("copilot-web-fetch", ".sh");
@@ -202,7 +202,7 @@ describe("builtinSkills", () => {
     });
 
     it(`tells every script-backed skill to run through the agent's shell tool, never as code-execution code (${ISSUE_599})`, () => {
-      const scripted = BUILTIN_SKILLS.filter((skill) =>
+      const scripted = RELAY_SKILLS.filter((skill) =>
         skill.files.some((file) => file.path.endsWith(".sh"))
       );
       expect(scripted.map((skill) => skill.name)).toEqual([
@@ -221,22 +221,13 @@ describe("builtinSkills", () => {
   });
 
   describe("DEFAULT_BUILTIN_PREFERENCES", () => {
-    it("stores web search and web fetch as opt-outs so older releases keep them https://github.com/Brevilabs/obsidian-copilot-private/issues/629", () => {
-      expect(DEFAULT_BUILTIN_PREFERENCES).toMatchObject({
-        "copilot-web-search": { disabled: true },
-        "copilot-web-fetch": { disabled: true },
+    it("stores each skill's default-off agents as opt-outs (https://github.com/Brevilabs/obsidian-copilot-private/issues/726)", () => {
+      expect(DEFAULT_BUILTIN_PREFERENCES).toEqual({
+        "json-canvas": { disabledAgents: ["claude", "codex"] },
       });
       expect(DEFAULT_SETTINGS.agentMode.skills.builtinPreferences).toBe(
         DEFAULT_BUILTIN_PREFERENCES
       );
-    });
-
-    it("stores each skill's default-off agents as opt-outs (https://github.com/Brevilabs/obsidian-copilot-private/issues/726)", () => {
-      expect(DEFAULT_BUILTIN_PREFERENCES).toEqual({
-        "copilot-web-search": { disabled: true },
-        "copilot-web-fetch": { disabled: true },
-        "json-canvas": { disabledAgents: ["claude", "codex"] },
-      });
     });
   });
 
@@ -251,70 +242,38 @@ describe("builtinSkills", () => {
         }
       }
     );
-
-    it("keeps paid users' opted-in relay skills available https://github.com/logancyang/obsidian-copilot/issues/4239", () => {
-      const settings = settingsWith({});
-      for (const skill of RELAY_SKILLS) {
-        expect(getBuiltinSkillUnavailableReason(settings, skill.name)).toBeUndefined();
-        expect(isBuiltinSkillEnabledFor(settings, skill.name, "codex")).toBe(true);
-      }
-      expect(getBuiltinSkillUnavailableReason(settings, "unknown")).toBeUndefined();
-    });
-
-    it.each([
-      [false, "test-license"],
-      [undefined, "test-license"],
-      [true, ""],
-    ])(
-      "disables every Plus relay skill when paid status is %s and the key is %s https://github.com/logancyang/obsidian-copilot/issues/4239",
-      (isPaidUser, plusLicenseKey) => {
-        const settings = settingsWith({}, { isPaidUser, plusLicenseKey });
-        for (const skill of RELAY_SKILLS) {
-          expect(getBuiltinSkillUnavailableReason(settings, skill.name)).toBe(
-            "An active Copilot Plus license is required."
-          );
-          for (const agent of ["claude", "codex", "opencode"]) {
-            expect(isBuiltinSkillEnabledFor(settings, skill.name, agent)).toBe(false);
-          }
-        }
-        expect(getBuiltinSkillUnavailableReason(settings, "obsidian-markdown")).toBeUndefined();
-        expect(isBuiltinSkillEnabledFor(settings, "obsidian-markdown", "claude")).toBe(true);
-      }
-    );
   });
 
   describe("isBuiltinSkillEnabledFor()", () => {
     it("enables every seeded builtin for every agent when no preference is stored", () => {
       const settings = settingsWith({});
       for (const agent of ["claude", "codex", "opencode"]) {
-        expect(isBuiltinSkillEnabledFor(settings, "copilot-web-search", agent)).toBe(true);
+        expect(isBuiltinSkillEnabledFor(settings, "obsidian-bases", agent)).toBe(true);
       }
     });
 
-    it("keeps default-off skills off for every agent in a fresh install https://github.com/Brevilabs/obsidian-copilot-private/issues/629", () => {
-      for (const agent of ["claude", "codex", "opencode"]) {
-        for (const name of ["copilot-web-search", "copilot-web-fetch"]) {
-          expect(isBuiltinSkillEnabledFor(DEFAULT_SETTINGS, name, agent)).toBe(false);
-        }
-        expect(isBuiltinSkillEnabledFor(DEFAULT_SETTINGS, "copilot-fetch-x", agent)).toBe(false);
-      }
+    it("keeps default-off agents off in a fresh install (https://github.com/Brevilabs/obsidian-copilot-private/issues/726)", () => {
+      expect(isBuiltinSkillEnabledFor(DEFAULT_SETTINGS, "json-canvas", "claude")).toBe(false);
+      expect(isBuiltinSkillEnabledFor(DEFAULT_SETTINGS, "json-canvas", "codex")).toBe(false);
+      expect(isBuiltinSkillEnabledFor(DEFAULT_SETTINGS, "json-canvas", "opencode")).toBe(true);
     });
 
     it("disables a skill only for the agents the user opted out", () => {
-      const settings = settingsWith({ "copilot-web-search": { disabledAgents: ["opencode"] } });
-      expect(isBuiltinSkillEnabledFor(settings, "copilot-web-search", "opencode")).toBe(false);
-      expect(isBuiltinSkillEnabledFor(settings, "copilot-web-search", "claude")).toBe(true);
+      const settings = settingsWith({ "obsidian-bases": { disabledAgents: ["opencode"] } });
+      expect(isBuiltinSkillEnabledFor(settings, "obsidian-bases", "opencode")).toBe(false);
+      expect(isBuiltinSkillEnabledFor(settings, "obsidian-bases", "claude")).toBe(true);
     });
 
     it("disables a skill for every agent when the user turned it off entirely", () => {
-      const settings = settingsWith({ "copilot-fetch-x": { disabled: true } });
+      const settings = settingsWith({ "obsidian-markdown": { disabled: true } });
       for (const agent of ["claude", "codex", "opencode"]) {
-        expect(isBuiltinSkillEnabledFor(settings, "copilot-fetch-x", agent)).toBe(false);
+        expect(isBuiltinSkillEnabledFor(settings, "obsidian-markdown", agent)).toBe(false);
       }
     });
 
-    it("reports a name that is not a managed builtin as disabled", () => {
+    it(`reports a name that is not a managed builtin, such as a retired relay skill, as disabled (${ISSUE_1191})`, () => {
       expect(isBuiltinSkillEnabledFor(settingsWith({}), "user-authored", "claude")).toBe(false);
+      expect(isBuiltinSkillEnabledFor(settingsWith({}), "copilot-web-search", "codex")).toBe(false);
     });
   });
 

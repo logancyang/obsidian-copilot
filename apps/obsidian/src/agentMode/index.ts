@@ -118,6 +118,18 @@ import { SIGN_IN_OFFER_EXTENSION } from "@/agentMode/session/signInOffer";
 import { isWaitingOnYouEnabled, judgeWaitingOnYou } from "@/agentMode/session/waitingOnYou";
 import { runsRelaySkillScript } from "@/builtinSkills/builtinSkills";
 import {
+  hasSelfHostSearchKey,
+  selfHostWebSearch,
+  selfHostYoutube4llm,
+} from "@/LLMProviders/selfHostServices";
+import { isSelfHostModeValid } from "@/plusUtils";
+import {
+  createPlusTools,
+  isPlusTool,
+  isPlusToolOn,
+  plusToolsChanged,
+} from "@/services/plusTools/plusTools";
+import {
   createDefaultAskUserQuestionPrompter,
   createDefaultPermissionPrompter,
 } from "./ui/permissionPrompter";
@@ -255,6 +267,9 @@ export function isCopilotToolOn(toolName: string, settings: CopilotSettings, app
   if (toolName === OBSIDIAN_CLI_TOOL_NAME) {
     return isObsidianCliEnabled();
   }
+  if (isPlusTool(toolName)) {
+    return isPlusToolOn(toolName, settings);
+  }
   return true;
 }
 
@@ -375,6 +390,16 @@ export function createAgentSessionManager(
         getLicenseKey: () => getSettings().plusLicenseKey.trim(),
         getVaultBase: () => getVaultBase(app),
         openInBrowser: (url) => window.open(url, "_blank", "noopener,noreferrer"),
+      }),
+      ...createPlusTools({
+        brevilabs: plugin.brevilabsClient,
+        customServices: {
+          isOn: isSelfHostModeValid,
+          hasSearchKey: hasSelfHostSearchKey,
+          hasYoutubeKey: () => !!getSettings().supadataApiKey,
+          webSearch: selfHostWebSearch,
+          youtube4llm: selfHostYoutube4llm,
+        },
       }),
       ...createExcalidrawTools(() => getExcalidrawApi(app)),
       {
@@ -578,6 +603,15 @@ export function createAgentSessionManager(
     }
   };
   subscribeToSystemPromptChange(refreshSystemPromptAffected);
+  // Open chats list the Plus tools again when a switch or the license changes, and the agents that bake the
+  // tool line into their prompt pick it up. https://github.com/Brevilabs/obsidian-copilot-private/issues/1191
+  plugin.register(
+    subscribeToSettingsChange((prev, next) => {
+      if (!plusToolsChanged(prev, next)) return;
+      copilotMcpServer.notifyToolsChanged();
+      refreshSystemPromptAffected();
+    })
+  );
   // Codex and OpenCode bake the feedback pointer into their prompt at spawn, so toggling cards must reach a running backend.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/672
   subscribeToSettingsChange((prev, next) => {

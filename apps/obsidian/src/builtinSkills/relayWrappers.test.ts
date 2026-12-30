@@ -4,7 +4,7 @@ import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
-  BUILTIN_SKILLS,
+  RELAY_SKILLS,
   PLUS_ENV,
   SELF_HOST_WEB_SEARCH_ENV,
   SELF_HOST_WEB_SEARCH_TOKEN_ENV,
@@ -58,7 +58,7 @@ describe("relayWrappers", () => {
     env: Record<string, string>,
     arg = "https://youtu.be/q7mD8NFYd7s"
   ): Promise<{ status: number | null; stdout: string; stderr: string }> {
-    const skill = BUILTIN_SKILLS.find((item) => item.name === skillName)!;
+    const skill = RELAY_SKILLS.find((item) => item.name === skillName)!;
     for (const file of skill.files) writeFileSync(path.join(root, file.path), file.content);
     const script = skill.files.find((file) => file.path.endsWith(windows ? ".ps1" : ".sh"))!;
     return new Promise((resolve, reject) => {
