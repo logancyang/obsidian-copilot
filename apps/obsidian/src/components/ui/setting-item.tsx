@@ -25,7 +25,7 @@ interface SelectOption {
 
 interface BaseSettingItemProps {
   type: InputType;
-  title: string;
+  title: React.ReactNode;
   description?: string | React.ReactNode;
   className?: string;
   disabled?: boolean;

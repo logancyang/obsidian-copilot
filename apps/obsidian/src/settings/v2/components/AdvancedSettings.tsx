@@ -1,4 +1,6 @@
 import { DebuggingSupportSection } from "@/settings/v2/components/DebuggingSupportSection";
+import { Badge } from "@/components/ui/badge";
+import { HelpTooltip } from "@/components/ui/help-tooltip";
 import { SettingItem } from "@/components/ui/setting-item";
 import { SettingSection } from "@/components/ui/setting-section";
 import { usePlugin } from "@/contexts/PluginContext";
@@ -84,15 +86,27 @@ export const AdvancedSettings: React.FC = () => {
           checked={settings.enableTabManagement}
           onCheckedChange={(checked) => updateSetting("enableTabManagement", checked)}
         />
-        {settings.isPaidUser && (
-          <SettingItem
-            type="switch"
-            title="Flag chats waiting on you"
-            description="When a reply asks you something, keep its chat with the chats that need you after you read it, until you reply or mark it as done. Copilot Plus checks the end of each reply to decide."
-            checked={settings.flagChatsWaitingOnYou}
-            onCheckedChange={(checked) => updateSetting("flagChatsWaitingOnYou", checked)}
-          />
-        )}
+        <SettingItem
+          type="switch"
+          title={
+            <span className="tw-inline-flex tw-items-center tw-gap-2">
+              <span>Flag chats waiting on you</span>
+              <Badge variant="outline" className="tw-py-0 tw-font-normal">
+                Plus required
+              </Badge>
+            </span>
+          }
+          description={
+            <span className="tw-inline-flex tw-items-center tw-gap-1.5">
+              Copilot Plus checks whether a chat needs your attention, based on whether its last
+              reply asks you something.
+              <HelpTooltip content="The end of each reply is sent to Brevilabs to check." />
+            </span>
+          }
+          checked={settings.isPaidUser === true && settings.flagChatsWaitingOnYou}
+          disabled={!settings.isPaidUser}
+          onCheckedChange={(checked) => updateSetting("flagChatsWaitingOnYou", checked)}
+        />
       </SettingSection>
 
       <DebuggingSupportSection
