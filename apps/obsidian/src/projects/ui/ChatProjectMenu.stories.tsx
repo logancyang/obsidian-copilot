@@ -1,12 +1,18 @@
 import type { TurnFileChange } from "@/agentMode/session/types";
 import type { Meta, StoryObj } from "@/lib/story";
+import { cn } from "@/lib/utils";
 import {
   LinkedSection,
   ProjectFolderSection,
   type LinkedProjectRow,
   type ProjectTreeNode,
 } from "@/projects/ui/ProjectFilesView";
-import { ChatProjectMenu, ProjectInfoPanel } from "@/projects/ui/ProjectInfoPopover";
+import {
+  ChatProjectMenu,
+  ChatProjectTrigger,
+  HomeProjectTrigger,
+  ProjectInfoPanel,
+} from "@/projects/ui/ProjectInfoPopover";
 import React, { useEffect, useRef, useState } from "react";
 
 const ROOT = "copilot/projects/Fall launch";
@@ -42,6 +48,11 @@ const TREE: ProjectTreeNode[] = [
   file("Pricing page.md"),
 ];
 
+const MANY_FILES: ProjectTreeNode[] = [
+  ...TREE,
+  ...Array.from({ length: 40 }, (_, i) => file(`Weekly update ${i + 1}.md`)),
+];
+
 const LINKED: LinkedProjectRow[] = [
   {
     pattern: "Interviews",
@@ -56,7 +67,9 @@ const noop = (): void => {};
 interface ChatProjectMenuStoryProps {
   projectName: string;
   changes: TurnFileChange[];
+  nodes: ProjectTreeNode[];
   open: "none" | "list" | "link-context";
+  place: "chat" | "home";
 }
 
 function openState(root: HTMLElement, open: ChatProjectMenuStoryProps["open"]): boolean {
@@ -75,8 +88,15 @@ function openState(root: HTMLElement, open: ChatProjectMenuStoryProps["open"]): 
   return Boolean(link);
 }
 
-function ChatProjectMenuStory({ projectName, changes, open }: ChatProjectMenuStoryProps) {
+function ChatProjectMenuStory({
+  projectName,
+  changes,
+  nodes,
+  open,
+  place,
+}: ChatProjectMenuStoryProps) {
   const [pane, setPane] = useState<HTMLDivElement | null>(null);
+  const [line, setLine] = useState<HTMLDivElement | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const root = ref.current;
@@ -89,33 +109,55 @@ function ChatProjectMenuStory({ projectName, changes, open }: ChatProjectMenuSto
     return () => observer.disconnect();
   }, [open, pane]);
   const handlers = { onOpenFile: noop, onShowFileMenu: noop, onDragFile: noop };
+  const sections = (
+    <>
+      <ProjectFolderSection nodes={nodes} onToggleFolder={noop} {...handlers} />
+      <LinkedSection
+        onLink={noop}
+        rows={LINKED}
+        matches={[]}
+        urls={[]}
+        onUnlink={noop}
+        onOpenUrl={noop}
+        onUnlinkUrl={noop}
+        onToggleFolder={noop}
+        {...handlers}
+      />
+    </>
+  );
   return (
     <div ref={setPane} className="tw-flex tw-size-full tw-flex-col tw-justify-end tw-bg-primary">
       <div ref={ref} className="tw-flex tw-items-center tw-p-1">
-        <div className="tw-ml-1 tw-flex tw-min-w-0 tw-flex-1 tw-items-center tw-gap-1">
+        <div
+          ref={setLine}
+          className={cn(
+            "tw-flex tw-min-w-0 tw-flex-1 tw-items-center tw-gap-1",
+            place === "home" ? "tw-mx-1 tw-justify-end" : "tw-ml-1"
+          )}
+        >
           <ChatProjectMenu
             projectName={projectName}
-            changedFileCount={changes.length}
+            trigger={
+              place === "home" ? (
+                <HomeProjectTrigger />
+              ) : (
+                <ChatProjectTrigger projectName={projectName} changedFileCount={changes.length} />
+              )
+            }
             container={pane}
+            span={place === "home" ? line : undefined}
             onOpenSettings={noop}
             onRevealFolder={noop}
           >
-            {() => (
-              <ProjectInfoPanel changes={changes} onOpenFile={noop}>
-                <ProjectFolderSection nodes={TREE} onToggleFolder={noop} {...handlers} />
-                <LinkedSection
-                  onLink={noop}
-                  rows={LINKED}
-                  matches={[]}
-                  urls={[]}
-                  onUnlink={noop}
-                  onOpenUrl={noop}
-                  onUnlinkUrl={noop}
-                  onToggleFolder={noop}
-                  {...handlers}
-                />
-              </ProjectInfoPanel>
-            )}
+            {() =>
+              place === "home" ? (
+                sections
+              ) : (
+                <ProjectInfoPanel changes={changes} onOpenFile={noop}>
+                  {sections}
+                </ProjectInfoPanel>
+              )
+            }
           </ChatProjectMenu>
         </div>
       </div>
@@ -130,7 +172,7 @@ function ChatProjectMenuStory({ projectName, changes, open }: ChatProjectMenuSto
 const meta = {
   title: "Projects/Chat Project List",
   component: ChatProjectMenuStory,
-  args: { projectName: "Fall launch", changes: CHANGES, open: "none" },
+  args: { projectName: "Fall launch", changes: CHANGES, nodes: TREE, open: "none", place: "chat" },
   parameters: { gallery: { host: "leaf", layout: "fullscreen" } },
 } satisfies Meta<ChatProjectMenuStoryProps>;
 export default meta;
@@ -154,6 +196,10 @@ export const ListOpen: Story = {
   args: { open: "list" },
 };
 
+export const ManyFiles: Story = {
+  args: { nodes: MANY_FILES, open: "list" },
+};
+
 export const LinkContextOpen: Story = {
   args: { open: "link-context" },
 };
@@ -163,4 +209,20 @@ export const LongProjectName: Story = {
     projectName: "Quarterly planning for the European expansion and the partner program",
     open: "list",
   },
+};
+
+export const HomeClosed: Story = {
+  args: { place: "home" },
+};
+
+export const HomeListOpen: Story = {
+  args: { place: "home", open: "list" },
+};
+
+export const HomeManyFiles: Story = {
+  args: { place: "home", nodes: MANY_FILES, open: "list" },
+};
+
+export const HomeLinkContextOpen: Story = {
+  args: { place: "home", open: "link-context" },
 };

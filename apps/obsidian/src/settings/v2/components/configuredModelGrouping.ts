@@ -210,7 +210,7 @@ export function buildModelEnableGroups(
         group: {
           key: "locked:copilot-plus",
           label: "Copilot",
-          destinationNote: "Copilot license required",
+          destinationNote: "Included with Plus",
           rows,
         },
         kind: "copilot-plus",

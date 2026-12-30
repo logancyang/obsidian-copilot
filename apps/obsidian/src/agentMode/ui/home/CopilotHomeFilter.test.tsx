@@ -251,7 +251,7 @@ describe("CopilotHomeFilter", () => {
   });
 
   describe("CopilotHomeFilter()", () => {
-    it(`is an icon-only Filter chats button that opens a Teammate list and a Project list, each row with an icon, with Everyone and All projects checked and the project picker's projects in its order (${ISSUE})`, () => {
+    it(`is an icon-only Filter chats button that opens a Teammate list and a Project list, each row with an icon, a slashed circle rather than a folder on No project, with Everyone and All projects checked and the project picker's projects in its order (${ISSUE})`, () => {
       renderFilter();
       expect(filterButton().textContent).toBe("");
       expect(filterButton().className).not.toContain("tw-text-[color:var(--color-blue)]");
@@ -272,6 +272,9 @@ describe("CopilotHomeFilter", () => {
       for (const row of screen.getAllByRole("menuitemradio")) {
         expect(row.firstElementChild?.matches("svg, img, span")).toBe(true);
       }
+      const noProject = screen.getByRole("menuitemradio", { name: "No project" });
+      expect(noProject.querySelector(".lucide-circle-slash")).not.toBeNull();
+      expect(noProject.querySelector(".lucide-folder")).toBeNull();
       expect(checkedRows()).toEqual(["Everyone", "All projects"]);
     });
 

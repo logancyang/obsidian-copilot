@@ -25,6 +25,7 @@ export interface CopilotHomeArchivedProps {
   onOpenArchive: () => void;
   onFocusLost: () => void;
   oneLine?: boolean;
+  archiveRowRef?: React.RefObject<HTMLButtonElement>;
 }
 
 // The archive's rows match the home's larger type in a tall pane. https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
@@ -99,7 +100,10 @@ function ArchivedChatRow({
   );
 }
 
-type ArchivedListProps = Omit<CopilotHomeArchivedProps, "list" | "opened" | "onOpenArchive">;
+type ArchivedListProps = Omit<
+  CopilotHomeArchivedProps,
+  "list" | "opened" | "onOpenArchive" | "archiveRowRef"
+>;
 
 function ArchivedList({
   chats,
@@ -177,16 +181,18 @@ export function CopilotHomeArchived({
   opened,
   onOpenArchive,
   oneLine = false,
+  archiveRowRef,
   ...archived
 }: CopilotHomeArchivedProps) {
-  const archiveRef = useRef<HTMLButtonElement>(null);
+  const ownArchiveRef = useRef<HTMLButtonElement>(null);
+  const archiveRef = archiveRowRef ?? ownArchiveRef;
   const wasOpened = useRef(opened);
   // Coming back from the archive puts the keyboard on the row that opened it.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
   useLayoutEffect(() => {
     if (wasOpened.current && !opened) archiveRef.current?.focus();
     wasOpened.current = opened;
-  }, [opened]);
+  }, [opened, archiveRef]);
   return (
     // The board's 120px least height holds the top row too, so a short pane keeps 78px here and the input stays whole.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1140

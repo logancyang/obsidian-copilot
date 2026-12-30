@@ -15,6 +15,7 @@ import {
 import { logError } from "@/logger";
 import { getProjectAnchorFromConfigPath } from "@/projects/projectPaths";
 import { getCachedProjectRecordById } from "@/projects/state";
+import { ProjectFilesView } from "@/projects/ui/ProjectFilesView";
 import { err2String } from "@/utils";
 import { App, Notice } from "obsidian";
 import React, { useEffect, useMemo, useState } from "react";
@@ -24,6 +25,7 @@ export interface EditProjectFormProps {
   name: string;
   description: string;
   instructions: string | null;
+  context?: React.ReactNode;
   showNameError: boolean;
   isSubmitting: boolean;
   onNameChange: (name: string) => void;
@@ -38,6 +40,7 @@ export function EditProjectForm({
   name,
   description,
   instructions,
+  context,
   showNameError,
   isSubmitting,
   onNameChange,
@@ -85,6 +88,12 @@ export function EditProjectForm({
 
       {instructions !== null && (
         <ProjectInstructionsField value={instructions} onChange={onInstructionsChange} />
+      )}
+
+      {context && (
+        <div className="tw-overflow-hidden tw-rounded-md tw-border tw-border-solid tw-border-border tw-pb-1">
+          {context}
+        </div>
       )}
 
       <div className="tw-flex tw-justify-end tw-gap-2">
@@ -147,8 +156,14 @@ export function EditProjectModalContent({
 
   const handleSave = async () => {
     const trimmedName = formData.name?.trim() ?? "";
+    // Links made in this dialog are saved as they are picked, so Save keeps them rather than the ones the dialog opened with.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1170
+    const contextSource =
+      getCachedProjectRecordById(initialProject.id)?.project.contextSource ??
+      formData.contextSource;
     const saveData = {
       ...formData,
+      contextSource,
       name: trimmedName,
       ...(draftOwnsLegacyPrompt ? { systemPrompt: "" } : {}),
     };
@@ -193,6 +208,7 @@ export function EditProjectModalContent({
       name={formData.name}
       description={formData.description ?? ""}
       instructions={instructions}
+      context={record && <ProjectFilesView projectId={initialProject.id} linkedOnly />}
       showNameError={touched.name && !formData.name}
       isSubmitting={isSubmitting}
       onNameChange={(name) => setFormData((prev) => ({ ...prev, name }))}

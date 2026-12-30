@@ -50,12 +50,12 @@ Already pay for Claude or ChatGPT, or already have model API access? You can bri
 3. Select **Download OpenCode**, connect Claude Code with **Auto-detect**, or let Copilot install its tested Codex adapter.
 4. Select the **Open Copilot Chat** ribbon icon, or run **Open Copilot Chat window**.
 
-The [Getting Started guide](./docs/getting-started.md) covers each setup path, including managed and custom Codex adapters.
+Have a Copilot Plus license? Follow [Get started with Copilot Plus](./docs/plus-getting-started.md). Otherwise, follow [Get started with your own API key or subscription](./docs/getting-started.md).
 
 ## Built around your vault
 
 - **Projects:** Give ongoing work its own instructions, reusable context, and chat history. A project works with OpenCode, Claude, or Codex. [Learn about Projects](./docs/projects.md).
-- **Skills shared across agents:** Add a skill once, then enable it for each installed agent. Copilot also includes skills for Obsidian Markdown, Bases, Canvas, and the Obsidian CLI. [Learn about Skills](./docs/agent-mode-and-tools.md#skills-across-agents).
+- **Skills shared across agents:** Add a skill once, then enable it for each installed agent. Copilot also includes skills for Obsidian Markdown, Bases, Canvas, and the Obsidian CLI. [Learn about Skills](./docs/skills.md).
 - **Commands:** Save repeatable prompts, run them with `/` in Copilot Chat, or expose them in the editor and Command palette. [Create a Command](./docs/custom-commands.md).
 - **Quick Ask:** Ask about a selection without leaving the note. Continue the conversation, replace text, insert the answer, or copy it. Quick Ask uses your Quick Chat model. [Set up Quick Ask](./docs/custom-commands.md#quick-ask).
 - **Multiple chats:** Keep separate chat tabs open for different tasks.
@@ -69,7 +69,7 @@ For a short conversation that does not need an agent, use [Quick Chat](./docs/ch
 - **Claude and Codex accounts:** These agents use their own CLI login rather than a key from Copilot's BYOK settings.
 - **Models reported by OpenCode:** OpenCode routes them to their backing provider. Free OpenCode Zen models show a warning because that provider may log or train on prompts; review its terms before sending sensitive content.
 
-Your chosen route determines where prompts and included context are processed. Read [LLM Providers](./docs/llm-providers.md) for setup and [Copilot Plus and Self-Host](./docs/copilot-plus-and-self-host.md) for privacy and routing details.
+Your chosen route determines where prompts and included context are processed. Read [LLM Providers](./docs/llm-providers.md) for setup and [Plans and privacy](./docs/copilot-plus-and-self-host.md) for privacy and routing details.
 
 ## Plans
 
@@ -123,7 +123,7 @@ Your notes remain files in your vault, and local Miyo indexes stay on your devic
 
 ## Help and links
 
-[Documentation](./docs/index.md) · [YouTube](https://www.youtube.com/@loganhallucinates) · [Report a bug](https://github.com/logancyang/obsidian-copilot/issues/new?template=bug_report.md) · [Request a feature](https://github.com/logancyang/obsidian-copilot/issues/new?template=feature_request.md) · [Join Discord](https://www.obsidiancopilot.com/en/register?utm_source=github&utm_medium=readme&utm_campaign=discord) · [Privacy](https://www.obsidiancopilot.com/en/privacy)
+[Documentation](./docs/index.md) · [YouTube](https://www.youtube.com/@loganhallucinates) · [Report a bug](https://github.com/logancyang/obsidian-copilot/issues/new?template=bug_report.md) · [Request a feature](https://github.com/logancyang/obsidian-copilot/issues/new?template=feature_request.yml) · [Join Discord](https://www.obsidiancopilot.com/en/register?utm_source=github&utm_medium=readme&utm_campaign=discord) · [Privacy](https://www.obsidiancopilot.com/en/privacy)
 
 To report a bug with its evidence attached, use **Settings → Copilot → Advanced → Debugging & support → Report an issue**. It packs a screenshot and recent logs into a zip you review before anything is sent, uploads it privately, and opens a prefilled issue carrying the report ID.
 
