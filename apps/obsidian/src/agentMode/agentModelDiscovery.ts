@@ -1,5 +1,6 @@
 import { logError, logInfo } from "@/logger";
 import type CopilotPlugin from "@/main";
+import { isOpencodeLocalProviderId } from "@/utils/opencodeModelId";
 import type { AgentType, ModelManagementApi, Provider, ProviderType } from "@/modelManagement";
 import {
   listBackendDescriptors,
@@ -105,7 +106,20 @@ async function enrollBackend(
     fallbackDescriptions,
   };
   if (existing) {
-    await api.setup.agent.syncAgentModels(models);
+    // OpenCode cannot list LM Studio's or Ollama's models while that server is off, and a model
+    // missing from the sync is forgotten, so it would come back turned off.
+    // https://github.com/logancyang/obsidian-copilot/issues/4918
+    await api.setup.agent.syncAgentModels(
+      descriptor.id === "opencode"
+        ? {
+            ...models,
+            wireModelIds: suppressManagedOpencode(api, [
+              ...reportedWireIds,
+              ...enabledLocalServerWireIds(api),
+            ]),
+          }
+        : models
+    );
     return;
   }
 
@@ -138,6 +152,14 @@ function suppressManagedOpencode(api: ModelManagementApi, reported: readonly str
   ];
   const managed = buildManagedOpencodeProviderIds(byokAndPlus);
   return partitionOpencodeOnlyWireIds(reported, managed);
+}
+
+function enabledLocalServerWireIds(api: ModelManagementApi): string[] {
+  return api.backendConfigRegistry.resolveEnabled("opencode").flatMap((entry) => {
+    if (entry.state !== "ok" || entry.provider.origin.kind !== "agent") return [];
+    const wireId = entry.configuredModel.info.id;
+    return isOpencodeLocalProviderId(wireId.split("/")[0]) ? [wireId] : [];
+  });
 }
 
 export function buildManagedOpencodeProviderIds(

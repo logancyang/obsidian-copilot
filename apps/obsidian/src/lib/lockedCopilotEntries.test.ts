@@ -75,7 +75,7 @@ describe("lockedCopilotEntries", () => {
       const [row] = lockedCopilotEntries(CATALOG);
 
       expect(row._needsLicense).toBe(true);
-      expect(row._disabledReason).toBe("Copilot license required");
+      expect(row._disabledReason).toBe("Included with Plus");
       expect(row.enabled).toBe(true);
     });
 

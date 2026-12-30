@@ -47,7 +47,7 @@ describe("ModelSelector", () => {
               model({
                 name: "locked",
                 _needsLicense: true,
-                _disabledReason: "Copilot license required",
+                _disabledReason: "Included with Plus",
               }),
             ]}
           />
@@ -57,7 +57,7 @@ describe("ModelSelector", () => {
         if (action === "row") fireEvent.click(row);
         else if (action === "icon")
           fireEvent.click(
-            within(row).getByText("Copilot license required").parentElement!.querySelector("svg")!
+            within(row).getByText("Included with Plus").parentElement!.querySelector("svg")!
           );
         else {
           act(() => row.focus());
@@ -94,13 +94,13 @@ describe("ModelSelector", () => {
         provider: "copilot-plus",
         displayName: "Copilot Plus Flash",
         _needsLicense: true,
-        _disabledReason: "Copilot license required",
+        _disabledReason: "Included with Plus",
       });
       render(<ModelSelector value="gpt-5|openai" onChange={jest.fn()} models={[locked]} />);
       fireEvent.keyDown(screen.getByRole("button"), { key: "Enter" });
 
-      expect(await screen.findByText("Copilot license required")).toBeTruthy();
-      expect(screen.getAllByText("Copilot license required")).toHaveLength(1);
+      expect(await screen.findByText("Included with Plus")).toBeTruthy();
+      expect(screen.getAllByText("Included with Plus")).toHaveLength(1);
     });
 
     it("renders a row's subtitle under its name and keeps it off the collapsed trigger", async () => {

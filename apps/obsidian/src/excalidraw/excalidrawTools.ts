@@ -221,7 +221,7 @@ export interface LabelledConnection {
 
 export interface ExcalidrawApi {
   sceneElements(path: string): Promise<readonly SceneElement[] | null>;
-  renderPng(path: string): Promise<string>;
+  renderPng(path: string, elements: readonly SceneElement[]): Promise<string>;
   execute(request: Record<string, unknown>): Promise<ExcalidrawCliReply>;
   connectLabelled(
     path: string,
@@ -330,12 +330,12 @@ async function render(
   _input: Record<string, unknown>,
   path: string
 ): Promise<ExcalidrawToolResult> {
-  if (!(await api.sceneElements(path)))
-    return failure(`${path} is not an Excalidraw drawing in this vault.`);
+  const elements = await api.sceneElements(path);
+  if (!elements) return failure(`${path} is not an Excalidraw drawing in this vault.`);
   return {
     text: `Rendered ${path}.`,
     isError: false,
-    image: { data: await api.renderPng(path), mimeType: "image/png" },
+    image: { data: await api.renderPng(path, elements), mimeType: "image/png" },
   };
 }
 

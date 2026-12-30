@@ -540,7 +540,7 @@ describe("configuredModelGrouping", () => {
       expect(groups[0].label).toBe("Copilot");
       expect(groups[0].badge).toBe("privacy");
       expect(groups[0].destination).toEqual({ kind: "lock", label: "Brevilabs servers (US)" });
-      expect(groups[0].destinationNote).toBe("Copilot license required");
+      expect(groups[0].destinationNote).toBe("Included with Plus");
       expect(groups[0].highlight).toBe(true);
       expect(groups[0].rows.length).toBeGreaterThan(0);
       expect(groups[0].rows.every((row) => row.locked && !row.enabled)).toBe(true);
