@@ -812,7 +812,7 @@ describe("agentModelPickerHelpers", () => {
       );
 
       expect(entries.map((entry) => [entry.displayName, entry._disabledReason])).toEqual([
-        ["Copilot Plus Flash", "Copilot license required"],
+        ["Copilot Plus Flash", "Included with Plus"],
       ]);
     });
 

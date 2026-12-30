@@ -6,7 +6,7 @@ import type { CopilotSettings } from "@/settings/model";
 
 const EMPTY_ENTRIES: readonly ModelSelectorEntry[] = Object.freeze([]);
 
-const LICENSE_REQUIRED = "Copilot license required";
+const LICENSE_REQUIRED = "Included with Plus";
 
 /**
  * The one model previewed to a user without a license: the model a license would land them on.
