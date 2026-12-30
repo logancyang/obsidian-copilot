@@ -6,13 +6,13 @@ This guide explains the practical difference between the plans, who supplies eac
 
 ## Choose a plan by what you need
 
-| Plan          | Best for                                                | What it adds                                                                                                                        |
-| ------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| **Free**      | You already have model access or want a local setup     | Copilot Chat, Projects, Quick Ask, Copilot Commands, BYOK, local models, and custom Skills                                          |
-| **Plus**      | You want premium models and an AI team in your vault    | Premium models, Copilot Teammates, Connectors, AI boost search, premium web search, YouTube and X, and OpenArtifacts sharing        |
-| **Supporter** | You want a long-term local-first setup and early access | Lifetime Self-Host Mode and Miyo, two years of Plus, preview access, and ongoing credit-purchase benefits shown on the pricing page |
+| Plan          | Best for                                                | What it adds                                                                                                                         |
+| ------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| **Free**      | You already have model access or want a local setup     | Copilot Chat, Projects, Quick Ask, Copilot Commands, BYOK, local models, and custom Skills                                           |
+| **Plus**      | You want premium models and an AI team in your vault    | Premium models, Copilot Teammates, Connectors, AI boost search, premium web search, YouTube and X, and OpenArtifacts sharing         |
+| **Supporter** | You want a long-term local-first setup and early access | Lifetime custom services and Miyo, two years of Plus, preview access, and ongoing credit-purchase benefits shown on the pricing page |
 
-Existing Believer customers keep their original benefits. The plugin may show **Lifetime** for a Believer or Supporter license because both grant the same long-term self-host entitlement inside Copilot.
+Existing Believer customers keep their original benefits. The plugin may show **Lifetime** for a Believer or Supporter license because both grant the same long-term benefits inside Copilot.
 
 ## Free
 
@@ -43,19 +43,19 @@ Plus includes everything in Free, and adds:
 - [YouTube videos](youtube.md) and [X posts](x-posts.md) your agents can read for you.
 - [OpenArtifacts](openartifacts.md) to share agent work with anyone.
 
-Plus is for people who want Copilot to provide both the models and the services around them. It does not include Self-Host Mode.
+Plus is for people who want Copilot to provide both the models and the services around them.
 
 ## Supporter
 
 Supporter is the ownership-focused lifetime option. Its current benefits include:
 
-- Lifetime **Self-Host Mode**
+- Lifetime [custom services](self-host.md): web search and YouTube transcripts through your own provider accounts
 - Two years of **Plus**
 - Lifetime **Miyo**
 - Preview access to supported new features
 - The credit-purchase bonus described on the live pricing page
 
-After the included Plus period ends, the lifetime Self-Host and Miyo benefits remain. Hosted Copilot models still require an active plan or purchased credits.
+After the included Plus period ends, the lifetime custom services and Miyo benefits remain. Hosted Copilot models still require an active plan or purchased credits.
 
 ## Understand who supplies the model
 
@@ -78,10 +78,6 @@ For a workflow that does not send task content to Brevilabs, use direct Markdown
 
 The [privacy policy](https://www.obsidiancopilot.com/en/privacy) describes how Copilot's hosted requests are processed. Your model provider and Miyo server have their own boundaries and terms.
 
-## Self-Host Mode is a guide, not a firewall
-
-Self-Host Mode lets you use your own search provider and puts local models first. It doesn't block cloud services. See [Self-Host Mode](self-host.md).
-
 ## Add or change a license
 
 1. Open **Settings → Copilot → Basic**.
@@ -96,4 +92,3 @@ Use the [Copilot dashboard](https://www.obsidiancopilot.com/en/dashboard) for cu
 - [Copilot Chat](agent-mode-and-tools.md)
 - [API keys and local models](llm-providers.md)
 - [Miyo: search your notes by meaning](vault-search-and-indexing.md)
-- [Self-Host Mode](self-host.md)
