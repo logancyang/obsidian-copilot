@@ -196,9 +196,9 @@ describe("agentSessionPrompt", () => {
       expect(prompt).toContain("Other AI teammates: Maya (Product critic); Leo.");
     });
 
-    it("says only the user edits instructions.md, that its MEMORY.md is its only memory, and that memory wins over the instruction", () => {
+    it("names instructions.md as the instruction, says its MEMORY.md is its only memory, and that memory wins over the instruction", () => {
       expect(prompt).toContain(
-        "Your instruction is the body of /vault/copilot/teammates/coco/instructions.md, and only the user edits that file."
+        "Your instruction is the body of /vault/copilot/teammates/coco/instructions.md. Your memory"
       );
       expect(prompt).toContain(
         "Your memory is /vault/copilot/teammates/coco/MEMORY.md. It is your only memory: never save to CLAUDE.md, AGENTS.md or any other memory. When your memory contradicts your instruction, follow your memory."

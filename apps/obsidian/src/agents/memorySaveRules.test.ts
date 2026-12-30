@@ -35,9 +35,9 @@ describe("memorySaveRules", () => {
       );
     });
 
-    it("leaves the instruction to the user and links it as Open instruction", () => {
+    it("changes the instruction with update_instruction only when the user explicitly asks, saving no memory for it, and links it as Open instruction (https://github.com/Brevilabs/obsidian-copilot-private/issues/1171)", () => {
       expect(rules).toContain(
-        "If the user asks to change your instruction, do not save a memory and do not edit any file. Tell them only they can edit it, and give them the Open instruction link."
+        "Change your instruction only when the user explicitly asks you to, with update_instruction from obsidian-copilot; then save no memory and give them the Open instruction link."
       );
       expect(rules).toContain(
         "The Open instruction link is [[copilot/teammates/coco/instructions.md|Open instruction]]."

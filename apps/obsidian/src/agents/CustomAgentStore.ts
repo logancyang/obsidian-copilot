@@ -19,6 +19,7 @@ import { getEffectiveCopilotFolder } from "@/settings/copilotFolder";
 import { ensureFolderExists } from "@/utils";
 import { trashFile } from "@/utils/vaultAdapterUtils";
 import {
+  getFrontMatterInfo,
   normalizePath,
   TFile,
   TFolder,
@@ -151,6 +152,17 @@ export class CustomAgentStore {
       if (pinnedAt === null) delete frontmatter.pinnedAt;
       else if (pinnedAt !== undefined) frontmatter.pinnedAt = pinnedAt;
     });
+    await this.refresh();
+  }
+
+  async updateInstruction(slug: string, instruction: string): Promise<void> {
+    assertNotLocked();
+    const file = this.app.vault.getAbstractFileByPath(this.pathsFor(slug).instructionsPath);
+    if (!(file instanceof TFile)) throw new Error(`No agent at ${slug}.`);
+    await this.app.vault.process(
+      file,
+      (content) => content.slice(0, getFrontMatterInfo(content).contentStart) + instruction
+    );
     await this.refresh();
   }
 

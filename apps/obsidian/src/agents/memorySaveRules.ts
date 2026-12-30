@@ -7,7 +7,7 @@ export function buildMemorySaveRules(instructionsPath: string): string {
     "Before you answer, check whether the message gives you something to save.",
     "Do not save: one-off requests about this answer, facts, dates, numbers, project status, or summaries of the conversation.",
     "Facts and status belong in the user's notes. If one matters, you may offer to add it to the right note; never write it to memory.",
-    "If the user asks to change your instruction, do not save a memory and do not edit any file. Tell them only they can edit it, and give them the Open instruction link.",
+    "Change your instruction only when the user explicitly asks you to, with update_instruction from obsidian-copilot; then save no memory and give them the Open instruction link.",
     `The Open instruction link is [[${instructionsPath}|Open instruction]].`,
   ].join("\n");
 }

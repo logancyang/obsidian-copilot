@@ -533,6 +533,53 @@ describe("CustomAgentStore", () => {
       });
     });
 
+    describe("updateInstruction()", () => {
+      it("replaces the instruction below the frontmatter and keeps every property, including ones added by hand (https://github.com/Brevilabs/obsidian-copilot-private/issues/1171)", async () => {
+        vault.writeByHand(
+          "copilot/teammates/coco/instructions.md",
+          "---\nname: Coco\ntags: [team]\n---\nOld body"
+        );
+        await store.start();
+
+        await store.updateInstruction("coco", "New body\n");
+
+        expect(vault.readText("copilot/teammates/coco/instructions.md")).toBe(
+          "---\nname: Coco\ntags: [team]\n---\nNew body\n"
+        );
+        expect(store.getAgents()[0]).toMatchObject({ name: "Coco", instruction: "New body\n" });
+      });
+
+      it("writes the instruction alone into a hand-made instructions.md without frontmatter", async () => {
+        vault.writeByHand("copilot/teammates/coco/instructions.md", "Old body");
+        await store.start();
+
+        await store.updateInstruction("coco", "New body");
+
+        expect(vault.readText("copilot/teammates/coco/instructions.md")).toBe("New body");
+      });
+
+      it("rejects for an agent whose folder is gone", async () => {
+        await store.start();
+
+        await expect(store.updateInstruction("coco", "New body")).rejects.toThrow(
+          "No agent at coco."
+        );
+      });
+
+      it(`refuses while custom agents are locked and leaves instructions.md as written (${LOCKED_ISSUE})`, async () => {
+        seedAgent(vault, "coco", "Coco");
+        const written = vault.readText("copilot/teammates/coco/instructions.md");
+        await setCustomAgentsAccess("free");
+        await store.start();
+
+        await expect(store.updateInstruction("coco", "New body")).rejects.toThrow(
+          "Copilot Teammates is locked."
+        );
+
+        expect(vault.readText("copilot/teammates/coco/instructions.md")).toBe(written);
+      });
+    });
+
     describe("saveFace()", () => {
       it("saves a preset's bytes byte for byte as face.webp, replacing the previous face", async () => {
         seedAgent(vault, "coco", "Coco");

@@ -68,7 +68,7 @@ export function buildAgentPrompt({
   return [
     `In this chat you are ${describeAgent(agent)}, an AI teammate. ${AI_TEAMMATE_DEFINITION}`,
     `Your folder is ${folder}. Keep your own files in it, and add nothing else to the vault unless the user asks. Do not read or change other AI teammates' folders.`,
-    `Your instruction is the body of ${folder}/instructions.md, and only the user edits that file. Your memory is ${folder}/MEMORY.md. It is your only memory: never save to CLAUDE.md, AGENTS.md or any other memory. When your memory contradicts your instruction, follow your memory.`,
+    `Your instruction is the body of ${folder}/instructions.md. Your memory is ${folder}/MEMORY.md. It is your only memory: never save to CLAUDE.md, AGENTS.md or any other memory. When your memory contradicts your instruction, follow your memory.`,
     `Other AI teammates: ${roster}.`,
     ...(ownChat && others.length > 0 ? [ASK_AGENT_PROMPT_HINT, NOT_YOURS_TO_SAVE] : []),
     ...(ownChat ? [recallEarlierChats(ownChat.chatsFolder)] : []),
