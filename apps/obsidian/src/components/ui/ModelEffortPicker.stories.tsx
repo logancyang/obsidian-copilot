@@ -62,7 +62,7 @@ export const Unlicensed: StoryObj<Props> = {
           provider: "copilot-plus",
           enabled: true,
           _needsLicense: true,
-          _disabledReason: "Copilot license required",
+          _disabledReason: "Included with Plus",
           _subtitle: "The default model: fastest responses and the most quota.",
         },
         ...ConcreteEffort.args.override.models,

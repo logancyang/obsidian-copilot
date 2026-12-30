@@ -1,4 +1,4 @@
-# Context and Mentions
+# Context and mentions
 
 Context is the material Copilot gives an AI with your request. Choose the shortest lifetime that fits the job:
 
@@ -65,11 +65,11 @@ Editing a sent Quick Chat message keeps its original attachments. Switching the 
 
 Quick Chat attachments apply to the next Quick Chat message. They do not become Copilot Chat context, Project context, or `AGENTS.md` instructions.
 
-For vault-wide semantic search and AI history that you own outside the plugin, use [Miyo](vault-search-and-indexing.md). Miyo provides the local-first search path for Copilot V4.
+For vault-wide semantic search and AI history that you own outside the plugin, use [Miyo](vault-search-and-indexing.md).
 
 ## Related
 
 - [Copilot Chat](agent-mode-and-tools.md)
 - [Projects](projects.md)
-- [Instructions for Copilot Chat and Quick Chat](system-prompts.md)
+- [Custom instructions](system-prompts.md)
 - [Quick Chat](chat-interface.md)

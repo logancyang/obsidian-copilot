@@ -499,6 +499,35 @@ describe("ConfigureProviderDialog", () => {
       );
     });
 
+    it("saves a discovered model with the input types its endpoint reports, and leaves them unset for a model the endpoint reports none for (https://github.com/logancyang/obsidian-copilot/issues/4934)", async () => {
+      mockListProviderModels.mockResolvedValue({
+        ok: true,
+        modelIds: ["vision-model", "silent-model"],
+        inputModalities: { "vision-model": ["text", "image"] },
+      });
+      render(
+        <ConfigureProviderForm state={{ mode: "new", source: ollamaSource }} onClose={jest.fn()} />
+      );
+      await waitFor(() => expect(screen.getByTestId("model-row-vision-model")).toBeTruthy());
+      fireEvent.click(rowCheckbox("vision-model"));
+      fireEvent.click(rowCheckbox("silent-model"));
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(mockSetupProvider).toHaveBeenCalledTimes(1));
+      expect(mockSetupProvider).toHaveBeenCalledWith(
+        expect.objectContaining({
+          models: [
+            {
+              id: "vision-model",
+              displayName: "vision-model",
+              modalities: { input: ["text", "image"] },
+            },
+            { id: "silent-model", displayName: "silent-model" },
+          ],
+        })
+      );
+    });
+
     it("disables Save for a custom endpoint until a Base URL is entered (https://github.com/logancyang/obsidian-copilot/issues/2895)", () => {
       render(
         <ConfigureProviderForm
@@ -676,6 +705,65 @@ describe("ConfigureProviderDialog", () => {
       await waitFor(() => expect(onClose).toHaveBeenCalled());
       const saved = mockBulkSet.mock.calls[0][1] as Array<{ id: string; limits?: unknown }>;
       expect(saved.find((m) => m.id === "claude-sonnet")?.limits).toEqual({ context: 200000 });
+    });
+
+    it("adds the endpoint-reported input types to a saved custom model when its provider is saved again (https://github.com/logancyang/obsidian-copilot/issues/4934)", async () => {
+      mockListProviderModels.mockResolvedValue({
+        ok: true,
+        modelIds: ["work-model", "new-model"],
+        inputModalities: { "work-model": ["text", "image"] },
+      });
+      const onClose = jest.fn();
+      render(
+        <ConfigureProviderForm state={{ mode: "edit", providerId: "p-custom" }} onClose={onClose} />
+      );
+      await waitFor(() => expect(screen.getByTestId("model-row-new-model")).toBeTruthy());
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(onClose).toHaveBeenCalled());
+      expect(mockBulkSet).toHaveBeenCalledWith("p-custom", [
+        {
+          id: "work-model",
+          displayName: "Work model",
+          modalities: { input: ["text", "image"] },
+        },
+      ]);
+    });
+
+    it("keeps a catalog model's input types over the ones its endpoint reports, and fills them in for a catalog model without any (https://github.com/logancyang/obsidian-copilot/issues/4934)", async () => {
+      mockGetProvider.mockReturnValue({
+        ...anthropicCatalogMetadata,
+        models: {
+          ...anthropicCatalogMetadata.models,
+          "claude-sonnet": {
+            ...anthropicCatalogMetadata.models["claude-sonnet"],
+            modalities: { input: ["text", "image"], output: ["text"] },
+          },
+        },
+      });
+      mockListProviderModels.mockResolvedValue({
+        ok: true,
+        modelIds: ["claude-sonnet", "claude-opus", "new-model"],
+        inputModalities: { "claude-sonnet": ["text"], "claude-opus": ["text", "image"] },
+      });
+      const onClose = jest.fn();
+      render(
+        <ConfigureProviderForm state={{ mode: "edit", providerId: "p1" }} onClose={onClose} />
+      );
+      await waitFor(() => expect(screen.getByTestId("model-row-new-model")).toBeTruthy());
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(onClose).toHaveBeenCalled());
+      expect(mockBulkSet).toHaveBeenCalledWith("p1", [
+        expect.objectContaining({
+          id: "claude-sonnet",
+          modalities: { input: ["text", "image"], output: ["text"] },
+        }),
+        expect.objectContaining({
+          id: "claude-opus",
+          modalities: { input: ["text", "image"] },
+        }),
+      ]);
     });
 
     it("does not save a context window reported by the previous Base URL after the Base URL changes (https://github.com/logancyang/obsidian-copilot/issues/3840)", async () => {

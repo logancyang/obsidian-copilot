@@ -13,7 +13,7 @@ describe("productLinks", () => {
         "https://www.obsidiancopilot.com/pricing",
       ],
       [PRODUCT_URLS.COPILOT_DASHBOARD, "usage_footer", "https://www.obsidiancopilot.com/dashboard"],
-      [PRODUCT_URLS.MIYO, "pairing", "https://www.miyo.md/"],
+      [PRODUCT_URLS.MIYO, "license_settings", "https://www.miyo.md/"],
       [PRODUCT_URLS.OPENARTIFACTS, "welcome_modal", "https://openartifacts.ai/"],
     ] as const)(
       "tags %s from %s with the shared source and the placement",

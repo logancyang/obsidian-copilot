@@ -108,7 +108,7 @@ export async function syncCopilotPlusProvider(
   try {
     if (!isPaidUser || !licenseKey) {
       await api.setup.copilotPlus.unregisterPlusProvider();
-      // The locked "Copilot license required" rows render from the same cache,
+      // The locked "Included with Plus" rows render from the same cache,
       // so an install that never signs in has to read the (public) endpoint
       // itself or it never learns the Plus models exist. Removal above is
       // already done, so nothing here delays a sign-out, and the read abandons

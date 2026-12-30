@@ -62,6 +62,59 @@ describe("listOpenAICompatibleModels", () => {
       });
     });
 
+    it("https://github.com/logancyang/obsidian-copilot/issues/4934 returns the input types each model reports under architecture, skipping models that report none or an unusable list", async () => {
+      mockSafeFetch.mockResolvedValue(
+        fakeResponse(200, {
+          data: [
+            {
+              id: "vision-model",
+              architecture: {
+                input_modalities: ["text", "image", "video"],
+                output_modalities: ["text"],
+              },
+            },
+            { id: "text-model", architecture: { input_modalities: ["text"] } },
+            { id: "plain-model" },
+            { id: "other-architecture-model", architecture: "qwen3" },
+            { id: "empty-model", architecture: { input_modalities: [] } },
+            { id: "bad-model", architecture: { input_modalities: ["text", 1] } },
+          ],
+        })
+      );
+      const result = await listOpenAICompatibleModels("http://localhost:8000/v1");
+      expect(result).toEqual({
+        ok: true,
+        modelIds: [
+          "vision-model",
+          "text-model",
+          "plain-model",
+          "other-architecture-model",
+          "empty-model",
+          "bad-model",
+        ],
+        inputModalities: {
+          "vision-model": ["text", "image", "video"],
+          "text-model": ["text"],
+        },
+      });
+    });
+
+    it("https://github.com/logancyang/obsidian-copilot/issues/4824 returns the `file` input type, OpenRouter's name for PDFs, as `pdf`", async () => {
+      mockSafeFetch.mockResolvedValue(
+        fakeResponse(200, {
+          data: [
+            { id: "pdf-model", architecture: { input_modalities: ["text", "image", "file"] } },
+          ],
+        })
+      );
+      const result = await listOpenAICompatibleModels("http://localhost:8000/v1");
+      expect(result).toEqual({
+        ok: true,
+        modelIds: ["pdf-model"],
+        inputModalities: { "pdf-model": ["text", "image", "pdf"] },
+      });
+    });
+
     it("requests /models from the base URL without its trailing slash", async () => {
       mockSafeFetch.mockResolvedValue(fakeResponse(200, { data: [] }));
       await listOpenAICompatibleModels("http://localhost:1234/v1/");
