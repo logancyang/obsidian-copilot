@@ -1,6 +1,16 @@
 # Feature map guide
 
-How to keep [`feature-map/`](feature-map/README.md) true. The map describes what users can do and see, so it changes when the product does, not when the code does.
+How to test a change against [`feature-map/`](feature-map/README.md) and keep the map true. The map describes what users can do and see, so it changes when the product does, not when the code does.
+
+## Testing a change against the map
+
+An edit to the map can hide a lost behavior: the text matches the new build, and nobody notices what users can no longer do. For every user-facing change:
+
+1. **Before coding,** read the entries for the features the change touches. They are what users have today.
+2. **In the live check,** walk those entries as the base branch has them, for example `git show origin/master:internal-docs/feature-map/projects.md`, not as the change rewrites them. For a UI change, someone other than the builder, a person or a separate agent, does the walk.
+3. **In the PR,** list each promise the change removes or weakens under `What`, as "Users lose: …". Say why it is intended, or what users do instead in every layout and license the promise covered. If there is no answer, the change is not finished.
+
+A step that fails is a finding about the build or about the map. Check the code before deciding which.
 
 ## When to update
 
