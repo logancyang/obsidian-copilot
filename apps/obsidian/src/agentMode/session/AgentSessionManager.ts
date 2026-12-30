@@ -2685,7 +2685,7 @@ export class AgentSessionManager {
     });
     // A backend can send a reply's closing question after its turn ends, so the verdict follows the text the chat shows.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1187
-    if (state?.judgedText !== undefined) {
+    if (state?.judgedText !== undefined && session.getStatus() === "idle") {
       const closingText = lastReplyClosingText(messages);
       if (closingText !== state.judgedText) {
         this.supersedeAttention(session.internalId);
@@ -2930,6 +2930,9 @@ export class AgentSessionManager {
       reply.kind === "reply" && !hasRunningTask(session)
         ? lastReplyClosingText(session.store.getDisplayMessages())
         : undefined;
+    // A message queued during a turn is sent before its own reply starts, so each new reply supersedes the last verdict.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1187
+    this.supersedeAttention(session.internalId);
     const attentionEpoch = state.attentionEpoch;
     state.judgedText = judgedText;
     state.repliedThisRun = true;
