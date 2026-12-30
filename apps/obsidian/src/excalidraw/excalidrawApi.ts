@@ -11,6 +11,10 @@ import { v4 as uuidv4 } from "uuid";
 
 export const EXCALIDRAW_PLUGIN_ID = "obsidian-excalidraw-plugin";
 const EXCALIDRAW_VIEW_TYPE = "excalidraw";
+// Claude refuses a tool result over 16 MB and the browser can't draw a canvas over about 268 megapixels, so a large
+// drawing at full size gave the agent no picture. At 4 megapixels even a drawing full of photos stays under 16 MB.
+// https://github.com/logancyang/obsidian-copilot/issues/4827
+const MAX_RENDER_PIXELS = 4_000_000;
 
 interface MutableElement {
   x: number;
@@ -26,6 +30,7 @@ interface ExcalidrawAutomate {
   getAPI(view?: View): ExcalidrawAutomate;
   isExcalidrawFile(file: TFile): boolean;
   getSceneFromFile(file: TFile): Promise<{ elements: SceneElement[] } | null>;
+  getBoundingBox(elements: readonly SceneElement[]): { width: number; height: number };
   createPNGBase64(templatePath?: string, scale?: number): Promise<string>;
   executeCLI(request: Record<string, unknown>): Promise<ExcalidrawCliReply>;
   getViewElements(): SceneElement[];
@@ -129,10 +134,13 @@ export function getExcalidrawApi(app: App): ExcalidrawApi | null {
       const file = drawing(path);
       return file ? ((await ea.getSceneFromFile(file))?.elements ?? null) : null;
     },
-    renderPng: (path: string) =>
-      withFreshApi(undefined, async (fresh) =>
-        (await fresh.createPNGBase64(vaultPath(path), 1)).replace(/^data:image\/png;base64,/, "")
-      ),
+    renderPng: (path: string, elements: readonly SceneElement[]) =>
+      withFreshApi(undefined, async (fresh) => {
+        const { width, height } = fresh.getBoundingBox(elements);
+        const scale = Math.min(1, Math.sqrt(MAX_RENDER_PIXELS / (width * height)));
+        const png = await fresh.createPNGBase64(vaultPath(path), scale);
+        return png.replace(/^data:image\/png;base64,/, "");
+      }),
     execute: (request: Record<string, unknown>) =>
       ea.executeCLI(
         typeof request.path === "string" ? { ...request, path: vaultPath(request.path) } : request

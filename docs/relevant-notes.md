@@ -1,20 +1,20 @@
-# Use Live Relevant Notes in Copilot
+# Relevant Notes
 
 Relevant Notes brings related notes into view while you work. You can read a suggestion, link it into your writing, or add it to a chat before asking your question.
 
 This guide covers two workflows: discovering connections while writing a note, and finding useful context while composing a chat message.
 
-## Before you start
+## Before you use Relevant Notes
 
 Use desktop Copilot 4.0.8 or newer with Miyo 0.2.27 or newer, running and connected to your indexed vault. If you have not connected it yet, follow [Connect Miyo with Obsidian Copilot](miyo-setup.md).
 
 ## 1. Open Relevant Notes
 
-Open the Copilot Chat view and choose **Relevant Notes**. Use **Open in separate pane** if you want to keep the suggestions visible beside your editor or chat. You can still open the list from the home. Choosing **Open in separate pane** again brings the existing pane into view.
+On the Copilot Chat home, click **Relevant notes** at the top. To keep the suggestions beside your editor or chat, click **Open in separate pane**. You can still open the list from the home while the pane is open, and **Open in separate pane** brings the existing pane into view. You can also find **Open Relevant Notes** under **Actions** in [Copilot search](copilot-search.md) or in the command palette.
 
-The percentage beside each note shows how closely it matches. Hover over a note to see the percentage to one decimal place in the preview.
+The percentage beside each note shows how closely it matches. Hover over a note to read its preview, with the percentage to one decimal place. The preview shows the note's formatted Markdown without its properties and scrolls for longer notes.
 
-Turn on **Live**. The source label tells you what the suggestions relate to, such as the open note or the chat context.
+Check that **Live** is on. The source label tells you what the suggestions relate to: the note name, or **Chat context**.
 
 ## 2. Discover related notes while writing
 
@@ -63,22 +63,46 @@ For example, a note about silent writing might remind you to ask for a workshop 
 
 Suggested notes are not all attached automatically. You choose which ones to add before sending.
 
-## Which context is being used?
+## How Relevant Notes picks notes
 
-When chat-based Live suggestions are active, they follow your chat draft and conversation. When Live is off, Relevant Notes stays tied to the editor note.
+Miyo finds every suggestion and its percentage. Copilot keeps Miyo's order. **Outgoing link** and **Backlink** badges mark suggestions that link to or from the source note, but links and backlinks never add rows of their own.
+
+Miyo's folder rules decide which notes can appear. To keep a folder out of the list, exclude it in Miyo. See [Review which notes are included](miyo-setup.md#3-review-which-notes-are-included).
+
+## Which context Relevant Notes uses
+
+With **Live** on, Relevant Notes follows the last editor or chat you focused. Clicking inside Relevant Notes keeps the current source. **Live** is on by default, and Copilot remembers your choice.
+
+For a chat, suggestions use the conversation, your unsent draft, selected text, and notes attached to the chat. A Project chat also uses the Project's linked notes and folders until you type or send a message. An empty message box still uses the conversation; a completely empty chat uses the active note.
+
+Suggestions refresh after you pause typing for half a second, when attachments change, and when the agent finishes a response. The previous results stay visible while a refresh runs. If your system is set to reduce motion, the list updates without animation.
+
+**Add to chat** adds a suggested note to the chat and refreshes the suggestions. Notes attached in full don't appear as suggestions; a note you quoted only part of still can. Miyo looks up attachments it has already indexed and does not index new ones. Copilot shows a notice for attachments it skipped.
+
+With **Live** off, only the active note supplies context. The list stays fixed until you open another note or reconnect Miyo. Editor suggestions follow Miyo's index, so they arrive a few seconds after you type.
 
 If suggestions seem unrelated to what you intended, check the source label first. Then check that the note or chat you want to work with is active.
 
 ## If suggestions do not appear
 
-| Message or symptom                                   | What to do                                                                                                    |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Miyo is not connected                                | Start Miyo and reconnect in Copilot settings.                                                                 |
-| This vault is not registered                         | Add this vault to Miyo.                                                                                       |
-| Still indexing or note not indexed                   | Let indexing finish and review the note's status in Miyo.                                                     |
-| This note is excluded                                | Check Miyo's folder rules.                                                                                    |
-| No semantic matches yet                              | Try a note with more useful text or a more specific question. A connected index may have no related material. |
-| No usable chat context                               | Write a message or add an indexed note.                                                                       |
-| Editor suggestions work, but chat suggestions do not | Check Copilot and Miyo versions and turn on Live. Chat suggestions require Miyo 0.2.27 support.               |
+Relevant Notes shows a card that names the problem. None of these cards lists linked notes or backlinks instead.
+
+| Card                                      | What to do                                                                                                                                                                                                                     |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Add semantic matches with Miyo**        | Download Miyo and connect it. **Open Miyo settings** opens **Settings → Copilot → Miyo**.                                                                                                                                      |
+| **Miyo is not connected**                 | Start Miyo, then click **Check connection** in **Settings → Copilot → Miyo**.                                                                                                                                                  |
+| **This vault isn't registered in Miyo**   | Add the named vault in Miyo. On a local connection, **Open folder settings in Miyo** opens it. With a remote server or on mobile, **Review Miyo connection** opens Copilot's Miyo settings; add the vault in Miyo on the host. |
+| **Miyo is still indexing this note**      | Let indexing finish, then click **Refresh**.                                                                                                                                                                                   |
+| **Miyo found no text in this note**       | Miyo read the note and found no searchable text. Add text, or try another note.                                                                                                                                                |
+| **Miyo couldn't index this note**         | Read Miyo's error on the card. On a local connection, **Open Miyo** opens this vault's folder; with a remote server or on mobile, check the folder on the host.                                                                |
+| **This note is excluded in Miyo**         | The card names the rule that excludes it when Miyo reports one. Change the folder's rules in Miyo; on a local connection, **Open folder settings in Miyo** opens them.                                                         |
+| **This note isn't indexed in Miyo**       | An older Miyo can't report why. Update Miyo to see the reason.                                                                                                                                                                 |
+| **No semantic matches yet**               | Miyo is connected but found no related notes. Try a note with more text, or a more specific chat message.                                                                                                                      |
+| **No usable chat context**                | The attachments aren't in Miyo. Write a message or add an indexed note.                                                                                                                                                        |
+| **Chat context is too large**             | Remove some attached context or start a shorter chat.                                                                                                                                                                          |
+| **Miyo couldn't use this chat context**   | Check that this vault is registered in Miyo, then try again. **Open Miyo settings** opens **Settings → Copilot → Miyo**.                                                                                                       |
+| Editor suggestions work, chat ones do not | Chat suggestions need Miyo 0.2.27 or newer. With an older Miyo, Relevant Notes uses the open note and shows its name as the source. Update Miyo, and open a Markdown note if no source is shown.                               |
+
+For connection problems, see [Miyo is unavailable or search is not running](troubleshooting-and-faq.md#miyo-is-unavailable-or-search-is-not-running).
 
 [Watch the full Relevant Notes demo →](https://pub-d0d5db63b5e446cc848d32b65229d622.r2.dev/copilot/releases/4.0.8/relevant-notes-demo-20260910.mp4)
