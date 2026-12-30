@@ -15,7 +15,7 @@ OpenCode restarts right away, so no chat keeps searching the old way.
 
 ## Use your own web search
 
-1. Choose a **Web search provider**: **Firecrawl**, **Perplexity Sonar**, **Parallel** or **Exa**.
+1. Choose a **Web search provider**: **Firecrawl**, **Perplexity Sonar**, **Parallel**, **Exa** or **SearchApi**.
 2. Paste your API key for that provider.
 3. Open **Settings → Copilot → Skills** and check that **copilot-web-search** is on.
 
