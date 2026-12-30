@@ -1,6 +1,7 @@
 import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import {
+  ContextActiveNoteBadge,
   ContextNoteBadge,
   ContextSelectedTextBadge,
   OpenQuoteIdContext,
@@ -43,6 +44,31 @@ const web: SelectedTextContext = {
 };
 
 describe("ContextBadges", () => {
+  describe("ContextActiveNoteBadge()", () => {
+    const badgeText = (path: string) =>
+      render(
+        <ContextActiveNoteBadge
+          currentActiveFile={new (TFile as unknown as new (path: string) => TFile)(path)}
+          onRemove={jest.fn()}
+        />
+      ).container.textContent;
+
+    it("marks an open Markdown note as Current", () => {
+      expect(badgeText("Plan.md")).toContain("PlanPlan.mdCurrent");
+    });
+
+    it.each([
+      ["report.pdf", "pdf"],
+      ["board.canvas", "canvas"],
+      ["paper.tex", "tex"],
+    ])(
+      "adds the file type after Current for %s (https://github.com/logancyang/obsidian-copilot/issues/4902)",
+      (path, type) => {
+        expect(badgeText(path)).toMatch(new RegExp(`Current${type}$`));
+      }
+    );
+  });
+
   describe("ContextNoteBadge()", () => {
     const renderBadge = (path: string) =>
       render(

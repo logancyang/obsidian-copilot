@@ -885,8 +885,8 @@ describe("MiyoClient", () => {
             text: "",
           } as RequestUrlResponse);
 
-        await expect(new MiyoClient().addFolder({ path: "/Users/me/vault" })).rejects.toThrow(
-          `Miyo add-folder failed with status 409: ${detail}`
+        await expect(new MiyoClient().addFolder({ path: "/Users/me/vault" })).rejects.toMatchObject(
+          { status: 409, detail }
         );
         expect(
           mockedRequestUrl.mock.calls.map(([request]) =>
@@ -915,8 +915,8 @@ describe("MiyoClient", () => {
             json: {},
             text: "verification failed",
           } as RequestUrlResponse);
-        await expect(new MiyoClient().addFolder({ path: "/Users/me/vault" })).rejects.toThrow(
-          "Miyo add-folder failed with status 409: Original conflict"
+        await expect(new MiyoClient().addFolder({ path: "/Users/me/vault" })).rejects.toMatchObject(
+          { status: 409, detail: "Original conflict" }
         );
       }
     );
@@ -929,9 +929,10 @@ describe("MiyoClient", () => {
           text: "",
         } as RequestUrlResponse)
         .mockRejectedValueOnce(new Error("verification network failure"));
-      await expect(new MiyoClient().addFolder({ path: "/Users/me/vault" })).rejects.toThrow(
-        "Miyo add-folder failed with status 409: Original conflict"
-      );
+      await expect(new MiyoClient().addFolder({ path: "/Users/me/vault" })).rejects.toMatchObject({
+        status: 409,
+        detail: "Original conflict",
+      });
     });
 
     it("preserves the original conflict after eight seconds when verification never responds (https://github.com/Brevilabs/obsidian-copilot-private/issues/402)", async () => {
@@ -946,7 +947,7 @@ describe("MiyoClient", () => {
           .mockReturnValueOnce(new Promise<never>(() => {}) as never);
         const result = expect(
           new MiyoClient().addFolder({ path: "/Users/me/vault" })
-        ).rejects.toThrow("Miyo add-folder failed with status 409: Original conflict");
+        ).rejects.toMatchObject({ status: 409, detail: "Original conflict" });
 
         await jest.advanceTimersByTimeAsync(8001);
 
@@ -966,9 +967,10 @@ describe("MiyoClient", () => {
       } as RequestUrlResponse);
 
       const client = new MiyoClient();
-      await expect(client.addFolder({ path: "relative/path" })).rejects.toThrow(
-        "Miyo add-folder failed with status 400: path must be absolute"
-      );
+      await expect(client.addFolder({ path: "relative/path" })).rejects.toMatchObject({
+        status: 400,
+        detail: "path must be absolute",
+      });
     });
 
     it("throws when the request fails at the network level", async () => {

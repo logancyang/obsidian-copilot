@@ -1,4 +1,9 @@
-import type { ModelManagementApi, Provider, ProviderOrigin } from "@/modelManagement";
+import type {
+  EnabledBackendEntry,
+  ModelManagementApi,
+  Provider,
+  ProviderOrigin,
+} from "@/modelManagement";
 import type CopilotPlugin from "@/main";
 import type { AgentSessionManager, BackendDescriptor } from "@/agentMode";
 import { logInfo } from "@/logger";
@@ -60,6 +65,7 @@ interface ApiFake {
   agentProviders: Array<{ providerId: string; origin: { kind: string; agentType: string } }>;
   byok: Array<{ origin: { kind: string; catalogProviderId?: string } }>;
   plus: Array<{ origin: { kind: string } }>;
+  enabled: Record<string, EnabledBackendEntry[]>;
   registerAgentProvider: jest.Mock;
   syncAgentModels: jest.Mock;
 }
@@ -68,6 +74,7 @@ function makeApiFake(): ApiFake {
   const agentProviders: ApiFake["agentProviders"] = [];
   const byok: ApiFake["byok"] = [];
   const plus: ApiFake["plus"] = [];
+  const enabled: ApiFake["enabled"] = {};
 
   const registerAgentProvider = jest.fn(
     async (input: { agentType: string; wireModelIds: string[] }) => {
@@ -90,6 +97,9 @@ function makeApiFake(): ApiFake {
         return [];
       },
     },
+    backendConfigRegistry: {
+      resolveEnabled: (backend: string) => enabled[backend] ?? [],
+    },
     setup: { agent: { registerAgentProvider, syncAgentModels } },
   } as unknown as ModelManagementApi;
 
@@ -98,9 +108,19 @@ function makeApiFake(): ApiFake {
     agentProviders,
     byok,
     plus,
+    enabled,
     registerAgentProvider,
     syncAgentModels,
   };
+}
+
+function enabledEntry(id: string, origin: ProviderOrigin): EnabledBackendEntry {
+  return {
+    configuredModelId: `cm-${id}`,
+    state: "ok",
+    configuredModel: { configuredModelId: `cm-${id}`, providerId: "p", info: { id } },
+    provider: { providerId: "p", origin },
+  } as EnabledBackendEntry;
 }
 
 interface ManagerFake {
@@ -307,6 +327,81 @@ describe("agentModelDiscovery", () => {
         resolvedModelIds: {},
       });
       unsub();
+    });
+
+    describe("when OpenCode stops reporting models the user turned on", () => {
+      const OPENCODE_ORIGIN: ProviderOrigin = { kind: "agent", agentType: "opencode" };
+
+      async function syncedWireIds(
+        reported: string[],
+        enabled: EnabledBackendEntry[],
+        byok: ApiFake["byok"] = []
+      ): Promise<string[]> {
+        mockDescriptors = [makeDescriptor({ id: "opencode" })];
+        const m = makeManagerFake();
+        const a = makeApiFake();
+        a.agentProviders.push({
+          providerId: "prov-opencode",
+          origin: { kind: "agent", agentType: "opencode" },
+        });
+        a.enabled.opencode = enabled;
+        a.byok.push(...byok);
+        m.setCatalog("opencode", catalogWithModels(reported));
+
+        const unsub = wireAgentModelDiscovery(makePlugin(a.api), m.manager);
+        await waitFor(() => expect(a.syncAgentModels).toHaveBeenCalledTimes(1));
+        unsub();
+        return a.syncAgentModels.mock.calls[0][0].wireModelIds;
+      }
+
+      it("keeps a turned-on model while its local server is off and nothing from that server is listed (https://github.com/logancyang/obsidian-copilot/issues/4918)", async () => {
+        expect(
+          await syncedWireIds(
+            ["opencode/big-pickle"],
+            [enabledEntry("lmstudio/qwen/qwen3-4b", OPENCODE_ORIGIN)]
+          )
+        ).toEqual(["opencode/big-pickle", "lmstudio/qwen/qwen3-4b"]);
+      });
+
+      it("keeps a turned-on model when OpenCode lists its built-in models for the server that is off (https://github.com/logancyang/obsidian-copilot/issues/4918)", async () => {
+        expect(
+          await syncedWireIds(
+            ["lmstudio/openai/gpt-oss-20b"],
+            [enabledEntry("lmstudio/qwen/qwen3-4b", OPENCODE_ORIGIN)]
+          )
+        ).toEqual(["lmstudio/openai/gpt-oss-20b", "lmstudio/qwen/qwen3-4b"]);
+      });
+
+      it("lists a turned-on model once while its local server is on (https://github.com/logancyang/obsidian-copilot/issues/4918)", async () => {
+        expect(
+          await syncedWireIds(
+            ["lmstudio/qwen/qwen3-4b"],
+            [enabledEntry("lmstudio/qwen/qwen3-4b", OPENCODE_ORIGIN)]
+          )
+        ).toEqual(["lmstudio/qwen/qwen3-4b"]);
+      });
+
+      it("drops a turned-on cloud model that is gone from the list (https://github.com/logancyang/obsidian-copilot/issues/4918)", async () => {
+        expect(
+          await syncedWireIds(
+            ["opencode/big-pickle"],
+            [enabledEntry("opencode/retired-free", OPENCODE_ORIGIN)]
+          )
+        ).toEqual(["opencode/big-pickle"]);
+      });
+
+      it("drops OpenCode's copy of a local model once the same provider is set up under BYOK (https://github.com/logancyang/obsidian-copilot/issues/4918)", async () => {
+        expect(
+          await syncedWireIds(
+            ["opencode/big-pickle"],
+            [
+              enabledEntry("qwen/qwen3-4b", { kind: "byok", catalogProviderId: "lmstudio" }),
+              enabledEntry("lmstudio/qwen/qwen3-4b", OPENCODE_ORIGIN),
+            ],
+            [{ origin: { kind: "byok", catalogProviderId: "lmstudio" } }]
+          )
+        ).toEqual(["opencode/big-pickle"]);
+      });
     });
 
     it("does nothing when a later probe reports the same model list", async () => {

@@ -361,6 +361,21 @@ function opencodeCompactionFromMeta(meta: Record<string, unknown>): SessionUpdat
   }
 }
 
+interface OpencodeRetryMarker {
+  attempt: number;
+  error: { message: string };
+}
+
+// opencode reports a failed provider call it will try again only in this marker, and null once the next attempt settles. https://github.com/logancyang/obsidian-copilot/issues/4946
+function opencodeRetryFromMeta(meta: Record<string, unknown>): SessionUpdate | null {
+  if (meta["opencode/child-session"]) return null;
+  const marker = meta["opencode/retry"] as OpencodeRetryMarker | null;
+  return {
+    sessionUpdate: "provider_retry",
+    retry: marker && { attempt: marker.attempt, message: marker.error.message },
+  };
+}
+
 function acpUpdateToSessionUpdate(
   update: SessionNotification["update"],
   compactionTrigger: CompactionTrigger
@@ -407,6 +422,7 @@ function acpUpdateToSessionUpdate(
     case "session_info_update": {
       const meta = update._meta;
       if (meta?.["opencode/compaction"]) return opencodeCompactionFromMeta(meta);
+      if (meta?.["opencode/retry"] !== undefined) return opencodeRetryFromMeta(meta);
       return { sessionUpdate: "session_info_update", title: update.title };
     }
     case "current_mode_update":

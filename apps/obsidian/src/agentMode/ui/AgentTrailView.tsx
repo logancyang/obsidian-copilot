@@ -3,6 +3,7 @@ import { agentResponseText, buildAgentTrail } from "@/agentMode/ui/agentTrail";
 import type {
   AgentCancelCause,
   AgentMessagePart,
+  ProviderRetry,
   StopReason,
   TurnFileChange,
 } from "@/agentMode/session/types";
@@ -44,6 +45,7 @@ interface AgentTrailProps {
   app: App;
   turnStopReason?: StopReason;
   agentCancelCause?: AgentCancelCause;
+  providerRetry?: ProviderRetry;
   errorText?: string;
   fileChanges?: TurnFileChange[];
   memorySaves?: MemorySaveTrail | null;
@@ -90,6 +92,7 @@ export const AgentTrail: React.FC<AgentTrailProps> = ({
   app,
   turnStopReason,
   agentCancelCause,
+  providerRetry,
   errorText,
   fileChanges,
   memorySaves,
@@ -97,12 +100,15 @@ export const AgentTrail: React.FC<AgentTrailProps> = ({
   onContinue,
 }) => {
   const answer = agentResponseText(parts);
+  // A reply stopped while its provider kept failing must still say why no answer came. https://github.com/logancyang/obsidian-copilot/issues/4946
+  const retryError =
+    providerRetry && !isStreaming ? `**Error:** ${providerRetry.message}` : undefined;
   // A failed turn's error is stored as message text, which a reply with parts never shows.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/633
   const notice =
     errorText && answer.length === 0
       ? errorText
-      : stopReasonNotice(turnStopReason, agentCancelCause);
+      : (retryError ?? stopReasonNotice(turnStopReason, agentCancelCause));
   const hasRunningDuration = isStreaming && turnStartedAtMs !== undefined;
   // A compaction row reports its own progress and is not a reply to time or copy.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/633
@@ -138,6 +144,11 @@ export const AgentTrail: React.FC<AgentTrailProps> = ({
       {notice ? (
         <div className="tw-text-error">
           <AgentMarkdownText text={notice} app={app} />
+        </div>
+      ) : null}
+      {providerRetry && isStreaming ? (
+        <div role="status" className="tw-py-1 tw-pl-1 tw-text-ui-small tw-text-muted">
+          {`Retrying after an error from the model provider: “${providerRetry.message}” (attempt ${providerRetry.attempt})`}
         </div>
       ) : null}
       {turnStopReason !== undefined && fileChanges && fileChanges.length > 0 ? (

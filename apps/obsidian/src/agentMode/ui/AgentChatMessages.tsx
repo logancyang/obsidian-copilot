@@ -97,7 +97,11 @@ function addedDurations(replies: readonly AgentChatMessage[]): number | undefine
 function rendersTrail(message: AgentChatMessage): boolean {
   const hasParts = (message.parts?.length ?? 0) > 0;
   // A reply the agent cancelled before any text or tool activity still owes the user its stop notice. https://github.com/logancyang/obsidian-copilot/issues/4062
-  return message.sender !== USER_SENDER && (hasParts || message.agentCancelCause !== undefined);
+  // So does one whose provider call keeps failing. https://github.com/logancyang/obsidian-copilot/issues/4946
+  return (
+    message.sender !== USER_SENDER &&
+    (hasParts || message.agentCancelCause !== undefined || message.providerRetry !== undefined)
+  );
 }
 
 function findableText(message: AgentChatMessage, isRelay: boolean): string {
@@ -154,7 +158,6 @@ const AgentMessageRow = memo(function AgentMessageRow({
 }: AgentMessageRowProps) {
   const adaptedMessage = toChatMessageView(message);
   const isAssistant = message.sender !== USER_SENDER;
-  const hasParts = (message.parts?.length ?? 0) > 0;
   const renderTrail = rendersTrail(message);
   const endsResponse = responseText !== undefined;
   const runningTurnStartedAtMs = isStreaming ? message.timestamp?.epoch : undefined;
@@ -166,7 +169,7 @@ const AgentMessageRow = memo(function AgentMessageRow({
     runningTurnStartedAtMs !== undefined ? (
       <AgentTurnDurationIndicator status="running" startedAtMs={runningTurnStartedAtMs} />
     ) : null;
-  const isStreamingPlaceholder = isAssistant && isStreaming && !hasParts && !message.message;
+  const isStreamingPlaceholder = isAssistant && isStreaming && !renderTrail && !message.message;
   const memorySaves = useMemo(() => memorySaveTrail(message), [message]);
   const onContinue = endsResponse && onContinueFrom ? () => onContinueFrom(message.id) : undefined;
   const openFileChange = (change: TurnFileChange) =>
@@ -207,6 +210,7 @@ const AgentMessageRow = memo(function AgentMessageRow({
             app={app}
             turnStopReason={message.turnStopReason}
             agentCancelCause={message.agentCancelCause}
+            providerRetry={message.providerRetry}
             errorText={message.isErrorMessage ? message.message : undefined}
             fileChanges={message.fileChanges}
             memorySaves={memorySaves}

@@ -79,6 +79,10 @@ Look for **Permission required** or **Question for you**. Review the inputs or d
 
 Permission choices depend on the active agent. **Stop** cancels the current reply and Claude's running subagents, including their unanswered requests. Review every persistent permission carefully.
 
+### A reply says “Retrying after an error from the model provider”
+
+OpenCode could not get an answer from the model's provider and is trying again. The message in quotes comes from the provider. For a local model, check that its server, such as Ollama, is running. Otherwise, click **Stop** and choose another model.
+
 ### You cannot switch agents in the current chat
 
 A chat keeps its original agent after work begins. Create an empty chat to choose another. Use **All chats** on the Copilot Chat home for earlier work.
@@ -114,7 +118,7 @@ Open **Settings → Copilot → Miyo** and read the badge beside your connection
 
 - **Register this vault with Miyo:** on the computer running Miyo, choose **Register & connect**.
 - **With a remote server or on mobile:** Copilot can't register the vault. Add it in Miyo on the host, then click **Connect** again. Its folder name in Miyo must match the vault name.
-- **Registration fails:** read the error, then review the folders already registered in Miyo, including folders with the same name or folders inside each other.
+- **Registration fails:** Copilot shows why Miyo refused the vault, such as a folder in Miyo that already contains it or has the same name. Fix that folder in Miyo, then choose **Retry**.
 
 **Connected** means Copilot reached Miyo. It does not mean this vault is registered.
 
