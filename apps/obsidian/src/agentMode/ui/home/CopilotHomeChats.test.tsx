@@ -576,6 +576,24 @@ describe("CopilotHomeChats", () => {
       ).toContain("--color-blue");
     });
 
+    it("tints only the unread chats among those that need the user, on the home and in All chats, so a read chat still waiting on the user stands apart (https://github.com/Brevilabs/obsidian-copilot-private/issues/1187)", () => {
+      const unread = chat("unread", { unread: true });
+      const asks = chat("asks", { attention: "waiting" });
+      const tileOf = (title: string) =>
+        screen
+          .getAllByRole("button", { name: new RegExp(`^${title}`) })[0]
+          .closest("[data-chat-tile]")!.className;
+
+      const { unmount } = renderList({ picks: picks({ needYou: [unread, asks] }) });
+      expect(tileOf("unread")).toContain("--color-blue");
+      expect(tileOf("asks")).not.toContain("--color-blue");
+      unmount();
+
+      renderList({ items: [unread, asks] });
+      expect(tileOf("unread")).toContain("--color-blue");
+      expect(tileOf("asks")).not.toContain("--color-blue");
+    });
+
     it(`renders nothing when there are no chats to list, archived ones aside (${ISSUE_1134})`, () => {
       const { container } = renderList({ items: [chat("gone", { archivedAt: NOW })] });
 

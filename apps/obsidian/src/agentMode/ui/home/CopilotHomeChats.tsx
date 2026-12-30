@@ -8,6 +8,7 @@ import { openChangedNote } from "@/agentMode/ui/openChangedNote";
 import {
   groupHomeChats,
   homeChatStatus,
+  isUnread,
   isWaitingOnYou,
   type LiveChatIds,
 } from "@/agentMode/ui/home/homeChatGroups";
@@ -58,8 +59,9 @@ export interface CopilotHomeChatsProps {
 
 const STEP = 50;
 const NO_CHATS: readonly ChatHistoryItem[] = Object.freeze([]);
+const CARD_TILE_CLASS = "tw-rounded-[10px] tw-border tw-border-solid tw-border-transparent";
 const TINTED_CARD_CLASS =
-  "tw-rounded-[10px] tw-border tw-border-solid tw-border-transparent tw-bg-[color-mix(in_srgb,var(--color-blue)_9%,var(--background-secondary))] [--recent-chat-badge:color-mix(in_srgb,var(--text-normal)_9%,transparent)]";
+  "tw-bg-[color-mix(in_srgb,var(--color-blue)_9%,var(--background-secondary))] [--recent-chat-badge:color-mix(in_srgb,var(--text-normal)_9%,transparent)]";
 const GROUP_LABEL_CLASS =
   "tw-px-1 tw-pb-1.5 tw-text-ui-small tw-font-medium tw-leading-[1.4] tw-text-faint";
 const SHORT_GROUP_LABEL_CLASS = "tw-pb-0.5 tw-pt-3";
@@ -364,7 +366,13 @@ export function CopilotHomeChats({
     }
   };
   const tinted = (item: ChatHistoryItem) => (
-    <div key={item.id} data-chat-tile="" className={TINTED_CARD_CLASS}>
+    <div
+      key={item.id}
+      data-chat-tile=""
+      // Only an unread chat is tinted, so a read chat still waiting on the user stands apart from new replies.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1187
+      className={cn(CARD_TILE_CLASS, isUnread(item, live) && TINTED_CARD_CLASS)}
+    >
       {renderCard(item)}
     </div>
   );
@@ -442,7 +450,7 @@ export function CopilotHomeChats({
             >
               {needYouHeading(needYou.length)}
             </div>
-            {/* All chats tints each card that needs the user as the home does; its one-line rows keep them in one shaded
+            {/* All chats tints each unread card that needs the user as the home does; its one-line rows keep them in one shaded
                 group. https://github.com/Brevilabs/obsidian-copilot-private/issues/1146 */}
             <div className={cn("tw-flex tw-flex-col tw-gap-2", oneLine && "tw-gap-0 tw-pb-0.5")}>
               {needYou.map((item) => (oneLine ? renderCard(item) : tinted(item)))}

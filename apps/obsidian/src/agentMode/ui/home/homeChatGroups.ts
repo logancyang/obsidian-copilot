@@ -15,6 +15,10 @@ export interface HomeChatGroups {
 
 const NO_CHATS: readonly ChatHistoryItem[] = Object.freeze([]);
 
+export function isUnread(item: ChatHistoryItem, live: LiveChatIds): boolean {
+  return Boolean(item.unread || item.needsAttention || live.attention.has(item.id));
+}
+
 export function isWaitingOnYou(item: ChatHistoryItem, live: LiveChatIds): boolean {
   return item.attention === "waiting" && !live.waiting.has(item.id) && !live.running.has(item.id);
 }
@@ -25,7 +29,7 @@ export function homeChatStatus(item: ChatHistoryItem, live: LiveChatIds): Sessio
   // Reading a reply that asked the user something does not answer it, so the chat keeps needing them.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1187
   if (item.attention === "waiting") return "waiting";
-  return item.unread || item.needsAttention || live.attention.has(item.id) ? "unread" : "idle";
+  return isUnread(item, live) ? "unread" : "idle";
 }
 
 export function needsYou(item: ChatHistoryItem, live: LiveChatIds): boolean {
