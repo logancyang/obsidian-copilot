@@ -151,21 +151,46 @@ export function TeammatePicker({
         }}
         className="tw-max-h-[var(--radix-dropdown-menu-content-available-height)] tw-w-[292px] tw-max-w-[var(--radix-dropdown-menu-content-available-width)] tw-overflow-y-auto tw-shadow-[shadow:var(--menu-shadow)]"
       >
+        {/* Plain Copilot stays in the menu beside the teammates and can be the default.
+            https://github.com/Brevilabs/obsidian-copilot-private/issues/1188 */}
+        <TeammateRow
+          name="Copilot"
+          face={<CopilotBrandIcon className="tw-size-5 tw-shrink-0 tw-text-normal" />}
+          title=""
+          picked={selected === null}
+          lock={undefined}
+          onChoose={() => {
+            handled.current = true;
+            if (teammates.selected) void teammates.select(null);
+            focusInput();
+          }}
+          onSetDefault={
+            teammates.defaultSlug === null ? undefined : () => saveDefaultTeammate(null)
+          }
+        />
         {agents.map((agent) => (
           <TeammateRow
             key={agent.slug}
-            agent={agent}
+            name={agent.name}
+            face={<AgentFace src={agent.faceSrc} size="s" locked={!!lockOf(agent.slug)} />}
             title={teammateTitle(agent)}
             picked={agent.slug === selected?.slug}
-            isDefault={agent.slug === teammates.defaultSlug}
             lock={lockOf(agent.slug)}
-            onChoose={choose}
-            onTogglePin={() => {
-              if (store) void toggleAgentPin(store, agent);
-            }}
-            onEditProfile={() => {
-              handled.current = true;
-              onMenuGone.current = () => openProfile(agent.slug);
+            onChoose={() => choose(agent.slug)}
+            onSetDefault={
+              agent.slug === teammates.defaultSlug
+                ? undefined
+                : () => saveDefaultTeammate(agent.slug)
+            }
+            profile={{
+              pinned: agent.pinnedAt !== null,
+              onTogglePin: () => {
+                if (store) void toggleAgentPin(store, agent);
+              },
+              onEditProfile: () => {
+                handled.current = true;
+                onMenuGone.current = () => openProfile(agent.slug);
+              },
             }}
           />
         ))}
@@ -195,41 +220,47 @@ export function TeammatePicker({
   );
 }
 
-interface TeammateRowProps {
-  agent: AgentHomeTeammates["agents"][number];
-  title: string;
-  picked: boolean;
-  isDefault: boolean;
-  lock: TeammateLock | undefined;
-  onChoose: (slug: string) => void;
+interface TeammateRowProfile {
+  pinned: boolean;
   onTogglePin: () => void;
   onEditProfile: () => void;
+}
+
+interface TeammateRowProps {
+  name: string;
+  face: React.ReactNode;
+  title: string;
+  picked: boolean;
+  lock: TeammateLock | undefined;
+  onChoose: () => void;
+  onSetDefault: (() => void) | undefined;
+  profile?: TeammateRowProfile;
 }
 
 const ACTIONS_MENU_ITEM_CLASS =
   "tw-h-8 tw-rounded-[6px] tw-py-0 tw-text-ui-small tw-text-muted focus-visible:tw-ring-2 focus-visible:tw-ring-inset focus-visible:tw-ring-ring [&>svg]:tw-mx-[2.5px] [&>svg]:tw-size-[15px]";
 
 function TeammateRow({
-  agent,
+  name,
+  face,
   title,
   picked,
-  isDefault,
   lock,
   onChoose,
-  onTogglePin,
-  onEditProfile,
+  onSetDefault,
+  profile,
 }: TeammateRowProps) {
   return (
     <div className="tw-group tw-flex tw-items-center tw-rounded-[6px] focus-within:tw-bg-modifier-hover hover:tw-bg-modifier-hover">
       <DropdownMenuItem
-        textValue={agent.name}
-        onSelect={() => onChoose(agent.slug)}
+        textValue={name}
+        onSelect={onChoose}
         className={cn(
           MENU_ROW_CLASS,
           "tw-h-12 tw-min-w-0 tw-flex-1 tw-py-1.5 focus:tw-bg-transparent"
         )}
       >
-        <AgentFace src={agent.faceSrc} size="s" locked={!!lock} />
+        {face}
         <span className="tw-flex tw-min-w-0 tw-flex-1 tw-flex-col tw-gap-px">
           <span className="tw-flex tw-min-w-0 tw-items-center tw-gap-1.5">
             <span
@@ -238,7 +269,7 @@ function TeammateRow({
                 lock ? "tw-text-muted" : "tw-text-normal"
               )}
             >
-              {agent.name}
+              {name}
             </span>
             {picked && <Check data-picked className="tw-size-3.5 tw-shrink-0" />}
             {lock && (
@@ -253,7 +284,7 @@ function TeammateRow({
       </DropdownMenuItem>
       {/* A license-locked teammate's files can't change, so it has nothing to pin or edit.
       https://github.com/Brevilabs/obsidian-copilot-private/issues/950 */}
-      {lock !== "license" && (
+      {lock !== "license" && (profile || onSetDefault) && (
         <DropdownMenuSub>
           {/* More actions opens on a click or a key, never as the pointer passes over it on the way down the menu.
           https://github.com/Brevilabs/obsidian-copilot-private/issues/1132 */}
@@ -272,23 +303,27 @@ function TeammateRow({
             alignOffset={9}
             className="tw-w-[170px] tw-shadow-[shadow:var(--menu-shadow)]"
           >
-            <DropdownMenuItem onSelect={onTogglePin} className={ACTIONS_MENU_ITEM_CLASS}>
-              {agent.pinnedAt === null ? <Pin /> : <PinOff />}
-              {agent.pinnedAt === null ? "Pin" : "Unpin"}
-            </DropdownMenuItem>
-            {!isDefault && (
-              <DropdownMenuItem
-                onSelect={() => saveDefaultTeammate(agent.slug)}
-                className={ACTIONS_MENU_ITEM_CLASS}
-              >
+            {profile && (
+              <DropdownMenuItem onSelect={profile.onTogglePin} className={ACTIONS_MENU_ITEM_CLASS}>
+                {profile.pinned ? <PinOff /> : <Pin />}
+                {profile.pinned ? "Unpin" : "Pin"}
+              </DropdownMenuItem>
+            )}
+            {onSetDefault && (
+              <DropdownMenuItem onSelect={onSetDefault} className={ACTIONS_MENU_ITEM_CLASS}>
                 <UserCheck />
                 Set as default
               </DropdownMenuItem>
             )}
-            <DropdownMenuItem onSelect={onEditProfile} className={ACTIONS_MENU_ITEM_CLASS}>
-              <SquarePen />
-              Edit profile
-            </DropdownMenuItem>
+            {profile && (
+              <DropdownMenuItem
+                onSelect={profile.onEditProfile}
+                className={ACTIONS_MENU_ITEM_CLASS}
+              >
+                <SquarePen />
+                Edit profile
+              </DropdownMenuItem>
+            )}
           </DropdownMenuSubContent>
         </DropdownMenuSub>
       )}
