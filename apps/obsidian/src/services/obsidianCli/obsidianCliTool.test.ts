@@ -9,7 +9,10 @@ import {
   runInRunningObsidian,
 } from "@/services/obsidianCli/obsidianCliTool";
 
-jest.mock("@/services/obsidianCli/ObsidianCliClient", () => ({ runObsidianCliArgs: jest.fn() }));
+jest.mock("@/services/obsidianCli/ObsidianCliClient", () => ({
+  ...jest.requireActual<object>("@/services/obsidianCli/ObsidianCliClient"),
+  runObsidianCliArgs: jest.fn(),
+}));
 jest.mock("@/services/obsidianCli/obsidianCliPath", () => ({ resolveObsidianCliPath: jest.fn() }));
 jest.mock("@/utils/desktopRuntime", () => ({
   requireNodeModule: () => ({ homedir: () => "/Users/me" }),
@@ -17,6 +20,7 @@ jest.mock("@/utils/desktopRuntime", () => ({
 
 const ISSUE_833 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/833";
 const ISSUE_1032 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1032";
+const ISSUE_4905 = "https://github.com/logancyang/obsidian-copilot/issues/4905";
 
 function processResult(update: Partial<ObsidianCliProcessResult> = {}): ObsidianCliProcessResult {
   return {
@@ -25,6 +29,7 @@ function processResult(update: Partial<ObsidianCliProcessResult> = {}): Obsidian
     binary: "obsidian-cli",
     attemptedBinaries: ["obsidian-cli"],
     ok: true,
+    timedOut: false,
     stdout: "",
     stderr: "",
     exitCode: 0,
@@ -178,7 +183,99 @@ describe("obsidianCliTool", () => {
       });
     });
 
-    it("returns the CLI's output and SIGTERM as an error when the call is killed at its timeout", async () => {
+    describe("search queue", () => {
+      function setupPendingSearches() {
+        const finish: Array<(result: ObsidianCliProcessResult | Error) => void> = [];
+        const run = jest.fn(
+          (_command: string, _args: string[], _timeoutMs?: number) =>
+            new Promise<ObsidianCliProcessResult>((resolve, reject) => {
+              finish.push((result) => (result instanceof Error ? reject(result) : resolve(result)));
+            })
+        );
+        const call = createObsidianCliCall({
+          getVaultName: () => "My Vault",
+          hostPluginId: "copilot",
+          run,
+        });
+        return { call, run, finish };
+      }
+
+      beforeEach(() => jest.useFakeTimers());
+      afterEach(() => jest.useRealTimers());
+
+      it(`runs searches requested together one at a time, each within 45 s of its own request (${ISSUE_4905})`, async () => {
+        const { call, run, finish } = setupPendingSearches();
+
+        const first = call({ args: ["search", "query=one"] });
+        const second = call({ args: ["search:context", "query=two"] });
+        await jest.advanceTimersByTimeAsync(20_000);
+        expect(run.mock.calls).toEqual([
+          ["search", ["vault=My Vault", "search", "query=one"], 45_000],
+        ]);
+
+        finish[0](processResult({ stdout: "One.md" }));
+        await expect(first).resolves.toEqual({ text: "One.md", isError: false });
+        await jest.advanceTimersByTimeAsync(0);
+        expect(run.mock.calls[1]).toEqual([
+          "search:context",
+          ["vault=My Vault", "search:context", "query=two"],
+          25_000,
+        ]);
+
+        finish[1](processResult({ stdout: "Two.md" }));
+        await expect(second).resolves.toEqual({ text: "Two.md", isError: false });
+      });
+
+      it(`still runs the next search after one that could not start (${ISSUE_4905})`, async () => {
+        const { call, finish } = setupPendingSearches();
+
+        const first = call({ args: ["search", "query=one"] });
+        const second = call({ args: ["search", "query=two"] });
+        await jest.advanceTimersByTimeAsync(0);
+        finish[0](new Error("spawn failed"));
+        expect((await first).isError).toBe(true);
+        await jest.advanceTimersByTimeAsync(0);
+        finish[1](processResult({ stdout: "Two.md" }));
+
+        await expect(second).resolves.toEqual({ text: "Two.md", isError: false });
+      });
+
+      it(`runs other commands without waiting for a search (${ISSUE_4905})`, async () => {
+        const { call, run } = setupPendingSearches();
+
+        void call({ args: ["search", "query=one"] });
+        void call({ args: ["tabs"] });
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect(run.mock.calls.map(([command]) => command).sort()).toEqual(["search", "tabs"]);
+      });
+    });
+
+    it.each(["search", "search:context"])(
+      `reports a %s that needs more time as unfinished rather than failed, and asks for it again (${ISSUE_4905})`,
+      async (command) => {
+        const { call } = setup(processResult({ ok: false, timedOut: true, signal: "SIGTERM" }));
+
+        await expect(call({ args: [command, "query=6747"] })).resolves.toEqual({
+          text: "No results yet: Obsidian is still reading the vault. Run the same search again to continue.",
+          isError: false,
+        });
+      }
+    );
+
+    it(`runs a timed-out command that may change something only once, and asks the agent to check its effect (${ISSUE_4905})`, async () => {
+      const { call, run } = setup(
+        processResult({ ok: false, timedOut: true, signal: "SIGTERM", stdout: "partial" })
+      );
+
+      await expect(call({ args: ["eval", "code=reindex()"] })).resolves.toEqual({
+        text: '"eval" timed out after 45s and may still be running. Check whether it took effect before retrying.\n\npartial',
+        isError: true,
+      });
+      expect(run).toHaveBeenCalledTimes(1);
+    });
+
+    it("returns the CLI's output and SIGTERM as an error when something other than Copilot stops the call", async () => {
       const { call } = setup(
         processResult({ ok: false, exitCode: null, signal: "SIGTERM", stdout: "partial" })
       );
@@ -211,13 +308,14 @@ describe("obsidianCliTool", () => {
   });
 
   describe("runInRunningObsidian()", () => {
-    it("runs the terminal CLI that ships beside the running Obsidian", async () => {
+    it("runs the terminal CLI that ships beside the running Obsidian, within the given time", async () => {
       jest.mocked(resolveObsidianCliPath).mockReturnValue("/Apps/Obsidian.app/MacOS/obsidian-cli");
       jest.mocked(runObsidianCliArgs).mockResolvedValue(processResult());
 
-      await runInRunningObsidian("tabs", ["vault=V", "tabs"]);
+      await runInRunningObsidian("tabs", ["vault=V", "tabs"], 20_000);
       expect(runObsidianCliArgs).toHaveBeenCalledWith("tabs", ["vault=V", "tabs"], {
         binary: "/Apps/Obsidian.app/MacOS/obsidian-cli",
+        timeoutMs: 20_000,
       });
     });
 
