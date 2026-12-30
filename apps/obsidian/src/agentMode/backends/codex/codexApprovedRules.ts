@@ -1,5 +1,4 @@
 import type { ApprovedRule, ApprovedRuleStore } from "@/agentMode/session/types";
-import { sanitizeBuiltinSkillEnvOverrides } from "@/agentMode/backends/shared/builtinSkillEnv";
 import { getSettings } from "@/settings/model";
 import { requireNodeModule } from "@/utils/desktopRuntime";
 import { codexCliInvocation } from "./codexAuth";
@@ -32,7 +31,7 @@ function os(): typeof import("node:os") {
 function rulesFile(): string {
   const env = {
     ...process.env,
-    ...sanitizeBuiltinSkillEnvOverrides(getSettings().agentMode?.backends?.codex?.envOverrides),
+    ...getSettings().agentMode?.backends?.codex?.envOverrides,
   };
   // Without CODEX_HOME, Codex uses the HOME it runs with, which its env overrides can change;
   // Windows Codex reads the profile folder instead.

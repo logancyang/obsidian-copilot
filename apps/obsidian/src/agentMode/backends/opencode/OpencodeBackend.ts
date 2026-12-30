@@ -21,15 +21,11 @@ import type {
 import { composeDenyList, getManagedSkills, SkillManager } from "@/agentMode/skills";
 import { buildAgentSystemPrompt } from "@/agentMode/backends/shared/agentSystemPrompt";
 import { pythonUtf8Env } from "@/agentMode/backends/shared/pythonUtf8Env";
-import {
-  buildBuiltinSkillEnv,
-  sanitizeBuiltinSkillEnvOverrides,
-} from "@/agentMode/backends/shared/builtinSkillEnv";
+import { buildBuiltinSkillEnv } from "@/agentMode/backends/shared/builtinSkillEnv";
 import { OpencodeBackendDescriptor } from "./descriptor";
 import { copilotPlusModelId, mapProviderToOpencodeId } from "./opencodeModelResolve";
 import type { PlanUsageReading } from "@/agentMode/session/planUsage";
 import { CopilotPlusUsageReader } from "@/agentMode/backends/shared/copilotPlusUsage";
-import type { SelfHostWebSearchAgentChannel } from "@/LLMProviders/selfHostServices";
 import type { Config } from "@opencode/schema/config";
 import { installOpencodeCopilotPlugin } from "./opencodeCopilotPlugin";
 import { COPILOT_MCP_SERVER_NAME } from "@/agentMode/session/copilotMcpServer";
@@ -70,7 +66,6 @@ export interface OpencodeModelDeps {
   backendConfigRegistry: BackendConfigRegistry;
   clientVersion?: string;
   getCopilotPluginDir?: () => string;
-  getSelfHostWebSearchChannel?: () => Promise<Readonly<SelfHostWebSearchAgentChannel>>;
   connectCopilotMcpServer?: () => Promise<AgentMcpServer>;
   customAgentsFile?: string;
 }
@@ -128,9 +123,7 @@ export class OpencodeBackend implements AcpBackend {
       this.displayName
     );
 
-    const envOverrides = sanitizeBuiltinSkillEnvOverrides(
-      settings.agentMode?.backends?.opencode?.envOverrides
-    );
+    const envOverrides = { ...settings.agentMode?.backends?.opencode?.envOverrides };
     const configOverride = envOverrides.OPENCODE_CONFIG_CONTENT;
     delete envOverrides.OPENCODE_CONFIG_CONTENT;
     const pluginDir =
@@ -170,18 +163,6 @@ export class OpencodeBackend implements AcpBackend {
       }
       configContent = JSON.stringify(overriddenConfig);
     }
-    const selfHostSearchChannel =
-      settings.enableSelfHostMode === true
-        ? await this.#deps.getSelfHostWebSearchChannel?.()
-        : undefined;
-    if (settings.enableSelfHostMode === true && !selfHostSearchChannel) {
-      throw new Error("Copilot self-host web search channel is unavailable.");
-    }
-
-    const builtinSkillEnv = await buildBuiltinSkillEnv(
-      this.#deps.clientVersion,
-      selfHostSearchChannel
-    );
     // A user's own OPENCODE_CONFIG keeps working; custom agents then cannot run on OpenCode.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/937
     const ownsConfigFile =
@@ -211,7 +192,7 @@ export class OpencodeBackend implements AcpBackend {
         ...process.env,
         PATH: await agentShellPath(),
         ...pythonUtf8Env(),
-        ...builtinSkillEnv,
+        ...buildBuiltinSkillEnv(),
         // OpenCode's level filters its file log and stderr together, and its
         // server logs request-failure causes at INFO, so WARN hid every cause.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/650

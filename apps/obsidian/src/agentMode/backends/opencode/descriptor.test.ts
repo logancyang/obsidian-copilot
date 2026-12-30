@@ -421,7 +421,6 @@ describe("descriptor", () => {
               clientVersion: "4.1.0",
               providerRegistry: services.modelManagement.providerRegistry,
               backendConfigRegistry: services.modelManagement.backendConfigRegistry,
-              getSelfHostWebSearchChannel: services.getSelfHostWebSearchChannel,
             })
           );
         } finally {

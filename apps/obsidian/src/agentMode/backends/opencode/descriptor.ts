@@ -220,7 +220,6 @@ export const OpencodeBackendDescriptor: BackendDescriptor = {
         backendConfigRegistry,
         clientVersion: args.clientVersion,
         getCopilotPluginDir: opencodeCopilotPluginDir,
-        getSelfHostWebSearchChannel: args.getSelfHostWebSearchChannel,
         // OpenCode stamps the calling session on each call, so one token serves every chat it runs, and its listing names no agent.
         // https://github.com/logancyang/obsidian-copilot/issues/4688
         connectCopilotMcpServer: copilotMcpServer

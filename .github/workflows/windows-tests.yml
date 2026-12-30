@@ -41,8 +41,6 @@ jobs:
           key: ${{ runner.os }}-node-modules-${{ hashFiles('package-lock.json') }}
       - if: steps.node-modules-cache.outputs.cache-hit != 'true'
         run: npm ci
-      - name: Test native PowerShell wrappers
-        run: npm test -- --runInBand apps/obsidian/src/builtinSkills/relayWrappers.test.ts
       - name: Verify sanitization without regexp optimization
         run: node --no-regexp-optimization node_modules/jest/bin/jest.js --runInBand --runTestsByPath apps/obsidian/src/openArtifacts/openArtifactsDocument.test.ts apps/obsidian/src/utils/redactLog.test.ts
 
@@ -79,8 +77,6 @@ jobs:
             ${{ runner.os }}-jest-${{ matrix.shard }}-${{ hashFiles('package-lock.json', 'jest.config.js', 'jest.setup.js', 'tsconfig.json', 'tsconfig.base.json', 'apps/obsidian/tsconfig.json') }}-
       - if: steps.node-modules-cache.outputs.cache-hit != 'true'
         run: npm ci
-      # The PowerShell wrapper suite runs in publish-windows. Running it again
-      # in the full-suite process intermittently exceeds its subprocess timeout.
       - name: Run remaining native Windows unit suite
         shell: pwsh
         run: |
@@ -90,7 +86,7 @@ jobs:
           node --version >> windows-test-results/environment.txt
           npm.cmd --version >> windows-test-results/environment.txt
           node -p "process.platform + ' ' + process.arch" >> windows-test-results/environment.txt
-          node node_modules/jest/bin/jest.js --shard=${{ matrix.shard }}/4 --cacheDirectory=.jest-cache --silent --testPathIgnorePatterns=relayWrappers.test.ts --json --outputFile=windows-test-results/jest-${{ matrix.shard }}.json *> windows-test-results/jest-${{ matrix.shard }}.log
+          node node_modules/jest/bin/jest.js --shard=${{ matrix.shard }}/4 --cacheDirectory=.jest-cache --silent --json --outputFile=windows-test-results/jest-${{ matrix.shard }}.json *> windows-test-results/jest-${{ matrix.shard }}.log
           $testExitCode = $LASTEXITCODE
           if ($testExitCode -ne 0) {
             Get-Content windows-test-results/jest-${{ matrix.shard }}.log

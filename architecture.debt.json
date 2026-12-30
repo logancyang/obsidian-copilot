@@ -1,22 +1,16 @@
 {
   "counts": {
-    "imports": 610,
+    "imports": 608,
     "clientAccess": 141
   },
   "imports": {
     "apps/obsidian/src/agentMode/acp/AcpBackendProcess.ts": ["@/commands/compactCommand"],
-    "apps/obsidian/src/agentMode/backends/opencode/OpencodeBackend.ts": [
-      "@/LLMProviders/selfHostServices",
-      "@/agentMode/skills"
-    ],
+    "apps/obsidian/src/agentMode/backends/opencode/OpencodeBackend.ts": ["@/agentMode/skills"],
     "apps/obsidian/src/agentMode/backends/shared/agentSystemPrompt.ts": [
       "@/excalidraw/excalidrawApi",
       "@/miyo/miyoUtils"
     ],
-    "apps/obsidian/src/agentMode/backends/shared/builtinSkillEnv.ts": [
-      "@/builtinSkills/builtinSkills",
-      "@/miyo/miyoUtils"
-    ],
+    "apps/obsidian/src/agentMode/backends/shared/builtinSkillEnv.ts": ["@/miyo/miyoUtils"],
     "apps/obsidian/src/agentMode/backends/shared/copilotPlusUsage.ts": [
       "@/LLMProviders/brevilabsClient"
     ],

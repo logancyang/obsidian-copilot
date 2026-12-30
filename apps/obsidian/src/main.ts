@@ -169,10 +169,6 @@ import { withTimeout } from "@/utils";
 import { StartupLoadingView, type CopilotStartup } from "@/components/StartupLoadingView";
 import { OpenArtifactsPublisher } from "@/openArtifacts/OpenArtifactsPublisher";
 import { migrateOpenArtifactsFolder } from "@/openArtifacts/openArtifactsLedger";
-import {
-  createSelfHostWebSearchAgentBridge,
-  type SelfHostWebSearchAgentBridge,
-} from "@/LLMProviders/selfHostServices";
 
 const PENDING_TEARDOWN = Symbol.for("obsidian-copilot:pending-teardown");
 const PREVIOUS_TEARDOWN_TIMEOUT_MS = 10_000;
@@ -205,7 +201,6 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   private agentModelDiscoveryUnsubscriber?: () => void;
   private loadCopilotSearchHome?: () => Promise<CopilotSearchHome>;
   modelManagement!: ModelManagementApi;
-  selfHostWebSearchAgentBridge?: Readonly<SelfHostWebSearchAgentBridge>;
   private ribbonIconEl?: HTMLElement;
   quickAskController: QuickAskController;
   private lastActiveChatViewType: typeof CHAT_VIEWTYPE | typeof CHAT_AGENT_VIEWTYPE = CHAT_VIEWTYPE;
@@ -383,17 +378,6 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
     );
 
     this.chainOwner = ChainOwner.getInstance(this.app, this.modelManagement);
-
-    // Must precede Agent Chat: startup model discovery may spawn OpenCode.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/165
-    const selfHostWebSearchAgentBridge = createSelfHostWebSearchAgentBridge();
-    this.selfHostWebSearchAgentBridge = selfHostWebSearchAgentBridge;
-    this.register(() => {
-      selfHostWebSearchAgentBridge.dispose();
-      if (this.selfHostWebSearchAgentBridge === selfHostWebSearchAgentBridge) {
-        this.selfHostWebSearchAgentBridge = undefined;
-      }
-    });
 
     const openArtifactsPublisher = new OpenArtifactsPublisher(this.app);
     this.openArtifactsPublisher = openArtifactsPublisher;

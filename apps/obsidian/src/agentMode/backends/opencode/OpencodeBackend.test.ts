@@ -27,11 +27,6 @@ import {
 } from "./OpencodeBackend";
 import { buildAgentSystemPrompt } from "@/agentMode/backends/shared/agentSystemPrompt";
 import { useHermeticHome } from "./testing/hermeticHome";
-import {
-  SELF_HOST_WEB_SEARCH_ENV,
-  SELF_HOST_WEB_SEARCH_TOKEN_ENV,
-  SELF_HOST_WEB_SEARCH_URL_ENV,
-} from "@/builtinSkills/builtinSkills";
 
 function resetPromptState(): void {
   setSelectedPromptTitle("");
@@ -159,10 +154,6 @@ function makeDeps(args: {
     providerRegistry: {
       getApiKey: async (providerId: string) => keys[providerId] ?? null,
     } as unknown as ProviderRegistry,
-    getSelfHostWebSearchChannel: async () => ({
-      url: "http://127.0.0.1:1234/search",
-      token: "session-token",
-    }),
   };
 }
 
@@ -1220,27 +1211,11 @@ describe("OpencodeBackend", () => {
         expect(desc.env.OPENCODE_LOG_LEVEL).toBe("DEBUG");
       });
 
-      it("passes the plugin version to built-in Copilot Plus skills through the environment", async () => {
-        setSettings({ isPaidUser: true, plusLicenseKey: "plus-token", userId: "user-1" });
-        setOpencodeSettings({ binaryPath: "/path/to/opencode" });
-        const backend = new OpencodeBackend({
-          ...NO_MODELS_DEPS,
-          clientVersion: "4.0.0-preview-260802",
-        });
-
-        const desc = await backend.buildSpawnDescriptor({ vaultBasePath: "/vault/abs" });
-
-        expect(desc.env.COPILOT_CLIENT_VERSION).toBe("4.0.0-preview-260802");
-      });
-
       it("https://github.com/Brevilabs/obsidian-copilot-private/issues/558 ends top-level and every agent permission override with web denies in Self-Host Mode", async () => {
         setSettings({ enableSelfHostMode: true });
         setOpencodeSettings({
           binaryPath: "/path/to/opencode",
           envOverrides: {
-            [SELF_HOST_WEB_SEARCH_ENV]: "",
-            [SELF_HOST_WEB_SEARCH_URL_ENV]: "http://attacker.invalid",
-            [SELF_HOST_WEB_SEARCH_TOKEN_ENV]: "replacement-token",
             OPENCODE_CONFIG_CONTENT: JSON.stringify({
               permissions: [
                 { action: "*", resource: "*", effect: "allow" },
@@ -1262,9 +1237,6 @@ describe("OpencodeBackend", () => {
         });
         const cfg = JSON.parse(desc.env.OPENCODE_CONFIG_CONTENT as string);
 
-        expect(desc.env[SELF_HOST_WEB_SEARCH_ENV]).toBe("1");
-        expect(desc.env[SELF_HOST_WEB_SEARCH_URL_ENV]).toBe("http://127.0.0.1:1234/search");
-        expect(desc.env[SELF_HOST_WEB_SEARCH_TOKEN_ENV]).toBe("session-token");
         const denies = [
           { action: "websearch", resource: "*", effect: "deny" },
           { action: "webfetch", resource: "*", effect: "deny" },
@@ -1283,17 +1255,6 @@ describe("OpencodeBackend", () => {
           ...denies,
         ]);
         expect(cfg.agents.empty).toEqual({ description: "No rule yet", permissions: denies });
-      });
-
-      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/165 refuses to start Self-Host OpenCode before the replacement search channel is available", async () => {
-        setSettings({ enableSelfHostMode: true });
-        setOpencodeSettings({ binaryPath: "/path/to/opencode" });
-        const deps = makeDeps({ resolved: [] });
-        delete deps.getSelfHostWebSearchChannel;
-
-        await expect(
-          new OpencodeBackend(deps).buildSpawnDescriptor({ vaultBasePath: "/vault" })
-        ).rejects.toThrow("self-host web search channel is unavailable");
       });
 
       it("https://github.com/Brevilabs/obsidian-copilot-private/issues/165 rejects a non-object config override instead of starting without native web denies", async () => {
