@@ -8,7 +8,7 @@ import { useApp } from "@/context";
 import { usePlugin } from "@/contexts/PluginContext";
 import { cn } from "@/lib/utils";
 import { logWarn } from "@/logger";
-import { MiyoClient } from "@/miyo/MiyoClient";
+import { MiyoClient, MiyoRequestError } from "@/miyo/MiyoClient";
 import { MiyoServiceDiscovery } from "@/miyo/MiyoServiceDiscovery";
 import { MIYO_SEARCH_MAX_VARIANTS, MIYO_SEARCH_NOTE_LIMIT } from "@/miyo/miyoSearchTool";
 import { type CapabilityStatus, refreshMiyoStatus } from "@/miyo/miyoStatusStore";
@@ -38,6 +38,7 @@ import {
   useSettingsValue,
 } from "@/settings/model";
 import {
+  type AddVaultOutcome,
   type ConnectOutcome,
   type ConnectStep,
   MiyoConnectModal,
@@ -211,9 +212,7 @@ export const MiyoSettings: React.FC = () => {
     return Boolean(getVaultBase(app)) && getMiyoConnectionMode(getSettings()) === "local";
   }, [app]);
 
-  const registerVault = useCallback(async (): Promise<
-    "added" | "manual" | "unreachable" | "error"
-  > => {
+  const registerVault = useCallback(async (): Promise<AddVaultOutcome> => {
     // The addVault modal holds the callback it was created with, so this
     // closure can predate an endpoint or Copilot-root change made while the
     // modal was open. Registering from that stale snapshot would target the
@@ -279,7 +278,9 @@ export const MiyoSettings: React.FC = () => {
     } catch (error) {
       if (superseded()) return "unreachable";
       logWarn(`Miyo add-folder failed: ${err2String(error)}`);
-      return "error";
+      // Miyo's refusal names the cause and the fix; without it the user can only retry in vain.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1174
+      return { error: error instanceof MiyoRequestError ? error.detail : "" };
     }
     if (superseded()) return "unreachable";
     const available = await enableMiyoBackend(superseded);
@@ -304,8 +305,11 @@ export const MiyoSettings: React.FC = () => {
     if (superseded()) return "superseded";
     if (!reachable) return "unreachable";
 
+    // Miyo resolves a name to any folder that has it, so an unrelated folder named like the vault looked
+    // connected; this computer's Miyo is asked about the vault's own path.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1174
     const registration = await new MiyoClient().checkFolderRegistration(
-      getMiyoFolderName(app),
+      (!remote && getVaultBase(app)) || getMiyoFolderName(app),
       getMiyoCustomUrl(target) || undefined
     );
     if (superseded()) return "superseded";
