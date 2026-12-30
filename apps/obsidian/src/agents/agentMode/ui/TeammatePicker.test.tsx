@@ -220,7 +220,7 @@ describe("TeammatePicker", () => {
       expect(focusInput).toHaveBeenCalled();
     });
 
-    it(`marks Copilot picked on the button and in the menu, and changes nothing when it is chosen again (${COPILOT_ISSUE})`, () => {
+    it(`marks Copilot picked on the button and in the menu, and passes a repeat choice of it on as the user's pick (${COPILOT_ISSUE})`, () => {
       const { teammates: home, focusInput } = renderPicker({
         teammates: teammates({ selected: null }),
       });
@@ -229,7 +229,7 @@ describe("TeammatePicker", () => {
       expect(row("Copilot").querySelector("[data-picked]")).not.toBeNull();
       fireEvent.click(row("Copilot"));
 
-      expect(home.select).not.toHaveBeenCalled();
+      expect(home.select).toHaveBeenCalledWith(null);
       expect(focusInput).toHaveBeenCalled();
     });
 

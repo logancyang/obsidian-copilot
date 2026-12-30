@@ -605,6 +605,21 @@ describe("useAgentHomeSelection", () => {
       expect(result.current.selected).toBeNull();
     });
 
+    it(`keeps Copilot, without rebuilding the chat, when the user chooses it while it is already shown and the default teammate can chat again later (${COPILOT_ISSUE})`, async () => {
+      saveDefault("coco");
+      const { result, rerender, switchAgent, started } = renderLandingSelection(
+        [COCO, MAYA],
+        new Set(["coco"])
+      );
+
+      await act(() => result.current.select(null));
+      rerender({ needsSetup: ALL_RUN_HERE });
+      await started();
+
+      expect(switchAgent).not.toHaveBeenCalled();
+      expect(result.current.selected).toBeNull();
+    });
+
     it(`moves a new chat the home put on the default teammate to Copilot once Copilot is set as the default (${COPILOT_ISSUE})`, async () => {
       saveDefault("coco");
       const { result, switchAgent, started } = renderLandingSelection([COCO, MAYA]);

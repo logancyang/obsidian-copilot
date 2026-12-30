@@ -133,9 +133,12 @@ export function useAgentHomeSelection(
       homePicked.current.delete(chatInputId);
       if (slug === null) pickedCopilot.current.add(chatInputId);
       else pickedCopilot.current.delete(chatInputId);
+      // Choosing Copilot while it is already shown, as while the default teammate needs setup, only records the pick, so the chat is not rebuilt.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1188
+      if (slug === null && agentSlug === null && !switching) return Promise.resolve();
       return select(slug);
     },
-    [chatInputId, select]
+    [chatInputId, select, agentSlug, switching]
   );
   const keepsOwnPick =
     agentSlug === null

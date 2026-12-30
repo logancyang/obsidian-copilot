@@ -161,7 +161,7 @@ export function TeammatePicker({
           lock={undefined}
           onChoose={() => {
             handled.current = true;
-            if (teammates.selected) void teammates.select(null);
+            void teammates.select(null);
             focusInput();
           }}
           onSetDefault={
