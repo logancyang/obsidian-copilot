@@ -3,10 +3,11 @@ import { safeFetchNoThrow } from "@/utils";
 const DEFAULT_TIMEOUT_MS = 8000;
 const MAX_BODY_CHARS = 200;
 
-interface ListedModels {
+export interface ListedModels {
   ok: true;
   modelIds: string[];
   contextWindows?: Record<string, number>;
+  inputModalities?: Record<string, string[]>;
 }
 
 export type ListModelsResult = ListedModels | { ok: false; message: string };
@@ -86,6 +87,7 @@ export async function parseModelListResponse(
   const seen = new Set<string>();
   const modelIds: string[] = [];
   const contextWindows: Record<string, number> = {};
+  const inputModalities: Record<string, string[]> = {};
   for (const entry of list) {
     const fields = entry as Record<string, unknown> | null;
     const rawId = fields?.[shape.idKey];
@@ -97,8 +99,24 @@ export async function parseModelListResponse(
     modelIds.push(id);
     const context = shape.contextKeys?.map((key) => fields?.[key]).find(Number.isInteger);
     if (typeof context === "number") contextWindows[id] = context;
+    const input = reportedInputModalities(fields?.architecture);
+    if (input) inputModalities[id] = input;
   }
-  return Object.keys(contextWindows).length > 0
-    ? { ok: true, modelIds, contextWindows }
-    : { ok: true, modelIds };
+  return {
+    ok: true,
+    modelIds,
+    ...(Object.keys(contextWindows).length > 0 ? { contextWindows } : {}),
+    ...(Object.keys(inputModalities).length > 0 ? { inputModalities } : {}),
+  };
+}
+
+// OpenRouter-style lists state what each model accepts; unread, OpenCode treats an image model as text-only.
+// https://github.com/logancyang/obsidian-copilot/issues/4934
+function reportedInputModalities(architecture: unknown): string[] | undefined {
+  const input = (architecture as Record<string, unknown> | null | undefined)?.input_modalities;
+  if (!Array.isArray(input) || input.length === 0) return undefined;
+  if (!input.every((modality) => typeof modality === "string")) return undefined;
+  // OpenCode only knows PDFs as `pdf` and refuses them for a model that lists OpenRouter's `file`.
+  // https://github.com/logancyang/obsidian-copilot/issues/4824
+  return input.map((modality) => (modality === "file" ? "pdf" : modality));
 }
