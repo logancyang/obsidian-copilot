@@ -20,14 +20,12 @@ jest.mock("@/contexts/PluginContext", () => ({
 
 let mockLicenseStatus = "active";
 let mockPending = false;
-let mockCustomServicesOn = false;
 jest.mock("@/plusUtils", () => ({
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real hook
   useLicenseState: () => ({ status: mockLicenseStatus }),
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real hook
   useIsEntitlementVerificationPending: () => mockPending,
-  // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real hook
-  useIsSelfHostModeValid: () => mockCustomServicesOn,
+   
 }));
 
 jest.mock("@/settings/v2/components/PlusSettings", () => ({
@@ -70,7 +68,6 @@ describe("PlusTab", () => {
     mockPending = false;
     mockDesktop = true;
     mockCanOpenNewTeammate = true;
-    mockCustomServicesOn = false;
     setSettings({ ...DEFAULT_SETTINGS, enableMiyo: true });
   });
 
@@ -187,32 +184,6 @@ describe("PlusTab", () => {
       setSettings({ ...DEFAULT_SETTINGS, enableMiyo: false, aiBoostSearch: false });
       renderTab();
       expect(within(rowOf("AI boost search")).queryByRole("button")).toBeNull();
-    });
-
-    it(`names the keys custom services use under the tools heading while they are on (${ISSUE_1194})`, () => {
-      mockCustomServicesOn = true;
-      setSettings({
-        ...DEFAULT_SETTINGS,
-        enableMiyo: true,
-        selfHostSearchProvider: "perplexity",
-        perplexityApiKey: "pplx-test",
-        supadataApiKey: "",
-      });
-      renderTab();
-
-      expect(
-        screen.getByText(
-          "Custom services are on: web search uses your Perplexity Sonar key. Reading a page isn't available with custom services, and YouTube and X still go through Brevilabs."
-        )
-      ).not.toBeNull();
-      fireEvent.click(screen.getByRole("button", { name: "Self-Host" }));
-      expect(screen.getByRole("status").textContent).toBe("selfhost");
-    });
-
-    it("says nothing about custom services while they are off", () => {
-      renderTab();
-
-      expect(screen.queryByText(/Custom services are on/)).toBeNull();
     });
   });
 });

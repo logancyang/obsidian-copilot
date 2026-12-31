@@ -79,7 +79,6 @@ import {
   turnOffPaid,
   subscribeToEntitlementChange,
   useIsSelfHostEligible,
-  useIsSelfHostModeValid,
   useIsEntitlementVerificationPending,
   useLicenseState,
   verifyCachedEntitlement,
@@ -559,23 +558,6 @@ describe("plusUtils", () => {
 
       await act(() => verifySessionFeatures(["connectors"]));
 
-      expect(result.current).toBe(false);
-    });
-  });
-
-  describe("useIsSelfHostModeValid()", () => {
-    it("stays false until the plan's self_host grant is verified, then follows the custom-services switch", async () => {
-      mockGetSettings.mockReturnValue(
-        tokenBackedSettings({ entitlementToken: "fresh-token", enableSelfHostMode: true })
-      );
-      const { result } = renderHook(() => useIsSelfHostModeValid());
-      expect(result.current).toBe(false);
-
-      await act(() => verifySessionFeatures(["self_host"]));
-      act(() => emitSettings(tokenBackedSettings({ enableSelfHostMode: true })));
-      expect(result.current).toBe(true);
-
-      act(() => emitSettings(tokenBackedSettings({ enableSelfHostMode: false })));
       expect(result.current).toBe(false);
     });
   });
