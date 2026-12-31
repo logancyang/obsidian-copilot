@@ -23,6 +23,12 @@ describe("productLinks", () => {
         );
       }
     );
+
+    it("adds a content tag naming what the link was for, when given — https://github.com/Brevilabs/obsidian-copilot-private/issues/1194", () => {
+      expect(createProductUrl(PRODUCT_URLS.COPILOT_PRICING, "plus_settings", "x-posts")).toBe(
+        "https://www.obsidiancopilot.com/pricing?utm_source=obsidian_copilot&utm_medium=plus_settings&utm_content=x-posts"
+      );
+    });
   });
 
   it("keeps product website URLs centralized so new links cannot bypass attribution — https://github.com/Brevilabs/obsidian-copilot-private/issues/318", () => {

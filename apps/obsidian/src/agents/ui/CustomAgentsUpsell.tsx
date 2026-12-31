@@ -17,7 +17,7 @@ export const COPILOT_TEAMMATES_VIDEO: UpsellVideo = {
 
 export type CustomAgentsUpsellMedium = Extract<
   ProductUtmMedium,
-  "custom_agent_dialog" | "custom_agent_mention"
+  "custom_agent_dialog" | "custom_agent_mention" | "plus_settings"
 >;
 
 const TEAMMATES_POINTS = [

@@ -94,6 +94,29 @@ function action(
   };
 }
 
+export function openNewTeammateDialog(
+  plugin: Pick<CopilotPlugin, "app" | "activateAgentView">,
+  manager: AgentSessionManager,
+  teammates: CustomAgentStore
+): void {
+  new CreateAgentModal(plugin.app, {
+    store: teammates,
+    models: buildAgentModelChoices({
+      manager,
+      descriptors: listBackendDescriptors(),
+      settings: getSettings(),
+    }),
+    onCreated: (slug) => {
+      const agent = teammates.getAgents().find((candidate) => candidate.slug === slug);
+      if (!agent) return;
+      void plugin
+        .activateAgentView()
+        .then(() => startCustomAgentChat(manager, agent))
+        .catch(reportFailure(`start a chat with ${agent.name}`));
+    },
+  }).open();
+}
+
 function isArchived(chat: ChatHistoryItem): boolean {
   return chat.archivedAt !== undefined;
 }
@@ -204,24 +227,6 @@ export async function createCopilotSearchHome(
     };
   };
 
-  const openNewTeammate = () =>
-    new CreateAgentModal(plugin.app, {
-      store: teammates,
-      models: buildAgentModelChoices({
-        manager,
-        descriptors: listBackendDescriptors(),
-        settings: getSettings(),
-      }),
-      onCreated: (slug) => {
-        const agent = teammates.getAgents().find((candidate) => candidate.slug === slug);
-        if (!agent) return;
-        void plugin
-          .activateAgentView()
-          .then(() => startCustomAgentChat(manager, agent))
-          .catch(reportFailure(`start a chat with ${agent.name}`));
-      },
-    }).open();
-
   const ownActions = [
     action(
       "new-chat",
@@ -239,7 +244,7 @@ export async function createCopilotSearchHome(
             <Plus className={ICON_CLASS} />,
             "New teammate",
             "Makes a teammate with its own name, face and instruction, then starts a chat with it.",
-            openNewTeammate
+            () => openNewTeammateDialog(plugin, manager, teammates)
           ),
         ]
       : []),

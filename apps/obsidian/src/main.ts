@@ -200,6 +200,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   openNoteQuoteAtPassage?: (quoteId: string) => boolean;
   private agentModelDiscoveryUnsubscriber?: () => void;
   private loadCopilotSearchHome?: () => Promise<CopilotSearchHome>;
+  openNewTeammate?: () => Promise<void>;
   modelManagement!: ModelManagementApi;
   private ribbonIconEl?: HTMLElement;
   quickAskController: QuickAskController;
@@ -483,6 +484,10 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
       this.loadCopilotSearchHome = async () => {
         const { createCopilotSearchHome } = await import("@/agentMode/copilotSearchSources");
         return createCopilotSearchHome(this, agentSessionManager, teammates);
+      };
+      this.openNewTeammate = async () => {
+        const { openNewTeammateDialog } = await import("@/agentMode/copilotSearchSources");
+        openNewTeammateDialog(this, agentSessionManager, teammates);
       };
       this.register(
         registerStartAgentChatCommand(this, customAgents, async (agent) => {

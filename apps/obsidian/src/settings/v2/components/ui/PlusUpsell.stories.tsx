@@ -25,3 +25,5 @@ export default meta;
 export const Free: StoryObj<PlusUpsellProps> = {};
 
 export const InactiveKey: StoryObj<PlusUpsellProps> = { args: { hasInactiveKey: true } };
+
+export const OnBasicTab: StoryObj<PlusUpsellProps> = { args: { onSeeFeatures: () => {} } };

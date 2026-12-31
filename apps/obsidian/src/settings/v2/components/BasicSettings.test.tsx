@@ -5,7 +5,13 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { Notice } from "obsidian";
 import React from "react";
 
-jest.mock("@/settings/v2/components/PlusSettings", () => ({ PlusSettings: () => null }));
+jest.mock("@/settings/v2/components/PlusSettings", () => ({
+  PlusSettings: ({ onSeeFeatures }: { onSeeFeatures?: () => void }) => (
+    <button type="button" onClick={onSeeFeatures}>
+      See Plus features
+    </button>
+  ),
+}));
 
 jest.mock("@/settings/v2/components/AgentSettings", () => ({
   AgentSettings: () => <div data-testid="agents-section">agents</div>,
@@ -78,6 +84,15 @@ describe("BasicSettings", () => {
       copilotRootContainsNotes.mockReturnValue(false);
       findCopilotRootFileConflict.mockReturnValue(null);
       isDesktopRuntime.mockReturnValue(true);
+    });
+
+    it("hands the license card its link to the Plus features (https://github.com/Brevilabs/obsidian-copilot-private/issues/1194)", async () => {
+      const onSeePlusFeatures = jest.fn();
+      render(<BasicSettings onSeePlusFeatures={onSeePlusFeatures} />);
+      await screen.findByTestId("agents-section");
+
+      fireEvent.click(screen.getByRole("button", { name: "See Plus features" }));
+      expect(onSeePlusFeatures).toHaveBeenCalledTimes(1);
     });
 
     it("puts the Agents section above General so setup comes before preferences", async () => {

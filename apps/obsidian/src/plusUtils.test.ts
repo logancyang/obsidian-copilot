@@ -79,10 +79,11 @@ import {
   turnOffPaid,
   subscribeToEntitlementChange,
   useIsSelfHostEligible,
+  useIsEntitlementVerificationPending,
   useLicenseState,
   verifyCachedEntitlement,
 } from "@/plusUtils";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { Notice } from "obsidian";
 
 const FUTURE_EXP_SECONDS = 9_999_999_999;
@@ -178,6 +179,17 @@ describe("plusUtils", () => {
         );
       }
     );
+
+    it("adds the feature that sent the user to pricing as the link's content tag — https://github.com/Brevilabs/obsidian-copilot-private/issues/1194", () => {
+      const open = jest.spyOn(window, "open").mockImplementation(() => null);
+
+      navigateToPlusPage("plus_settings", "youtube");
+
+      expect(open).toHaveBeenCalledWith(
+        "https://www.obsidiancopilot.com/pricing?utm_source=obsidian_copilot&utm_medium=plus_settings&utm_content=youtube",
+        "_blank"
+      );
+    });
   });
 
   describe("applyLicenseSettings()", () => {
@@ -546,6 +558,18 @@ describe("plusUtils", () => {
 
       mockGetSettings.mockReturnValue(tokenBackedSettings({ entitlementToken: "" }));
       expect(isEntitlementVerificationPending()).toBe(false);
+    });
+  });
+
+  describe("useIsEntitlementVerificationPending()", () => {
+    it("is true while the stored token is unverified and turns false once it is verified", async () => {
+      mockGetSettings.mockReturnValue(tokenBackedSettings({ entitlementToken: "fresh-token" }));
+      const { result } = renderHook(() => useIsEntitlementVerificationPending());
+      expect(result.current).toBe(true);
+
+      await act(() => verifySessionFeatures(["connectors"]));
+
+      expect(result.current).toBe(false);
     });
   });
 

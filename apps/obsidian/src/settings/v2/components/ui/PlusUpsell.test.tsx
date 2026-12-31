@@ -66,5 +66,33 @@ describe("PlusUpsell", () => {
       expect(screen.getByText("Inactive")).toBeTruthy();
       expect(screen.getByText("key field")).toBeTruthy();
     });
+    it("links to everything Plus adds beside the upgrade button when it can open the Plus tab — https://github.com/Brevilabs/obsidian-copilot-private/issues/1194", () => {
+      const onSeeFeatures = jest.fn();
+      render(
+        <PlusUpsell
+          hasInactiveKey={false}
+          isCheckingKey={false}
+          onSeePlans={jest.fn()}
+          onSeeFeatures={onSeeFeatures}
+          keyField="key field"
+        />
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "See everything Plus adds" }));
+      expect(onSeeFeatures).toHaveBeenCalledTimes(1);
+    });
+
+    it("offers no Plus tab link where it has nowhere to go", () => {
+      render(
+        <PlusUpsell
+          hasInactiveKey={false}
+          isCheckingKey={false}
+          onSeePlans={jest.fn()}
+          keyField="key field"
+        />
+      );
+
+      expect(screen.queryByRole("button", { name: "See everything Plus adds" })).toBeNull();
+    });
   });
 });

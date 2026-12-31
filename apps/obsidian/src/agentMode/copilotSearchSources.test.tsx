@@ -6,7 +6,7 @@ import {
 import type { CustomAgent, CustomAgentStore } from "@/agents/CustomAgentStore";
 import { getCustomAgentsGate } from "@/agents/customAgentsGate";
 import { CreateAgentModal } from "@/agents/ui/CreateAgentModal";
-import { createCopilotSearchHome } from "@/agentMode/copilotSearchSources";
+import { createCopilotSearchHome, openNewTeammateDialog } from "@/agentMode/copilotSearchSources";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
 import { EVERY_CHAT_SCOPE } from "@/agentMode/session/types";
 import type { ChatHistoryItem } from "@/components/chat-components/ChatHistoryPopover";
@@ -625,6 +625,31 @@ describe("copilotSearchSources", () => {
       );
       expect(plugin.activateAgentView).toHaveBeenCalled();
       expect(close).toHaveBeenCalled();
+    });
+  });
+  describe("openNewTeammateDialog()", () => {
+    it("opens the New teammate dialog on the teammate store, then shows Copilot Chat and starts a chat with the teammate it creates", async () => {
+      const { plugin, manager, teammates } = setUp();
+
+      openNewTeammateDialog(plugin, manager as unknown as AgentSessionManager, teammates);
+      const options = jest.mocked(CreateAgentModal).mock.calls[0][1];
+      expect(options.store).toBe(teammates);
+      options.onCreated("maya");
+      await jest.runAllTimersAsync();
+
+      expect(plugin.activateAgentView).toHaveBeenCalled();
+      expect(startCustomAgentChat).toHaveBeenCalledWith(manager, MAYA);
+    });
+
+    it("starts no chat when the created teammate can't be found", async () => {
+      const { plugin, manager } = setUp();
+      const empty = { getAgents: () => [] } as unknown as CustomAgentStore;
+
+      openNewTeammateDialog(plugin, manager as unknown as AgentSessionManager, empty);
+      jest.mocked(CreateAgentModal).mock.calls[0][1].onCreated("maya");
+      await jest.runAllTimersAsync();
+
+      expect(startCustomAgentChat).not.toHaveBeenCalled();
     });
   });
 });

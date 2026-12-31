@@ -115,6 +115,10 @@ export function isEntitlementVerificationPending(): boolean {
   return entitlementToken !== "" && verified.token !== entitlementToken;
 }
 
+export function useIsEntitlementVerificationPending(): boolean {
+  return React.useSyncExternalStore(subscribeToEntitlementChange, isEntitlementVerificationPending);
+}
+
 export function useIsPaidUser(): boolean | undefined {
   return useSettingsValue().isPaidUser;
 }
@@ -258,8 +262,8 @@ export async function applyLicenseSettings(): Promise<void> {
   }
 }
 
-export function navigateToPlusPage(medium: ProductUtmMedium): void {
-  window.open(createProductUrl(PRODUCT_URLS.COPILOT_PRICING, medium), "_blank");
+export function navigateToPlusPage(medium: ProductUtmMedium, content?: string): void {
+  window.open(createProductUrl(PRODUCT_URLS.COPILOT_PRICING, medium, content), "_blank");
 }
 
 export function markPaidPendingEntitlement(): void {

@@ -1,6 +1,4 @@
 import { DebuggingSupportSection } from "@/settings/v2/components/DebuggingSupportSection";
-import { Badge } from "@/components/ui/badge";
-import { HelpTooltip } from "@/components/ui/help-tooltip";
 import { SettingItem } from "@/components/ui/setting-item";
 import { SettingSection } from "@/components/ui/setting-section";
 import { usePlugin } from "@/contexts/PluginContext";
@@ -85,27 +83,6 @@ export const AdvancedSettings: React.FC = () => {
           description="Show a tab for each chat you open in Copilot Chat, so you can return to it in one click. Closing a tab never stops or deletes its chat."
           checked={settings.enableTabManagement}
           onCheckedChange={(checked) => updateSetting("enableTabManagement", checked)}
-        />
-        <SettingItem
-          type="switch"
-          title={
-            <span className="tw-inline-flex tw-items-center tw-gap-2">
-              <span>Flag chats waiting on you</span>
-              <Badge variant="outline" className="tw-py-0 tw-font-normal">
-                Plus required
-              </Badge>
-            </span>
-          }
-          description={
-            <span className="tw-inline-flex tw-items-center tw-gap-1.5">
-              Copilot Plus checks whether a chat needs your attention, based on whether its last
-              reply asks you something.
-              <HelpTooltip content="The end of each reply is sent to Brevilabs to check." />
-            </span>
-          }
-          checked={settings.isPaidUser === true && settings.flagChatsWaitingOnYou}
-          disabled={!settings.isPaidUser}
-          onCheckedChange={(checked) => updateSetting("flagChatsWaitingOnYou", checked)}
         />
       </SettingSection>
 

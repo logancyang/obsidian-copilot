@@ -130,5 +130,17 @@ describe("PlusSettings", () => {
 
       expect(screen.getByText("Inactive")).toBeTruthy();
     });
+    it("passes the Plus tab link to the card for a free and a licensed user — https://github.com/Brevilabs/obsidian-copilot-private/issues/1194", () => {
+      const onSeeFeatures = jest.fn();
+      const { rerender } = render(<PlusSettings onSeeFeatures={onSeeFeatures} />);
+      screen.getByRole("button", { name: "See everything Plus adds" }).click();
+
+      mockLicenseState = { status: "active", plan: "plus" };
+      mockIsPaidUser = true;
+      rerender(<PlusSettings onSeeFeatures={onSeeFeatures} />);
+      screen.getByRole("button", { name: "See your Plus features" }).click();
+
+      expect(onSeeFeatures).toHaveBeenCalledTimes(2);
+    });
   });
 });
