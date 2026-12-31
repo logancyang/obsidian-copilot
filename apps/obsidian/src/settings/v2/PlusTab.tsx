@@ -1,11 +1,9 @@
-import { CustomAgentsUpsellModal } from "@/agents/ui/CustomAgentsUpsell";
 import { usePlugin } from "@/contexts/PluginContext";
 import { useTab } from "@/contexts/TabContext";
 import { hasSelfHostSearchKey } from "@/LLMProviders/selfHostServices";
 import { shouldUseMiyo } from "@/miyo/miyoRuntimePolicy";
 import { BOOST_KEY } from "@/miyo/searchBoost/access";
 import {
-  navigateToPlusPage,
   useIsEntitlementVerificationPending,
   useLicenseState,
   useVerifiedFeature,
@@ -13,7 +11,6 @@ import {
 import { updateSetting, useSettingsValue } from "@/settings/model";
 import { PlusSettings } from "@/settings/v2/components/PlusSettings";
 import {
-  PLUS_FEATURES,
   PlusFeatures,
   type PlusFeatureControl,
   type PlusFeatureId,
@@ -33,14 +30,13 @@ type PlusSwitchSetting = Extract<
   | "aiBoostSearch"
 >;
 
-const LOCKED: PlusFeatureControl = Object.freeze({ kind: "locked" });
 const NOT_IN_PLAN: PlusFeatureControl = Object.freeze({ kind: "notInPlan" });
 
 export const PlusTab: React.FC = () => {
   const plugin = usePlugin();
   const settings = useSettingsValue();
   const { setSelectedTab, showAgentModels } = useTab();
-  const licensed = useLicenseState().status === "active";
+  const license = useLicenseState().status;
   const pending = useIsEntitlementVerificationPending();
   const boostGrant = useVerifiedFeature("search_ai_boost");
   const teammatesGrant = useVerifiedFeature("custom_agents");
@@ -49,21 +45,23 @@ export const PlusTab: React.FC = () => {
   const closeSettings = () =>
     (plugin.app as unknown as { setting: { close: () => void } }).setting.close();
 
-  const toggle = (setting: PlusSwitchSetting): PlusFeatureControl =>
-    licensed
-      ? {
-          kind: "switch",
-          checked: settings[setting],
-          disabled: pending,
-          onCheckedChange: (checked) => updateSetting(setting, checked),
-        }
-      : LOCKED;
-  const action = (label: string, onClick: () => void): PlusFeatureControl =>
-    licensed ? { kind: "button", label, disabled: pending, onClick } : LOCKED;
+  const toggle = (setting: PlusSwitchSetting): PlusFeatureControl => ({
+    kind: "switch",
+    checked: settings[setting],
+    disabled: pending,
+    onCheckedChange: (checked) => updateSetting(setting, checked),
+  });
+  const action = (label: string, onClick: () => void, unavailable = false): PlusFeatureControl => ({
+    kind: "button",
+    label,
+    disabled: pending || unavailable,
+    onClick,
+  });
+  const { openNewTeammate } = plugin;
   // A licensed plan can lack one feature, such as an older key without Connectors, so only that row offers Upgrade.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1194
   const inPlan = (grant: boolean | undefined, control: PlusFeatureControl) =>
-    licensed && grant === false ? NOT_IN_PLAN : control;
+    license === "active" && grant === false ? NOT_IN_PLAN : control;
 
   const boost = inPlan(boostGrant, toggle("aiBoostSearch"));
   // The Plus switch only allows AI boost; it still needs Miyo and each device's own yes, so the row says which is missing.
@@ -94,7 +92,7 @@ export const PlusTab: React.FC = () => {
   return (
     <PlusFeatures
       licenseCard={<PlusSettings />}
-      licensed={licensed}
+      license={license}
       toolsOnDesktopOnly={!isDesktopRuntime()}
       controls={{
         premiumWebSearch: toggle("premiumWebSearch"),
@@ -106,10 +104,16 @@ export const PlusTab: React.FC = () => {
         premiumModels: action("Configure models", () => showAgentModels("opencode")),
         copilotTeammates: inPlan(
           teammatesGrant,
-          action("Create a teammate", () => {
-            closeSettings();
-            void plugin.openNewTeammate?.();
-          })
+          action(
+            "Create a teammate",
+            () => {
+              closeSettings();
+              void openNewTeammate?.();
+            },
+            // Teammates load only with desktop agent chats; elsewhere the button would close settings and open nothing.
+            // https://github.com/Brevilabs/obsidian-copilot-private/issues/1194
+            !openNewTeammate
+          )
         ),
         connectors: inPlan(
           connectorsGrant,
@@ -128,15 +132,6 @@ export const PlusTab: React.FC = () => {
             }
           : undefined
       }
-      onUpgrade={(feature) => {
-        // Copilot Teammates already has its own upgrade dialog with a video, so its tag opens that instead of pricing.
-        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1194
-        if (feature === "copilotTeammates") {
-          new CustomAgentsUpsellModal(plugin.app, "plus_settings").open();
-        } else {
-          navigateToPlusPage("plus_settings", PLUS_FEATURES[feature].guide);
-        }
-      }}
     />
   );
 };

@@ -180,17 +180,6 @@ describe("plusUtils", () => {
         );
       }
     );
-
-    it("adds the feature that sent the user to pricing as the link's content tag — https://github.com/Brevilabs/obsidian-copilot-private/issues/1194", () => {
-      const open = jest.spyOn(window, "open").mockImplementation(() => null);
-
-      navigateToPlusPage("plus_settings", "youtube");
-
-      expect(open).toHaveBeenCalledWith(
-        "https://www.obsidiancopilot.com/pricing?utm_source=obsidian_copilot&utm_medium=plus_settings&utm_content=youtube",
-        "_blank"
-      );
-    });
   });
 
   describe("applyLicenseSettings()", () => {

@@ -9,13 +9,14 @@ import {
   type PlusFeaturesProps,
 } from "./PlusFeatures";
 
+const ISSUE_1194 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1194";
+
 const ON: PlusFeatureControl = {
   kind: "switch",
   checked: true,
   disabled: false,
   onCheckedChange: () => {},
 };
-const LOCKED: PlusFeatureControl = { kind: "locked" };
 
 const allControls = (control: PlusFeatureControl): Record<PlusFeatureId, PlusFeatureControl> => ({
   premiumWebSearch: control,
@@ -33,31 +34,30 @@ const renderFeatures = (props: Partial<PlusFeaturesProps> = {}) =>
   render(
     <PlusFeatures
       licenseCard={<div>License card</div>}
-      licensed
+      license="active"
       toolsOnDesktopOnly={false}
       controls={allControls(ON)}
-      onUpgrade={() => {}}
       {...props}
     />
   );
 
 const rowOf = (title: string) => screen.getByText(title).closest<HTMLElement>(".tw-py-4")!;
+const guideOf = (title: string) => screen.getByRole("link", { name: `${title} Guide ↗` });
 
 describe("PlusFeatures", () => {
   describe("PlusFeatures()", () => {
-    it("shows the license card, then the tools, Copilot Chat and search, and plan sections in that order", () => {
+    it(`shows the license card, then the tools, Powered by Copilot AI and plan sections in that order (${ISSUE_1194})`, () => {
       const { container } = renderFeatures();
 
       const text = container.textContent ?? "";
       const order = [
         "License card",
-        "Tools your agents can use",
-        "They run inside Copilot, so they work the same in OpenCode, Claude and Codex chats.",
+        "Tools Copilot can use",
         "Premium web search",
         "YouTube",
         "X",
         "OpenArtifacts",
-        "Copilot Chat and search",
+        "Powered by Copilot AI",
         "Flag chats waiting on you",
         "AI boost search",
         "Also in your plan",
@@ -67,24 +67,46 @@ describe("PlusFeatures", () => {
       ].map((part) => text.indexOf(part));
       expect(order.every((index) => index >= 0)).toBe(true);
       expect([...order].sort((a, b) => a - b)).toEqual(order);
+      expect(text).not.toContain("They run inside Copilot");
     });
 
-    it("links every row to its guide page", () => {
+    it(`links every row's title and description to its guide page through a faint Guide ↗ that turns accent on hover (${ISSUE_1194})`, () => {
       renderFeatures();
 
       for (const feature of Object.values(PLUS_FEATURES)) {
-        const guide = within(rowOf(feature.title)).getByRole("link", { name: "Guide ↗" });
+        const guide = guideOf(feature.title);
         expect(guide.getAttribute("href")).toBe(
           `https://docs.obsidiancopilot.com/${feature.guide}/`
         );
+        expect(guide.textContent).toBe("Guide ↗");
+        expect(guide.className).toContain("tw-text-faint");
+        expect(guide.className).toContain("group-hover:tw-text-accent");
+        expect(guide.className).toContain("after:tw-inset-0");
+        const textBlock = guide.closest<HTMLElement>(".tw-group")!;
+        expect(within(textBlock).getByText(feature.title)).not.toBeNull();
+        expect(within(textBlock).getByText(feature.description, { exact: false })).not.toBeNull();
       }
     });
 
-    it("names the last section Also in Plus for a user without a license", () => {
-      renderFeatures({ licensed: false, controls: allControls(LOCKED) });
+    it(`keeps a row's switch and button outside its guide link's hover area (${ISSUE_1194})`, () => {
+      renderFeatures({
+        controls: {
+          ...allControls(ON),
+          connectors: {
+            kind: "button",
+            label: "Open Connectors",
+            disabled: false,
+            onClick: () => {},
+          },
+        },
+      });
 
-      expect(screen.getByText("Also in Plus")).not.toBeNull();
-      expect(screen.queryByText("Also in your plan")).toBeNull();
+      const youtubeText = guideOf("YouTube").closest(".tw-group")!;
+      expect(youtubeText.contains(within(rowOf("YouTube")).getByRole("switch"))).toBe(false);
+      const connectorsText = guideOf("Connectors").closest(".tw-group")!;
+      expect(connectorsText.contains(screen.getByRole("button", { name: "Open Connectors" }))).toBe(
+        false
+      );
     });
 
     it("turns a feature on or off from its switch", () => {
@@ -131,16 +153,39 @@ describe("PlusFeatures", () => {
       expect(onClick).toHaveBeenCalledTimes(1);
     });
 
-    it("shows a Plus tag in place of a locked row's control, which asks to upgrade that feature", () => {
-      const onUpgrade = jest.fn();
-      renderFeatures({ licensed: false, controls: allControls(LOCKED), onUpgrade });
+    it(`shows no feature icons and no plans line to a user with an active license (${ISSUE_1194})`, () => {
+      const { container } = renderFeatures();
 
-      const row = rowOf("Copilot Teammates");
-      expect(within(row).queryByRole("switch")).toBeNull();
-      fireEvent.click(within(row).getByRole("button", { name: "Plus" }));
-      expect(onUpgrade).toHaveBeenCalledWith("copilotTeammates");
-      expect(screen.getAllByRole("button", { name: "Plus" })).toHaveLength(9);
+      expect(within(rowOf("YouTube")).queryByTestId("plus-feature-icon")).toBeNull();
+      expect(screen.queryByRole("link", { name: "See plans" })).toBeNull();
+      expect(container.textContent).not.toContain("comes with Copilot Plus");
     });
+
+    it.each([
+      ["none", "Everything on this tab comes with Copilot Plus."],
+      ["inactive", "Renew Copilot Plus to turn these back on. Your choices are kept."],
+    ] as const)(
+      `lists every feature with its icon and guide but no switch, button or Plus tag when the license is %s, then ends with "%s" and See plans (${ISSUE_1194})`,
+      (license, line) => {
+        renderFeatures({ license });
+
+        expect(screen.queryAllByRole("switch")).toHaveLength(0);
+        expect(screen.queryAllByRole("button")).toHaveLength(0);
+        for (const feature of Object.values(PLUS_FEATURES)) {
+          expect(within(rowOf(feature.title)).getByTestId("plus-feature-icon")).not.toBeNull();
+          expect(guideOf(feature.title)).not.toBeNull();
+        }
+        expect(screen.getByText("Also in Plus")).not.toBeNull();
+        expect(screen.queryByText("Also in your plan")).toBeNull();
+        expect(screen.getByText(line)).not.toBeNull();
+        const plans = new URL(
+          screen.getByRole("link", { name: "See plans" }).getAttribute("href")!
+        );
+        expect(plans.origin + plans.pathname).toBe("https://www.obsidiancopilot.com/pricing");
+        expect(plans.searchParams.get("utm_medium")).toBe("plus_settings");
+        expect(plans.searchParams.get("utm_content")).toBe("plus_tab_footer");
+      }
+    );
 
     it("shows the desktop-only notice in place of the tools where agents can't run", () => {
       renderFeatures({ toolsOnDesktopOnly: true });
@@ -149,17 +194,13 @@ describe("PlusFeatures", () => {
       expect(screen.queryByText("Premium web search")).toBeNull();
       expect(screen.getByText("Flag chats waiting on you")).not.toBeNull();
     });
-    it("tells a licensed user a feature is not in their plan and offers to upgrade it, on that row only", () => {
-      const onUpgrade = jest.fn();
-      renderFeatures({
-        controls: { ...allControls(ON), connectors: { kind: "notInPlan" } },
-        onUpgrade,
-      });
+
+    it("tells a licensed user a feature is not in their plan, on that row only", () => {
+      renderFeatures({ controls: { ...allControls(ON), connectors: { kind: "notInPlan" } } });
 
       const row = rowOf("Connectors");
       expect(within(row).getByText("Not in your current plan.")).not.toBeNull();
-      fireEvent.click(within(row).getByRole("button", { name: "Upgrade" }));
-      expect(onUpgrade).toHaveBeenCalledWith("connectors");
+      expect(within(row).queryByRole("button")).toBeNull();
       expect(screen.getAllByText("Not in your current plan.")).toHaveLength(1);
       expect(screen.getAllByRole("switch")).toHaveLength(8);
     });
