@@ -164,7 +164,7 @@ const LexicalEditor: React.FC<LexicalEditorProps> = ({
             placeholder={
               // A hint naming a long agent cuts its end instead of running under the toolbar.
               // https://github.com/Brevilabs/obsidian-copilot-private/issues/588
-              <div className="tw-pointer-events-none tw-absolute tw-left-2 tw-top-0 tw-line-clamp-3 tw-select-none tw-text-sm tw-text-muted/60">
+              <div className="tw-pointer-events-none tw-absolute tw-left-2 tw-top-0 tw-line-clamp-3 tw-select-none tw-text-ui-smaller tw-leading-5 tw-text-muted/60">
                 {placeholder}
               </div>
             }
