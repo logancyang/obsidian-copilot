@@ -1,5 +1,5 @@
 import type { ChatStateHost } from "@/agentMode/session/chatExtension";
-import { offerFeedback } from "@/agentMode/session/feedback/feedbackOffer";
+import { offerFeedback, type RunsOnUserService } from "@/agentMode/session/feedback/feedbackOffer";
 import type { AgentMcpServer, BackendId } from "@/agentMode/session/types";
 import { logWarn } from "@/logger";
 import { requireNodeModule } from "@/utils/desktopRuntime";
@@ -111,6 +111,7 @@ export interface HostedTool {
   // A hint can be worded for the chat that lists it, as a description can.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/999
   promptHint?: string | ((listing: ToolListing) => string);
+  runsOnUserService?: () => boolean;
   call: (args: unknown, chat: ChatStateHost | null) => Promise<HostedToolResult>;
 }
 
@@ -138,7 +139,7 @@ interface SessionHandlers {
   listing: ToolListing;
 }
 
-function sendFeedbackTool(): HostedTool {
+function sendFeedbackTool(runsOnUserService: RunsOnUserService): HostedTool {
   return Object.freeze({
     definition: SEND_FEEDBACK_TOOL,
     turnedOffText: OFFER_RESULT_TEXT.turned_off,
@@ -148,7 +149,9 @@ function sendFeedbackTool(): HostedTool {
         return { text: "title, what_happened and repro must be non-empty strings.", isError: true };
       }
       return {
-        text: OFFER_RESULT_TEXT[chat ? offerFeedback(chat, draft) : "unattributed"],
+        text: OFFER_RESULT_TEXT[
+          chat ? offerFeedback(chat, draft, runsOnUserService) : "unattributed"
+        ],
         isError: false,
       };
     },
@@ -185,7 +188,15 @@ export function createCopilotMcpServer(
   tools: readonly HostedTool[],
   toolProvider?: ToolProvider
 ): CopilotMcpServer {
-  const hostedTools: readonly HostedTool[] = Object.freeze([sendFeedbackTool(), ...tools]);
+  const hostedTools: readonly HostedTool[] = Object.freeze([
+    sendFeedbackTool((toolName) =>
+      tools.some(
+        ({ definition, runsOnUserService }) =>
+          definition.name === toolName && runsOnUserService?.() === true
+      )
+    ),
+    ...tools,
+  ]);
   const handlersByToken = new Map<string, SessionHandlers>();
   const tokensBySession = new Map<string, string>();
   const streams = new Map<ServerResponse, string>();
