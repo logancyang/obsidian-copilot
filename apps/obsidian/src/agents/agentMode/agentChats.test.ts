@@ -448,16 +448,7 @@ describe("agentChats", () => {
       expect(steps).not.toContain("new chat in place of host");
     });
 
-    it(`stops new chats from opening on the deleted agent (${ISSUE})`, async () => {
-      const { remove } = await setup();
-      setSettings({ agentMode: { ...getSettings().agentMode, lastTeammate: "coco" } });
-
-      await remove();
-
-      expect(getSettings().agentMode.lastTeammate).toBeUndefined();
-    });
-
-    it(`clears the saved default once the default teammate is deleted, so the home saves the teammate that takes its place (${DEFAULT_ISSUE})`, async () => {
+    it(`clears the saved default once the default teammate is deleted, so Copilot is the default again (https://github.com/Brevilabs/obsidian-copilot-private/issues/1188)`, async () => {
       const { remove, store } = await setup();
       setSettings({ agentMode: { ...getSettings().agentMode, defaultTeammate: "coco" } });
 

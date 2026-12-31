@@ -113,7 +113,7 @@ describe("plusTools", () => {
       expect(plusToolsChanged(settings(update), settings())).toBe(true);
     });
 
-    it("reports no change when an unrelated setting changes or a switch changes for an unlicensed user", () => {
+    it(`reports no change when an unrelated setting changes or a switch changes for an unlicensed user ${ISSUE}`, () => {
       expect(plusToolsChanged(settings(), settings({ debug: true }))).toBe(false);
       expect(
         plusToolsChanged(
@@ -154,7 +154,7 @@ describe("plusTools", () => {
       );
     });
 
-    it("tells an agent that calls a tool switched off mid-chat not to call it again and to use its own tool", () => {
+    it(`tells an agent that calls a tool switched off mid-chat not to call it again and to use its own tool ${ISSUE}`, () => {
       const { tools } = setup();
 
       for (const { definition, turnedOffText } of tools) {
@@ -196,7 +196,7 @@ describe("plusTools", () => {
       expect(services.brevilabs.webSearch).toHaveBeenCalledWith("bases");
     });
 
-    it("answers a search with no results and no sources with a plain note", async () => {
+    it(`answers a search with no results and no sources with a plain note ${ISSUE}`, async () => {
       const { tool } = setup({
         isOn: () => true,
         webSearch: async () => ({ content: "", citations: [] }),
@@ -213,7 +213,7 @@ describe("plusTools", () => {
       [COPILOT_WEB_FETCH_TOOL_NAME, {}, "url must be a non-empty string."],
       [YOUTUBE_TRANSCRIPT_TOOL_NAME, { url: 3 }, "url must be a non-empty string."],
       [X_POST_TOOL_NAME, null, "url must be a non-empty string."],
-    ])("rejects a %s call without its argument", async (name, args, text) => {
+    ])(`rejects a %s call without its argument ${ISSUE}`, async (name, args, text) => {
       const { services, tool } = setup();
 
       await expect(tool(name).call(args)).resolves.toEqual({ text, isError: true });
@@ -230,13 +230,13 @@ describe("plusTools", () => {
       expect(services.brevilabs.url4llm).toHaveBeenCalledWith("https://obsidian.md/changelog");
     });
 
-    it(`refuses to read a page while custom services are on, with words the agent can pass to the user, and sends the address nowhere ${ISSUE}`, async () => {
+    it(`refuses to read a page while custom services are on, tells the agent to let the user know even when it answers from search results, and sends the address nowhere ${ISSUE}`, async () => {
       const { services, tool } = setup({ isOn: () => true });
 
       await expect(
         tool(COPILOT_WEB_FETCH_TOOL_NAME).call({ url: "https://obsidian.md/changelog" })
       ).resolves.toEqual({
-        text: "Reading a page isn't available while custom services are on. Don't use a native web-fetch tool; use copilot_web_search when search results are sufficient. Otherwise tell the user that reading pages isn't available while custom services are on, and that they can turn custom services off in Copilot's Self-Host settings.",
+        text: "Reading a page isn't available while custom services are on. Don't use a native web-fetch tool. Tell the user you couldn't read the page because custom services are on, and that they can turn custom services off in Copilot's Self-Host settings. If search results can answer the request, use copilot_web_search and say the answer comes from search results.",
         isError: false,
       });
       expect(services.brevilabs.url4llm).not.toHaveBeenCalled();
@@ -269,7 +269,7 @@ describe("plusTools", () => {
       expect(services.brevilabs.youtube4llm).toHaveBeenCalledWith("https://youtu.be/abc");
     });
 
-    it("reports a video without a transcript as an error", async () => {
+    it(`reports a video without a transcript as an error ${ISSUE}`, async () => {
       const { services, tool } = setup();
       services.brevilabs.youtube4llm.mockResolvedValue({ response: { transcript: "" } });
 
@@ -287,7 +287,7 @@ describe("plusTools", () => {
       expect(services.brevilabs.twitter4llm).toHaveBeenCalledWith("https://x.com/obsdmd/status/1");
     });
 
-    it("reports a failed request with its error and tells the agent to fall back to its own tool", async () => {
+    it(`reports a failed request with its error and tells the agent to fall back to its own tool ${ISSUE}`, async () => {
       const { services, tool } = setup();
       services.brevilabs.twitter4llm.mockRejectedValue(new Error("HTTP error: 502"));
 
