@@ -22,6 +22,7 @@ function AiDetectedWaitingIcon(): React.ReactElement {
           https://github.com/Brevilabs/obsidian-copilot-private/issues/1187 */}
       <TooltipContent
         aria-label={AI_DETECTED_WAITING_LABEL}
+        collisionPadding={8}
         className="tw-flex tw-flex-col tw-gap-0.5"
         onClick={(event) => event.stopPropagation()}
         onContextMenu={(event) => event.stopPropagation()}
