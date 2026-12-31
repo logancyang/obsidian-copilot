@@ -16,7 +16,7 @@ In a few minutes you'll be asking Copilot about your notes with **Copilot Plus F
 
 3. In **Welcome to Copilot Plus**, click **Apply now** to make Copilot Plus Flash your default model.
 
-![The Welcome to Copilot Plus dialog asking to use Copilot Plus Flash as the default model, with Apply now highlighted](https://images.brevilabs.com/newsletters/copilot-docs/plus-getting-started/apply-plus-flash-35e734fb.png)
+![The Welcome to Copilot Plus dialog asking to use Copilot Plus Flash as the default model, with Apply now highlighted](https://images.brevilabs.com/newsletters/copilot-docs/plus-getting-started/apply-plus-flash-0dd8ea4c.png)
 
 ## 3. Choose OpenCode
 
