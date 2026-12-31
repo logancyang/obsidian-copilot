@@ -45,13 +45,16 @@ export function PlusSettings({ onSeeFeatures }: PlusSettingsProps) {
         <Button
           disabled={isChecking}
           onClick={safeAsyncHandler(async () => {
-            // The welcome dialog a key opens covers the update dialog; its record goes with the key, so the home
-            // can't open that dialog over the welcome as the license turns active. https://github.com/Brevilabs/obsidian-copilot-private/issues/1195
+            // The welcome dialog a key opens covers the update dialog; its record is held aside while the key is
+            // checked, so the home can't open that dialog over the welcome as the license turns active, and comes
+            // back when no welcome opens. https://github.com/Brevilabs/obsidian-copilot-private/issues/1195
+            const updateRecord = settings.plusToolsMigration;
             setSettings({ plusLicenseKey: localLicenseKey, plusToolsMigration: undefined });
             setIsChecking(true);
             const result = await checkIsPaidUser(app, { trigger: "manual" });
             setIsChecking(false);
             if (!result) {
+              setSettings({ plusToolsMigration: updateRecord });
               setError("Invalid license key");
             } else {
               setError(null);

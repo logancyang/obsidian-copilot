@@ -20,7 +20,22 @@ const PLUS_TOOL_NAMES = Object.freeze(Object.keys(PLUS_TOOL_SWITCHES) as PlusToo
 
 type PlusSwitch = PlusToolSetting | "openArtifacts";
 
+const PLUS_TAB_SWITCHES = Object.freeze([
+  "premiumWebSearch",
+  "youtubeTranscripts",
+  "xPosts",
+  "openArtifacts",
+  "flagChatsWaitingOnYou",
+  "aiBoostSearch",
+] as const);
+
+export type PlusTabSwitch = (typeof PLUS_TAB_SWITCHES)[number];
+
 type PlusToolGate = Pick<CopilotSettings, "isPaidUser" | "plusLicenseKey" | PlusSwitch>;
+
+export function allPlusSwitchesOn(settings: Pick<CopilotSettings, PlusTabSwitch>): boolean {
+  return PLUS_TAB_SWITCHES.every((setting) => settings[setting]);
+}
 
 export function isPlusTool(toolName: string): toolName is PlusToolName {
   return (PLUS_TOOL_NAMES as readonly string[]).includes(toolName);

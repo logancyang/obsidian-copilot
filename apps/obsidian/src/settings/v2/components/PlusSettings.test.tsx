@@ -190,5 +190,29 @@ describe("PlusSettings", () => {
         checkIsPaidUser.mock.invocationCallOrder[0]
       );
     });
+
+    it("puts the Plus tools update record back when the key fails to apply, since no welcome dialog replaces it https://github.com/Brevilabs/obsidian-copilot-private/issues/1195", async () => {
+      currentSettings = {
+        ...DEFAULT_SETTINGS,
+        plusLicenseKey: "expired-key",
+        plusToolsMigration: true,
+      };
+      checkIsPaidUser.mockResolvedValue(false);
+      render(<PlusSettings />);
+
+      act(() => {
+        screen.getByRole("button", { name: "Enter a key" }).click();
+      });
+      await act(async () => {
+        screen.getByRole("button", { name: "Apply" }).click();
+      });
+
+      expect(setSettings.mock.calls).toStrictEqual([
+        [{ plusLicenseKey: "expired-key", plusToolsMigration: undefined }],
+        [{ plusToolsMigration: true }],
+      ]);
+      expect(screen.getByText("Invalid license key")).toBeTruthy();
+      expect(mockWelcomeOpened).not.toHaveBeenCalled();
+    });
   });
 });
