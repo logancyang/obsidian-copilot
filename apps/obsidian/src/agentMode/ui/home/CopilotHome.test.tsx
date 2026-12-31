@@ -807,12 +807,12 @@ describe("CopilotHome", () => {
       expect(screen.queryByRole("button", { name: "Filter chats" })).toBeNull();
 
       fireEvent.click(backButton());
-      expect(screen.getByText("What can I do for you?")).toBeTruthy();
+      expect(screen.getByText("What's next for Fall launch?")).toBeTruthy();
       expect(document.activeElement).toBe(archiveRow());
 
       fireEvent.click(archiveRow());
       fireEvent.keyDown(screen.getByRole("button", { name: /Kickoff agenda/ }), { key: "Escape" });
-      expect(screen.getByText("What can I do for you?")).toBeTruthy();
+      expect(screen.getByText("What's next for Fall launch?")).toBeTruthy();
       expect(document.activeElement).toBe(archiveRow());
     });
 

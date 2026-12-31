@@ -818,6 +818,24 @@ describe("agentMode", () => {
       );
     });
 
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1191 has open chats list Copilot's tools again when custom services are turned on or off, since the web tools' descriptions follow them", () => {
+      const notifyToolsChanged = jest.fn();
+      const { createCopilotMcpServer: create } = jest.requireActual<
+        typeof import("./session/copilotMcpServer")
+      >("./session/copilotMcpServer");
+      jest
+        .mocked(createCopilotMcpServer)
+        .mockImplementationOnce((...args) => ({ ...create(...args), notifyToolsChanged }));
+      createAgentSessionManager({} as App, plugin, customAgents);
+
+      emitSettingsChange(
+        { ...mockSettings, enableSelfHostMode: false },
+        { ...mockSettings, enableSelfHostMode: true }
+      );
+
+      expect(notifyToolsChanged).toHaveBeenCalledTimes(1);
+    });
+
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/860 offers agents suggest_connector on a device with connectors, and reports connected services in a chat's card outcomes", () => {
       jest.mocked(isConnectorsEnabled).mockReturnValue(true);
       createAgentSessionManager(
