@@ -10,7 +10,8 @@ import {
 } from "./copilotMcpServer";
 import type { AgentMcpServer } from "@/agentMode/session/types";
 import { FEEDBACK_OFFER, type FeedbackOffer } from "@/agentMode/session/feedback/feedbackOffer";
-import { fakeChat, type FakeChat } from "@/agentMode/session/testing/fakeChat";
+import { fakeChat, fakeChatView, type FakeChat } from "@/agentMode/session/testing/fakeChat";
+import { AI_SENDER, USER_SENDER } from "@/constants";
 
 jest.mock("@/logger", () => ({ logError: jest.fn(), logWarn: jest.fn() }));
 
@@ -677,6 +678,52 @@ describe("copilotMcpServer", () => {
         },
       });
     });
+
+    it.each([
+      ["no card after it ran on a service the user set up", true, null, /^Not offered/],
+      ["a card after it ran on Copilot's service", false, "open", /^Shown/],
+    ] as const)(
+      "https://github.com/Brevilabs/obsidian-copilot-private/issues/1191 raises a send_feedback call after a failed hosted tool with %s",
+      async (_label, onUserService, cardStatus, reply) => {
+        server.dispose();
+        server = createCopilotMcpServer(
+          () => true,
+          [{ ...lookupTool(), runsOnUserService: () => onUserService }]
+        );
+        const chat = fakeChat(
+          fakeChatView([
+            { id: "u1", sender: USER_SENDER, message: "look", isVisible: true, timestamp: null },
+            {
+              id: "a1",
+              sender: AI_SENDER,
+              message: "",
+              isVisible: true,
+              timestamp: null,
+              parts: [
+                {
+                  kind: "tool_call",
+                  id: "lookup",
+                  title: "lookup",
+                  status: "failed",
+                  copilotTools: { calls: [{ name: "lookup", args: {} }] },
+                },
+              ],
+            },
+          ])
+        );
+        const channel = await server.connect("session-a", "claude", () => chat);
+
+        const result = await post(
+          channel,
+          rpc(3, "tools/call", { name: "send_feedback", arguments: COMPLAINT })
+        );
+
+        expect(offerIn(chat)?.status ?? null).toBe(cardStatus);
+        expect(result.body).toMatchObject({
+          result: { content: [{ text: expect.stringMatching(reply) }] },
+        });
+      }
+    );
 
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/672 tells the agent to stop when its chat already offered a report, and keeps the earlier card", async () => {
       const chat = fakeChat();
