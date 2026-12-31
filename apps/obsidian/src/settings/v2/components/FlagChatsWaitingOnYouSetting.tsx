@@ -18,7 +18,7 @@ export const FlagChatsWaitingOnYouSetting: React.FC<FlagChatsWaitingOnYouSetting
     type="switch"
     title={
       <span className="tw-inline-flex tw-items-center tw-gap-2">
-        <span>Flag chats waiting on you</span>
+        <span>AI chat status</span>
         <Badge
           variant="outline"
           className="tw-shrink-0 tw-whitespace-nowrap tw-py-0 tw-font-normal"

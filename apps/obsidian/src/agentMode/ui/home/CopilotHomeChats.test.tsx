@@ -614,7 +614,7 @@ describe("CopilotHomeChats", () => {
       expect(onMarkRead).toHaveBeenCalledWith("chats/unread.md");
     });
 
-    it("keeps a read chat whose agent waits on the user among the chats that need the user, offering Mark as done instead of Mark as read (https://github.com/Brevilabs/obsidian-copilot-private/issues/1187)", () => {
+    it("keeps a read chat whose agent waits on the user among the chats that need the user, offering Mark as done instead of Mark as read and saying Copilot's AI flagged it (https://github.com/Brevilabs/obsidian-copilot-private/issues/1187)", () => {
       const onMarkDone = jest.fn();
       renderList({
         items: [
@@ -627,7 +627,21 @@ describe("CopilotHomeChats", () => {
       expect(screen.queryByRole("button", { name: "Mark as read" })).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "Mark as done" }));
       expect(onMarkDone).toHaveBeenCalledWith("chats/asks.md");
+      expect(
+        screen.getByRole("img", { name: "Copilot's AI decided this chat needs you" })
+      ).toBeTruthy();
+    });
+
+    it("gives a chat waiting on a request its plain waiting status, not Copilot's AI flag, even with an earlier verdict saved (https://github.com/Brevilabs/obsidian-copilot-private/issues/1187)", () => {
+      renderList({
+        items: [chat("asks", { attention: "waiting" })],
+        live: { ...NO_LIVE, waiting: new Set(["chats/asks.md"]) },
+      });
+
       expect(screen.getByText("Waiting for you")).toBeTruthy();
+      expect(
+        screen.queryByRole("img", { name: "Copilot's AI decided this chat needs you" })
+      ).toBeNull();
     });
 
     it(`names each card's project and opens the chat on click (${ISSUE_1134})`, () => {

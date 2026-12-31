@@ -31,6 +31,7 @@ export interface RecentChatCardTeammate {
 export interface RecentChatCardProps {
   item: ChatHistoryItem;
   status: SessionStatus;
+  waitingDecidedByAi?: boolean;
   current?: boolean;
   teammate?: RecentChatCardTeammate;
   projectName?: string;
@@ -430,6 +431,7 @@ const ROOM_FOR_ACTIONS: Record<2 | 3, { open: string; atRest: string }> = {
 export const RecentChatCard = memo(function RecentChatCard({
   item,
   status,
+  waitingDecidedByAi,
   current,
   teammate,
   projectName,
@@ -562,11 +564,13 @@ export const RecentChatCard = memo(function RecentChatCard({
             <span
               className={cn(
                 "tw-ml-auto tw-flex tw-shrink-0 tw-whitespace-nowrap tw-text-ui-smaller tw-leading-[1.4] tw-text-muted",
-                hiddenWithActions
+                // Pointing at the card is how the user asks why Copilot's AI flagged it, so that status stays beside the buttons.
+                // https://github.com/Brevilabs/obsidian-copilot-private/issues/1187
+                !waitingDecidedByAi && hiddenWithActions
               )}
             >
               {status !== "idle" ? (
-                <SessionStatusIcon status={status} />
+                <SessionStatusIcon status={status} decidedByAi={waitingDecidedByAi} />
               ) : (
                 formatCompactRelativeTime(chatLastMessageAt(item))
               )}
