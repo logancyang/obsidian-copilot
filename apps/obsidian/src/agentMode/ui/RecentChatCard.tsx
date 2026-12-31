@@ -543,10 +543,20 @@ export const RecentChatCard = memo(function RecentChatCard({
           pinned={isPinned(item)}
         />
         <span className={cn("tw-flex tw-min-w-0 tw-flex-col tw-gap-0.5", oneLine && "tw-flex-1")}>
-          <span className={cn("tw-flex tw-min-w-0 tw-items-center tw-gap-1.5", roomForActions)}>
+          <span
+            className={cn(
+              "tw-flex tw-min-w-0 tw-items-center tw-gap-1.5",
+              !waitingDetectedByAi && roomForActions
+            )}
+          >
             {/* A project badge with no room beside the title wraps onto the clipped second line, so the title keeps the room.
                 https://github.com/Brevilabs/obsidian-copilot-private/issues/1134 */}
-            <span className="tw-flex tw-h-5 tw-min-w-0 tw-flex-1 tw-flex-wrap tw-items-center tw-gap-x-1.5 tw-gap-y-3 tw-overflow-hidden">
+            <span
+              className={cn(
+                "tw-flex tw-h-5 tw-min-w-0 tw-flex-1 tw-flex-wrap tw-items-center tw-gap-x-1.5 tw-gap-y-3 tw-overflow-hidden",
+                waitingDetectedByAi && roomForActions
+              )}
+            >
               <span
                 className={cn(
                   "tw-min-w-0 tw-max-w-full tw-flex-none tw-truncate tw-text-ui-medium tw-font-semibold tw-leading-5",
@@ -564,7 +574,7 @@ export const RecentChatCard = memo(function RecentChatCard({
             <span
               className={cn(
                 "tw-ml-auto tw-flex tw-shrink-0 tw-whitespace-nowrap tw-text-ui-smaller tw-leading-[1.4] tw-text-muted",
-                // Pointing at the card is how the user asks why Copilot flagged it, so that status stays beside the buttons.
+                // Pointing at this icon is how the user asks why Copilot flagged the chat, so the buttons open to its left and it never moves from under the pointer.
                 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1187
                 !waitingDetectedByAi && hiddenWithActions
               )}
@@ -582,7 +592,8 @@ export const RecentChatCard = memo(function RecentChatCard({
       </button>
       <div
         className={cn(
-          "tw-absolute tw-right-2 tw-top-2 tw-flex tw-items-center tw-gap-1.5",
+          "tw-absolute tw-top-2 tw-flex tw-items-center tw-gap-1.5",
+          waitingDetectedByAi ? "tw-right-7" : "tw-right-2",
           oneLine && "tw-inset-y-0",
           !menuOpen && HOME_ROW_ACTIONS_AT_REST_CLASS
         )}
