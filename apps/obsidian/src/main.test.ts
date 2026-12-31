@@ -27,6 +27,7 @@ jest.mock("@/services/settingsPersistence", () => ({
   flushPersistence: jest.fn().mockResolvedValue(undefined),
   persistSettings: jest.fn(),
   loadSettingsWithKeychain: jest.fn(),
+  readStoredSettings: jest.fn(),
   resetPersistenceState: jest.fn(),
 }));
 jest.mock("@/logFileManager", () => ({
@@ -147,7 +148,13 @@ import { logError, logFatalError, logInfo, logWarn } from "@/logger";
 import { migrateCommands } from "@/commands/migrator";
 import { migrateSystemPromptsFromSettings } from "@/system-prompts/migration";
 import { logFileManager } from "@/logFileManager";
-import { flushPersistence, resetPersistenceState } from "@/services/settingsPersistence";
+import {
+  flushPersistence,
+  loadSettingsWithKeychain,
+  persistSettings,
+  readStoredSettings,
+  resetPersistenceState,
+} from "@/services/settingsPersistence";
 import { migrateOpenArtifactsFolder } from "@/openArtifacts/openArtifactsLedger";
 import { startActiveWebTabTracking } from "@/services/webViewerService/webViewerServiceSingleton";
 import { isDesktopRuntime } from "@/utils/desktopRuntime";
@@ -730,6 +737,7 @@ describe("main", () => {
             },
             metadataCache: { on: jest.fn() },
             loadLocalStorage: jest.fn(),
+            saveLocalStorage: jest.fn(),
           },
           manifest: { version: "4.0.13" },
           pluginLifecycleActive: true,
@@ -868,6 +876,33 @@ describe("main", () => {
         expect(registrations.addRibbonIcon).toHaveBeenCalledTimes(1);
         expect(registrations.registerObsidianProtocolHandler).toHaveBeenCalledTimes(1);
       });
+
+      it.each([
+        { saved: {}, setting: false, what: "carries this device's AI boost off into" },
+        { saved: { aiBoostSearch: true }, setting: true, what: "keeps the saved choice of" },
+      ])(
+        "$what the AI boost search setting when saved settings hold $saved https://github.com/Brevilabs/obsidian-copilot-private/issues/1193",
+        async ({ saved, setting }) => {
+          const { plugin, finishStartup } = createLoadingPlugin();
+          jest.mocked(readStoredSettings).mockResolvedValueOnce(saved);
+          jest.mocked(loadSettingsWithKeychain).mockResolvedValueOnce({ ...DEFAULT_SETTINGS });
+          jest
+            .mocked(plugin.app.loadLocalStorage)
+            .mockImplementation((key) => (key === "copilot-search-ai-boost" ? false : null));
+          Object.assign(plugin, {
+            loadSettings: CopilotPlugin.prototype.loadSettings,
+            deviceLicenseState: { hydrate: (settings: unknown) => settings },
+          });
+
+          plugin.onload();
+          await finishStartup();
+
+          expect(settingsStore.get(settingsAtom).aiBoostSearch).toBe(setting);
+          expect(
+            jest.mocked(persistSettings).mock.calls.some(([next]) => next.aiBoostSearch === false)
+          ).toBe(!setting);
+        }
+      );
 
       it("closes the Copilot Navigator pane a workspace saved by an older version restores, once startup finishes on desktop, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1133", async () => {
         (isDesktopRuntime as jest.Mock).mockReturnValue(true);
