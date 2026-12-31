@@ -311,5 +311,28 @@ describe("plusTools", () => {
         isError: true,
       });
     });
+
+    it.each<[string, Partial<PlusToolServices["customServices"]>, PlusToolName[]]>([
+      ["custom services are off", {}, []],
+      [
+        "custom services are on with search and Supadata keys",
+        { isOn: () => true },
+        [COPILOT_WEB_SEARCH_TOOL_NAME, YOUTUBE_TRANSCRIPT_TOOL_NAME],
+      ],
+      [
+        "custom services are on without search or Supadata keys",
+        { isOn: () => true, hasSearchKey: () => false, hasYoutubeKey: () => false },
+        [],
+      ],
+    ])(
+      `${ISSUE} says a tool runs on the user's own service only while its calls go there: %s`,
+      (_label, customServices, onUserService) => {
+        const { tools } = setup(customServices);
+
+        expect(
+          tools.filter((item) => item.runsOnUserService()).map(({ definition }) => definition.name)
+        ).toEqual(onUserService);
+      }
+    );
   });
 });
