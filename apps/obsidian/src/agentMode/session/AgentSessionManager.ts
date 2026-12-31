@@ -55,6 +55,7 @@ import {
   type MarkdownChatEntry,
 } from "./chatHistoryMerge";
 import { MethodUnsupportedError } from "./errors";
+import { isWaitingOnYouEnabled } from "./waitingOnYou";
 import { replayPersistedMode } from "./replayPersistedMode";
 import { applyModeSpec } from "./modeApply";
 import { modelCatalogSignature } from "./translateBackendState";
@@ -317,9 +318,10 @@ export class AgentSessionManager {
     this.drafts = new AgentInputDraftStore(app, (chatInputId) =>
       this.getLiveChatInputIds().includes(chatInputId)
     );
-    this.settingsUnsub = subscribeToSettingsChange((prev, next) =>
-      this.onDefaultSelectionsChanged(prev, next)
-    );
+    this.settingsUnsub = subscribeToSettingsChange((prev, next) => {
+      this.onDefaultSelectionsChanged(prev, next);
+      if (isWaitingOnYouEnabled(prev) !== isWaitingOnYouEnabled(next)) this.markHistoryChanged();
+    });
     this.contentTracker = new ProjectContentTracker(this.app);
     this.setupProjectRecordChangeMonitor();
   }
@@ -427,13 +429,27 @@ export class AgentSessionManager {
     const key = scope ?? GLOBAL_SCOPE;
     const queued = this.queuedHistoryLoads.get(key);
     if (queued) return queued;
-    const load = this.historyLoadTail.then(() => {
+    const load = this.historyLoadTail.then(async () => {
       this.queuedHistoryLoads.delete(key);
-      return this.loadChatHistoryItems(scope);
+      return this.hideAiVerdictsWhenOff(await this.loadChatHistoryItems(scope));
     });
     this.queuedHistoryLoads.set(key, load);
     this.historyLoadTail = load.catch(() => undefined);
     return load;
+  }
+
+  // With AI chat status off or the license lapsed no chat is flagged, and the saved verdicts stay for when it is back on.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1187
+  private hideAiVerdictsWhenOff(items: ChatHistoryItem[]): ChatHistoryItem[] {
+    if (
+      isWaitingOnYouEnabled(getSettings()) ||
+      !items.some((item) => item.attention === "waiting")
+    ) {
+      return items;
+    }
+    return items.map((item) =>
+      item.attention === "waiting" ? { ...item, attention: undefined } : item
+    );
   }
 
   private async loadChatHistoryItems(scope?: ProjectScopeId): Promise<ChatHistoryItem[]> {

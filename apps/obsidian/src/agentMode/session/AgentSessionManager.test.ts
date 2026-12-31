@@ -110,6 +110,8 @@ jest.mock("@/hooks/useLatestVersion", () => ({ refreshLatestVersion: jest.fn() }
 
 function mockDefaultSettings() {
   return {
+    flagChatsWaitingOnYou: true,
+    isPaidUser: true,
     agentMode: {
       activeBackend: "opencode",
       backends: {},
@@ -6551,6 +6553,31 @@ describe("AgentSessionManager", () => {
         expect(judge).toHaveBeenCalledWith("The budget is $8k.");
         const restarted = buildIndexedManager(storage).mgr;
         expect((await listedChat(restarted, background))?.attention).toBe("waiting");
+      });
+
+      it(`lists no chat as waiting while AI chat status is off or the license has lapsed, keeps the saved verdict, and lists it again once the feature is back on, telling open lists each time (${ISSUE_1187})`, async () => {
+        const { mgr, index } = buildIndexedManager(undefined, async () => true);
+        const { background } = await finishBackgroundReply(mgr);
+        const on = mockDefaultSettings();
+        const switchedOff = { ...on, flagChatsWaitingOnYou: false };
+        const lapsed = { ...on, isPaidUser: false };
+        const changeSettings = (prev: typeof on, next: typeof on) => {
+          const revision = mgr.getHistoryRevision();
+          getSettingsMock.mockReturnValue(next);
+          emitSettingsChange(prev, next);
+          return mgr.getHistoryRevision() > revision;
+        };
+
+        expect(changeSettings(on, switchedOff)).toBe(true);
+        expect((await listedChat(mgr, background))?.attention).toBeUndefined();
+        expect(await savedAttention(index, background)).toBe("waiting");
+        expect(changeSettings(switchedOff, on)).toBe(true);
+        expect((await listedChat(mgr, background))?.attention).toBe("waiting");
+        expect(changeSettings(on, lapsed)).toBe(true);
+        expect((await listedChat(mgr, background))?.attention).toBeUndefined();
+        expect(changeSettings(lapsed, { ...lapsed, agentMode: { ...lapsed.agentMode } })).toBe(
+          false
+        );
       });
 
       it(`lists a chat whose reply Copilot judged finished as done (${ISSUE_1187})`, async () => {
