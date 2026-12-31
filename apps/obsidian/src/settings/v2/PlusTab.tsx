@@ -51,7 +51,7 @@ export const PlusTab: React.FC = () => {
   });
   const { openNewTeammate } = plugin;
 
-  // The Plus switch only allows AI boost; it still needs Miyo, so the row says when Miyo is missing.
+  // AI boost ranks what Miyo finds, so a switch that is on does nothing without Miyo and the row says so.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1194
   const boostNote: PlusFeatureNote | undefined =
     settings.aiBoostSearch && !shouldUseMiyo(settings)
