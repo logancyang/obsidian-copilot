@@ -180,7 +180,7 @@ function PlusFeatureRow({ id, control }: PlusFeatureRowProps) {
             href={`https://docs.obsidiancopilot.com/${guide}/`}
             target="_blank"
             rel="noopener noreferrer"
-            className="tw-whitespace-nowrap tw-text-faint tw-no-underline after:tw-absolute after:tw-inset-0 after:tw-content-[''] group-hover:tw-text-accent"
+            className="tw-whitespace-nowrap tw-text-faint tw-no-underline after:tw-absolute after:tw-inset-0 after:tw-content-[''] hover:tw-no-underline group-hover:tw-text-accent"
           >
             Guide ↗
           </a>

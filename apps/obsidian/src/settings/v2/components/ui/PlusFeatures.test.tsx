@@ -80,6 +80,7 @@ describe("PlusFeatures", () => {
         expect(guide.textContent).toBe("Guide ↗");
         expect(guide.className).toContain("tw-text-faint");
         expect(guide.className).toContain("group-hover:tw-text-accent");
+        expect(guide.className).toContain("hover:tw-no-underline");
         expect(guide.className).toContain("after:tw-inset-0");
         const textBlock = guide.closest<HTMLElement>(".tw-group")!;
         expect(within(textBlock).getByText(feature.title)).not.toBeNull();
