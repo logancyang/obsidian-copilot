@@ -63,11 +63,13 @@ describe("CopilotPlusWelcomeModal", () => {
       expect(screen.queryByRole("button", { name: "the Plus tab" })).toBeNull();
     });
 
-    it("names the model it is offering to make the default", () => {
+    it(`asks whether to make Copilot Plus Flash the default model for new chats (${ISSUE_1195})`, () => {
       renderContent();
 
-      expect(screen.getByText("copilot-plus-flash")).toBeTruthy();
-      expect(screen.getByText(/default model for chat and your agents/)).toBeTruthy();
+      expect(screen.getByText("Use Copilot Plus Flash as your default model?")).toBeTruthy();
+      expect(
+        screen.getByText("New chats start with it. You can pick another model in any chat.")
+      ).toBeTruthy();
     });
 
     it("promises no capability a lower paid tier may not have", () => {

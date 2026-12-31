@@ -4,7 +4,7 @@ import { CopilotDialogHeading } from "@/components/modals/CopilotDialogHeading";
 import { ReactModal } from "@/components/modals/ReactModal";
 import { Button, TextButton } from "@/components/ui/button";
 import { logError } from "@/logger";
-import { DEFAULT_COPILOT_PLUS_CHAT_MODEL, applyLicenseSettings } from "@/plusUtils";
+import { applyLicenseSettings } from "@/plusUtils";
 
 export interface CopilotPlusWelcomeModalContentProps {
   onOpenPlusTab?: () => void;
@@ -64,13 +64,16 @@ export function CopilotPlusWelcomeModalContent({
         )}
         .
       </p>
-      <p className="tw-m-0 tw-border-0 tw-border-t tw-border-solid tw-border-border tw-pt-4 tw-text-sm">
-        Would you like to make <b className="tw-text-accent">{DEFAULT_COPILOT_PLUS_CHAT_MODEL}</b>{" "}
-        the default model for chat and your agents now? You can always change this later in
-        Settings.
-      </p>
+      <div className="tw-flex tw-flex-col tw-gap-1.5 tw-border-0 tw-border-t tw-border-solid tw-border-border tw-pt-4">
+        <p className="tw-m-0 tw-text-sm tw-font-semibold">
+          Use Copilot Plus Flash as your default model?
+        </p>
+        <p className="tw-m-0 tw-text-ui-small tw-text-muted">
+          New chats start with it. You can pick another model in any chat.
+        </p>
+      </div>
       <div className="tw-flex tw-w-full tw-justify-end tw-gap-2">
-        <Button variant="ghost" onClick={onCancel}>
+        <Button variant="secondary" onClick={onCancel}>
           Apply later
         </Button>
         <Button variant="default" onClick={onConfirm}>
