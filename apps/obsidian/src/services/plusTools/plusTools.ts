@@ -20,13 +20,6 @@ const PLUS_TOOL_NAMES = Object.freeze(Object.keys(PLUS_TOOL_SWITCHES) as PlusToo
 
 type PlusSwitch = PlusToolSetting | "openArtifacts";
 
-const PLUS_SWITCHES: readonly PlusSwitch[] = Object.freeze([
-  "premiumWebSearch",
-  "youtubeTranscripts",
-  "xPosts",
-  "openArtifacts",
-]);
-
 type PlusToolGate = Pick<CopilotSettings, "isPaidUser" | "plusLicenseKey" | PlusSwitch>;
 
 export function isPlusTool(toolName: string): toolName is PlusToolName {
@@ -45,8 +38,9 @@ export function isPlusToolOn(toolName: PlusToolName, settings: PlusToolGate): bo
 }
 
 export function plusToolsChanged(prev: PlusToolGate, next: PlusToolGate): boolean {
-  return PLUS_SWITCHES.some(
-    (setting) => isPlusSwitchOn(setting, prev) !== isPlusSwitchOn(setting, next)
+  return (
+    PLUS_TOOL_NAMES.some((name) => isPlusToolOn(name, prev) !== isPlusToolOn(name, next)) ||
+    isPlusSwitchOn("openArtifacts", prev) !== isPlusSwitchOn("openArtifacts", next)
   );
 }
 
