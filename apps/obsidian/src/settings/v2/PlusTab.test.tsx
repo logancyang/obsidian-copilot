@@ -209,6 +209,18 @@ describe("PlusTab", () => {
       expect(screen.getByRole("button", { name: "Create a teammate" })).not.toBeNull();
     });
 
+    it(`offers no Upgrade while the license is still being checked, so a plan's features never flash as missing (${ISSUE_1194})`, () => {
+      mockPending = true;
+      mockFeatures = {};
+      renderTab();
+
+      expect(screen.queryByText("Not in your current plan.")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Upgrade" })).toBeNull();
+      expect(
+        within(rowOf("Connectors")).getByRole("button", { name: "Open Connectors" })
+      ).not.toBeNull();
+    });
+
     it("offers Upgrade on AI boost search and on Copilot Teammates when the plan lacks them", () => {
       mockFeatures = { ...mockFeatures, search_ai_boost: false, custom_agents: false };
       renderTab();
@@ -276,8 +288,13 @@ describe("PlusTab", () => {
 
     it("says nothing about custom services when they are off or the plan lacks them", () => {
       setSettings({ ...DEFAULT_SETTINGS, enableSelfHostMode: true });
-      renderTab();
+      const { unmount } = renderTab();
+      expect(screen.queryByText(/Custom services are on/)).toBeNull();
+      unmount();
 
+      mockFeatures = { ...mockFeatures, self_host: true };
+      setSettings({ ...DEFAULT_SETTINGS, enableSelfHostMode: false });
+      renderTab();
       expect(screen.queryByText(/Custom services are on/)).toBeNull();
     });
   });
