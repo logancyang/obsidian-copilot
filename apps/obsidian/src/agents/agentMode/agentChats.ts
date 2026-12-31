@@ -148,11 +148,6 @@ export async function deleteAgentAndArchiveChats({
   // A confirm that lands after the agent's folder is gone or custom agents stopped must not archive its chats on their own.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/940
   if (!store.getAgents().some((agent) => agent.slug === slug)) return NOTHING_DELETED;
-  // New chats must not reopen on the agent being deleted, or the new chat below would start as it.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/940
-  if (getSettings().agentMode.lastTeammate === slug) {
-    setSettings((cur) => ({ agentMode: { ...cur.agentMode, lastTeammate: undefined } }));
-  }
   // The tab the profile covers goes back to the agent home as a new chat instead of closing with the agent's chat.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/940
   const host = manager.getSession(hostSessionId);
@@ -170,8 +165,8 @@ export async function deleteAgentAndArchiveChats({
     logError(`[Custom agents] Trashing ${slug}'s folder failed`, error);
     return NOTHING_DELETED;
   }
-  // The home saves the next default once none is saved, and only after the store stops listing the deleted teammate.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1141
+  // A deleted default teammate leaves Copilot as the default.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1188
   if (getSettings().agentMode.defaultTeammate === slug) {
     setSettings((cur) => ({ agentMode: { ...cur.agentMode, defaultTeammate: undefined } }));
   }
