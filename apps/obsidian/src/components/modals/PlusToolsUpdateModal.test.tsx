@@ -41,7 +41,7 @@ function toolStates(): Record<string, string | null> {
 
 describe("PlusToolsUpdateModal", () => {
   describe("PlusToolsUpdateContent()", () => {
-    it(`tells the user the Plus tools moved into Copilot and lists each tool's state as text (${ISSUE_1195})`, () => {
+    it(`tells the user the Plus tools are no longer skills and moved to the Plus tab, and lists each tool's state as text (${ISSUE_1195})`, () => {
       renderContent({ premiumWebSearch: true, youtubeTranscripts: true, xPosts: false }, [
         "premiumWebSearch",
       ]);
@@ -51,7 +51,7 @@ describe("PlusToolsUpdateModal", () => {
       ).toBeTruthy();
       expect(
         screen.getByText(
-          "Premium web search, YouTube and X now run inside Copilot, so they work in Codex chats too. Here is where yours stand:"
+          "Premium web search, YouTube and X are no longer skills. Their settings have moved to the Plus tab."
         )
       ).toBeTruthy();
       expect(toolStates()).toEqual({

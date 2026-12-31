@@ -36,13 +36,12 @@ const LazySkillsSettings = React.lazy(() =>
 );
 
 const SkillsSettingsPanel: React.FC = () => {
-  const { setSelectedTab } = useTab();
   if (!isDesktopRuntime()) {
     return <DesktopOnlySettingsPanel message="Skills are available on desktop." />;
   }
   return (
     <React.Suspense fallback={null}>
-      <LazySkillsSettings onOpenPlus={() => setSelectedTab("plus")} />
+      <LazySkillsSettings />
     </React.Suspense>
   );
 };

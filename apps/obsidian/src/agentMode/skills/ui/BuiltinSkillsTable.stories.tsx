@@ -21,7 +21,6 @@ const args: BuiltinSkillsTableProps = {
   pendingSkills: [],
   onToggleSkill: noop,
   onToggleAgent: noop,
-  onOpenPlus: noop,
 };
 const meta = {
   title: "Skills/Built-in Skills",
