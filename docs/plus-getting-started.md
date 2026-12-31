@@ -59,7 +59,7 @@ A few more to try:
 - [Premium web search](premium-web-search.md): let agents search the web and check it against your notes.
 - [YouTube videos](youtube.md) and [X posts](x-posts.md): paste a link and ask about it.
 - [OpenArtifacts](openartifacts.md): share agent work as a web page.
-- [AI chat status](ai-chat-status.md): Copilot's AI keeps a chat in view while it waits on your answer.
+- [AI chat status](ai-chat-status.md): Copilot keeps a chat in view while it waits on your answer.
 
 **Settings → Copilot → Plus** lists everything your plan includes. Each feature you can turn off has its own switch there, and all of them start on.
 

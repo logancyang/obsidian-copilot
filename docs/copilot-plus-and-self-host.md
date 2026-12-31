@@ -42,7 +42,7 @@ Plus includes everything in Free, and adds:
 - [Premium web search](premium-web-search.md) for your agents.
 - [YouTube videos](youtube.md) and [X posts](x-posts.md) your agents can read for you.
 - [OpenArtifacts](openartifacts.md) to share agent work with anyone.
-- [AI chat status](ai-chat-status.md), where Copilot's AI keeps a chat in view while its reply waits on your answer.
+- [AI chat status](ai-chat-status.md), where Copilot keeps a chat in view while its reply waits on your answer.
 
 **Settings → Copilot → Plus** lists them all. AI boost search, premium web search, YouTube, X, OpenArtifacts and AI chat status are on by default, each with its own switch. Without Plus, the tab shows each feature with a link to its guide, and **See plans** at the bottom.
 

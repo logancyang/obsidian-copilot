@@ -1,17 +1,28 @@
 # AI chat status
 
-After each agent reply, Copilot's AI decides whether the chat waits on your answer, such as which option to pick or whether to go ahead. If it does, the chat stays with the chats that need you, even after you've read the reply.
+An agent often ends its reply with a question, then can't continue until you answer. Once you've read that reply, the chat looks the same as a finished one, and the question is easy to forget.
 
-It requires Plus and is on by default.
+AI chat status spots these chats. Copilot marks them with a sparkles icon and keeps them with the chats that need you, even after you've read the reply. It requires Plus and is on by default.
 
-## Find chats waiting on you
+## Why Copilot marked a chat
 
-Chats that need you come first on the [Copilot Chat home](saved-chats.md#chats-on-the-copilot-chat-home) and in **Chats**, and the count on **Chats** includes them. A chat waiting on you shows a red question icon. Point at the icon to see "Copilot's AI decided this chat needs you".
+When an agent finishes, Copilot reads the end of its reply and marks the chat if the agent is waiting for you to:
 
-The chat leaves the group when you:
+- **Answer a question**: "Who should this email go to?"
+- **Choose or approve something**: "Option A or option B?"
+- **Accept a next step**: "Want me to add this to your weekly note?"
+- **Do something yourself**: "Sign in to Notion, then tell me to continue."
 
-- Send it a message.
-- Point at it and click **Mark as done**, the check mark.
+To see what the agent is waiting for, open the chat and read the end of its last reply. A reply that finishes the work and asks for nothing isn't marked.
+
+A red question icon means something else: the agent has stopped mid-task for your approval or answer.
+
+## Clear the mark
+
+- **Reply in the chat.** Copilot checks the agent's next reply afresh.
+- **Nothing left to do, or Copilot got it wrong?** Point at the chat and click **Mark as done**, the check mark.
+
+Marked chats come first on the [Copilot Chat home](saved-chats.md#chats-on-the-copilot-chat-home) and in **Chats**, and the count on **Chats** includes them.
 
 ## Turn it on or off
 
