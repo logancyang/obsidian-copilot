@@ -47,5 +47,5 @@ The Plus tab in Copilot settings: the license card, then every Copilot Plus feat
 - The switches are vault settings, so they follow a synced vault.
 - Quick Chat's `Copilot Plus` mode is not affected by these switches.
 - With custom services, page reading stays refused even with every key set, and web search without a provider key goes through Brevilabs.
-- Updating a device where AI boost was off in Copilot search turns `AI boost search` off, unless the vault already has the setting saved.
+- Updating turns AI boost on for every Plus user with Miyo, also on a device where it was off in Copilot search.
 - Updating keeps a YouTube or X "off" only when it applied to every agent; `Premium web search` turns on for everyone.
