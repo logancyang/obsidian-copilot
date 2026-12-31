@@ -50,7 +50,7 @@ OpenArtifacts is on by default, in every agent. To turn it off, open **Settings 
 
 ## If your plan ends
 
-Private pages stay private and invited people keep access. Agents can't work with your pages until you renew, but the **Publish file to OpenArtifacts** command and the page itself still work. You can still remove people, decline requests and make a page public. Making a page private, inviting someone or publishing needs an active plan.
+Private pages stay private and invited people keep access. Agents can't work with your pages until you renew. You can still remove people, decline requests and make a page public. Making a page private, inviting someone or publishing needs an active plan.
 
 ## OpenArtifacts privacy
 
