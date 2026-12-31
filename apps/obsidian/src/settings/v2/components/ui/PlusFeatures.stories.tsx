@@ -114,3 +114,36 @@ export const Expired: StoryObj<PlusFeaturesProps> = {
 export const Mobile: StoryObj<PlusFeaturesProps> = {
   args: { toolsOnDesktopOnly: true },
 };
+
+export const PlanWithoutConnectors: StoryObj<PlusFeaturesProps> = {
+  args: { controls: { ...LICENSED, connectors: { kind: "notInPlan" } } },
+};
+
+export const CustomServices: StoryObj<PlusFeaturesProps> = {
+  args: {
+    licenseCard: <PlusLicenseCard planLabel="Lifetime" keyField={keyField} />,
+    customServices: { searchProvider: "Firecrawl", supadata: true, onOpenSelfHost: () => {} },
+  },
+};
+
+export const MiyoNotSetUp: StoryObj<PlusFeaturesProps> = {
+  args: {
+    notes: {
+      aiBoostSearch: {
+        text: "Needs Miyo, which isn't set up.",
+        action: { label: "Set up Miyo", onClick: () => {} },
+      },
+    },
+  },
+};
+
+export const BoostNotAllowedOnThisDevice: StoryObj<PlusFeaturesProps> = {
+  args: {
+    notes: {
+      aiBoostSearch: {
+        text: "Off on this device until you say yes in Copilot search.",
+        action: { label: "Open Copilot search", onClick: () => {} },
+      },
+    },
+  },
+};

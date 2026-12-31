@@ -81,6 +81,7 @@ import {
   useIsSelfHostEligible,
   useIsEntitlementVerificationPending,
   useLicenseState,
+  useVerifiedFeature,
   verifyCachedEntitlement,
 } from "@/plusUtils";
 import { act, renderHook, waitFor } from "@testing-library/react";
@@ -570,6 +571,20 @@ describe("plusUtils", () => {
       await act(() => verifySessionFeatures(["connectors"]));
 
       expect(result.current).toBe(false);
+    });
+  });
+
+  describe("useVerifiedFeature()", () => {
+    it("is unknown while the stored token is unverified, then says whether the verified plan has the feature", async () => {
+      mockGetSettings.mockReturnValue(tokenBackedSettings({ entitlementToken: "fresh-token" }));
+      const connectors = renderHook(() => useVerifiedFeature("connectors"));
+      const selfHost = renderHook(() => useVerifiedFeature("self_host"));
+      expect(connectors.result.current).toBeUndefined();
+
+      await act(() => verifySessionFeatures(["connectors"]));
+
+      expect(connectors.result.current).toBe(true);
+      expect(selfHost.result.current).toBe(false);
     });
   });
 

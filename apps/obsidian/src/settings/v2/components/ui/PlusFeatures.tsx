@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button";
+import { Button, TextButton } from "@/components/ui/button";
 import { SettingItem } from "@/components/ui/setting-item";
 import { SettingSection } from "@/components/ui/setting-section";
 import { SettingSwitch } from "@/components/ui/setting-switch";
@@ -98,24 +98,79 @@ export type PlusFeatureControl =
       onCheckedChange: (checked: boolean) => void;
     }
   | { kind: "button"; label: string; disabled: boolean; onClick: () => void }
-  | { kind: "locked" };
+  | { kind: "locked" }
+  | { kind: "notInPlan" };
+
+export interface PlusFeatureNote {
+  text: string;
+  action?: { label: string; onClick: () => void };
+}
+
+export interface CustomServices {
+  searchProvider: string | null;
+  supadata: boolean;
+  onOpenSelfHost: () => void;
+}
 
 export interface PlusFeaturesProps {
   licenseCard: React.ReactNode;
   licensed: boolean;
   toolsOnDesktopOnly: boolean;
   controls: Readonly<Record<PlusFeatureId, PlusFeatureControl>>;
+  notes?: Readonly<Partial<Record<PlusFeatureId, PlusFeatureNote>>>;
+  customServices?: CustomServices;
   onUpgrade: (feature: PlusFeatureId) => void;
+}
+
+const NOT_IN_PLAN: PlusFeatureNote = Object.freeze({ text: "Not in your current plan." });
+
+const listJoin = (items: readonly string[]) =>
+  items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}` : items[0];
+
+export function customServicesLine(searchProvider: string | null, supadata: boolean): string {
+  const keys = [
+    ...(searchProvider ? [`web search uses your ${searchProvider} key`] : []),
+    ...(supadata
+      ? [searchProvider ? "YouTube your Supadata key" : "YouTube uses your Supadata key"]
+      : []),
+  ];
+  const viaBrevilabs = [
+    ...(searchProvider ? [] : ["web search"]),
+    ...(supadata ? [] : ["YouTube"]),
+    "X",
+  ];
+  return `Custom services are on${keys.length > 0 ? `: ${keys.join(" and ")}` : ""}. Reading a page isn't available with custom services, and ${listJoin(viaBrevilabs)} still ${viaBrevilabs.length > 1 ? "go" : "goes"} through Brevilabs.`;
+}
+
+interface UpgradeTagProps {
+  label: string;
+  onClick: () => void;
+}
+
+function UpgradeTag({ label, onClick }: UpgradeTagProps) {
+  return (
+    <Button
+      variant="secondary"
+      size="sm"
+      className="tw-h-[22px] tw-gap-1 tw-rounded-full tw-px-2 tw-text-muted tw-shadow-none"
+      onClick={onClick}
+    >
+      <Lock className="tw-size-3" />
+      {label}
+    </Button>
+  );
 }
 
 interface PlusFeatureRowProps {
   id: PlusFeatureId;
   control: PlusFeatureControl;
+  note?: PlusFeatureNote;
   onUpgrade: (feature: PlusFeatureId) => void;
 }
 
-function PlusFeatureRow({ id, control, onUpgrade }: PlusFeatureRowProps) {
+function PlusFeatureRow({ id, control, note, onUpgrade }: PlusFeatureRowProps) {
   const { title, description, guide } = PLUS_FEATURES[id];
+  const shownNote = control.kind === "notInPlan" ? NOT_IN_PLAN : note;
   return (
     <SettingItem
       type="custom"
@@ -132,6 +187,22 @@ function PlusFeatureRow({ id, control, onUpgrade }: PlusFeatureRowProps) {
           >
             Guide ↗
           </a>
+          {shownNote && (
+            <div className="tw-mt-1.5">
+              {shownNote.text}
+              {shownNote.action && (
+                <>
+                  {" "}
+                  <TextButton
+                    className="tw-inline tw-text-xs tw-no-underline"
+                    onClick={shownNote.action.onClick}
+                  >
+                    {shownNote.action.label}
+                  </TextButton>
+                </>
+              )}
+            </div>
+          )}
         </>
       }
     >
@@ -154,17 +225,8 @@ function PlusFeatureRow({ id, control, onUpgrade }: PlusFeatureRowProps) {
           <ChevronRight className="tw-size-4" />
         </Button>
       )}
-      {control.kind === "locked" && (
-        <Button
-          variant="secondary"
-          size="sm"
-          className="tw-h-[22px] tw-gap-1 tw-rounded-full tw-px-2 tw-text-muted tw-shadow-none"
-          onClick={() => onUpgrade(id)}
-        >
-          <Lock className="tw-size-3" />
-          Plus
-        </Button>
-      )}
+      {control.kind === "locked" && <UpgradeTag label="Plus" onClick={() => onUpgrade(id)} />}
+      {control.kind === "notInPlan" && <UpgradeTag label="Upgrade" onClick={() => onUpgrade(id)} />}
     </SettingItem>
   );
 }
@@ -174,11 +236,19 @@ export function PlusFeatures({
   licensed,
   toolsOnDesktopOnly,
   controls,
+  notes,
+  customServices,
   onUpgrade,
 }: PlusFeaturesProps) {
   const rows = (features: readonly PlusFeatureId[]) =>
     features.map((id) => (
-      <PlusFeatureRow key={id} id={id} control={controls[id]} onUpgrade={onUpgrade} />
+      <PlusFeatureRow
+        key={id}
+        id={id}
+        control={controls[id]}
+        note={notes?.[id]}
+        onUpgrade={onUpgrade}
+      />
     ));
   const toolsHeading = "Tools your agents can use";
   return (
@@ -192,7 +262,25 @@ export function PlusFeatures({
       ) : (
         <SettingSection
           label={toolsHeading}
-          description="They run inside Copilot, so they work the same in OpenCode, Claude and Codex chats."
+          description={
+            <>
+              They run inside Copilot, so they work the same in OpenCode, Claude and Codex chats.
+              {customServices && (
+                <>
+                  <br />
+                  <span className="tw-text-normal">
+                    {customServicesLine(customServices.searchProvider, customServices.supadata)}
+                  </span>{" "}
+                  <TextButton
+                    className="tw-inline tw-text-xs tw-no-underline"
+                    onClick={customServices.onOpenSelfHost}
+                  >
+                    Self-Host
+                  </TextButton>
+                </>
+              )}
+            </>
+          }
         >
           {rows(TOOL_FEATURES)}
         </SettingSection>

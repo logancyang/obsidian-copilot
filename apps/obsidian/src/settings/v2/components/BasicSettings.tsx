@@ -39,7 +39,12 @@ const LazyAgentSettings = React.lazy(() =>
   }))
 );
 
-const AgentsSection: React.FC = () => {
+interface AgentsSectionProps {
+  revealModelsOf?: string | null;
+  onModelsRevealed?: () => void;
+}
+
+const AgentsSection: React.FC<AgentsSectionProps> = (props) => {
   if (!isDesktopRuntime()) {
     // Quick Chat also runs on mobile; its settings must stay outside the desktop import gate.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/373
@@ -52,16 +57,20 @@ const AgentsSection: React.FC = () => {
   }
   return (
     <React.Suspense fallback={null}>
-      <LazyAgentSettings />
+      <LazyAgentSettings {...props} />
     </React.Suspense>
   );
 };
 
-interface BasicSettingsProps {
+interface BasicSettingsProps extends AgentsSectionProps {
   onSeePlusFeatures?: () => void;
 }
 
-export const BasicSettings: React.FC<BasicSettingsProps> = ({ onSeePlusFeatures }) => {
+export const BasicSettings: React.FC<BasicSettingsProps> = ({
+  onSeePlusFeatures,
+  revealModelsOf,
+  onModelsRevealed,
+}) => {
   const app = useApp();
   const settings = useSettingsValue();
   const [isChecking, setIsChecking] = useState(false);
@@ -198,7 +207,7 @@ export const BasicSettings: React.FC<BasicSettingsProps> = ({ onSeePlusFeatures 
     <div className="tw-space-y-4">
       <PlusSettings onSeeFeatures={onSeePlusFeatures} />
 
-      <AgentsSection />
+      <AgentsSection revealModelsOf={revealModelsOf} onModelsRevealed={onModelsRevealed} />
 
       <SettingSection label="General">
         <SettingItem
