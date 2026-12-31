@@ -81,12 +81,10 @@ function BoostExample() {
 }
 
 interface SearchBoostPromptProps {
-  plus: boolean;
-  onEnable: () => void;
   onClose: () => void;
 }
 
-export function SearchBoostPrompt({ plus, onEnable, onClose }: SearchBoostPromptProps) {
+export function SearchBoostPrompt({ onClose }: SearchBoostPromptProps) {
   return (
     <div className="tw-flex tw-flex-col tw-gap-4 tw-text-ui-small">
       <BoostExample />
@@ -114,26 +112,15 @@ export function SearchBoostPrompt({ plus, onEnable, onClose }: SearchBoostPrompt
         <Button variant="secondary" onClick={onClose}>
           Keep off
         </Button>
-        {plus ? (
-          <Button
-            onClick={() => {
-              onClose();
-              onEnable();
-            }}
+        <Button asChild>
+          <a
+            href={createProductUrl(PRODUCT_URLS.COPILOT_PRICING, "miyo_note_search_dialog")}
+            target="_blank"
+            rel="noreferrer"
           >
-            Turn on AI boost
-          </Button>
-        ) : (
-          <Button asChild>
-            <a
-              href={createProductUrl(PRODUCT_URLS.COPILOT_PRICING, "miyo_note_search_dialog")}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Upgrade to Plus
-            </a>
-          </Button>
-        )}
+            Upgrade to Plus
+          </a>
+        </Button>
       </div>
     </div>
   );
