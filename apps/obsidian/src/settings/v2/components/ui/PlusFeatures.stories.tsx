@@ -112,5 +112,8 @@ export const Expired: StoryObj<PlusFeaturesProps> = {
 };
 
 export const Mobile: StoryObj<PlusFeaturesProps> = {
-  args: { toolsOnDesktopOnly: true },
+  args: {
+    toolsOnDesktopOnly: true,
+    controls: { ...LICENSED, copilotTeammates: button("Create a teammate", true) },
+  },
 };

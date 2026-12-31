@@ -45,8 +45,9 @@ export const PlusTab: React.FC = () => {
           onCheckedChange: (checked) => updateSetting(setting, checked),
         }
       : LOCKED;
-  const action = (label: string, onClick: () => void): PlusFeatureControl =>
-    licensed ? { kind: "button", label, disabled: pending, onClick } : LOCKED;
+  const action = (label: string, onClick: () => void, unavailable = false): PlusFeatureControl =>
+    licensed ? { kind: "button", label, disabled: pending || unavailable, onClick } : LOCKED;
+  const { openNewTeammate } = plugin;
 
   return (
     <PlusFeatures
@@ -61,10 +62,16 @@ export const PlusTab: React.FC = () => {
         flagChatsWaitingOnYou: toggle("flagChatsWaitingOnYou"),
         aiBoostSearch: toggle("aiBoostSearch"),
         premiumModels: action("Configure models", () => setSelectedTab("basic")),
-        copilotTeammates: action("Create a teammate", () => {
-          (plugin.app as unknown as { setting: { close: () => void } }).setting.close();
-          void plugin.openNewTeammate?.();
-        }),
+        copilotTeammates: action(
+          "Create a teammate",
+          () => {
+            (plugin.app as unknown as { setting: { close: () => void } }).setting.close();
+            void openNewTeammate?.();
+          },
+          // Teammates load only with desktop agent chats; elsewhere the button would close settings and open nothing.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1194
+          !openNewTeammate
+        ),
         connectors: action("Open Connectors", () => setSelectedTab("connectors")),
       }}
       onUpgrade={(feature) => {

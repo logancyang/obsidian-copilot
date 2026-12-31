@@ -9,9 +9,13 @@ const ISSUE_1194 = "https://github.com/Brevilabs/obsidian-copilot-private/issues
 const closeSettings = jest.fn<void, []>();
 const openNewTeammate = jest.fn<Promise<void>, []>().mockResolvedValue(undefined);
 const mockApp = { setting: { close: () => closeSettings() } };
+let mockCanOpenNewTeammate = true;
 jest.mock("@/contexts/PluginContext", () => ({
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real hook
-  usePlugin: () => ({ app: mockApp, openNewTeammate: () => openNewTeammate() }),
+  usePlugin: () => ({
+    app: mockApp,
+    openNewTeammate: mockCanOpenNewTeammate ? () => openNewTeammate() : undefined,
+  }),
 }));
 
 let mockLicenseStatus = "active";
@@ -72,6 +76,7 @@ describe("PlusTab", () => {
     mockLicenseStatus = "active";
     mockPending = false;
     mockDesktop = true;
+    mockCanOpenNewTeammate = true;
   });
 
   describe("PlusTab()", () => {
@@ -132,6 +137,16 @@ describe("PlusTab", () => {
       fireEvent.click(screen.getByRole("button", { name: "Create a teammate" }));
       expect(closeSettings).toHaveBeenCalledTimes(1);
       expect(openNewTeammate).toHaveBeenCalledTimes(1);
+    });
+
+    it(`disables Create a teammate where teammates can't be created, such as on mobile (${ISSUE_1194})`, () => {
+      mockCanOpenNewTeammate = false;
+      renderTab();
+
+      const create = screen.getByRole("button", { name: "Create a teammate" });
+      expect(create).toHaveProperty("disabled", true);
+      fireEvent.click(create);
+      expect(closeSettings).not.toHaveBeenCalled();
     });
 
     it.each(["none", "inactive"])(
