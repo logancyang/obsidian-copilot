@@ -16,8 +16,8 @@ import {
   Plug,
   Share,
   Sparkle,
+  SquarePlay,
   Users,
-  Youtube,
 } from "lucide-react";
 import React from "react";
 
@@ -50,7 +50,7 @@ export const PLUS_FEATURES: Readonly<Record<PlusFeatureId, PlusFeature>> = Objec
     title: "YouTube",
     description: "Read a video's transcript to summarize or quote it.",
     guide: "youtube",
-    icon: Youtube,
+    icon: SquarePlay,
   },
   xPosts: {
     title: "X",
