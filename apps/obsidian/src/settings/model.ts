@@ -160,7 +160,6 @@ export interface CopilotSettings {
     offerFeedbackCards: boolean;
     notificationSound: boolean;
     notificationSoundId: NotificationSoundId;
-    lastTeammate?: string;
     lastProject?: string;
     defaultTeammate?: string;
     firstTeammateBannerDismissed?: boolean;
@@ -898,7 +897,6 @@ function sanitizeAgentMode(raw: unknown): CopilotSettings["agentMode"] {
     notificationSound,
     notificationSoundId,
     skills,
-    ...(typeof r.lastTeammate === "string" ? { lastTeammate: r.lastTeammate } : {}),
     ...(typeof r.lastProject === "string" ? { lastProject: r.lastProject } : {}),
     ...(typeof r.defaultTeammate === "string" ? { defaultTeammate: r.defaultTeammate } : {}),
     ...(r.firstTeammateBannerDismissed === true ? { firstTeammateBannerDismissed: true } : {}),

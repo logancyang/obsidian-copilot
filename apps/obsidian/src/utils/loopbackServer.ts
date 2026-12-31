@@ -14,13 +14,6 @@ export interface LoopbackServer {
   close(): void;
 }
 
-export class RequestBodyTooLargeError extends Error {
-  constructor() {
-    super("Request body is too large.");
-    this.name = "RequestBodyTooLargeError";
-  }
-}
-
 export function startLoopbackServer(name: string, handle: LoopbackRequestHandler): LoopbackServer {
   const http = requireNodeModule<typeof import("node:http")>("http");
   const server = http.createServer((request, response) => {
@@ -63,7 +56,7 @@ export async function readRequestText(
   let size = 0;
   for await (const chunk of request) {
     size += chunk.byteLength;
-    if (size > maxBytes) throw new RequestBodyTooLargeError();
+    if (size > maxBytes) throw new Error("Request body is too large.");
     body += decoder.decode(chunk, { stream: true });
   }
   return body + decoder.decode();

@@ -1,7 +1,6 @@
 import { Readable } from "node:stream";
 import {
   readRequestText,
-  RequestBodyTooLargeError,
   startLoopbackServer,
   writeJson,
   type LoopbackRequestHandler,
@@ -121,8 +120,8 @@ describe("loopbackServer", () => {
     it("rejects a body over the byte limit even when it has fewer characters than the limit", async () => {
       const bytes = new TextEncoder().encode("日".repeat(4));
 
-      await expect(readRequestText(Readable.from([bytes]), 10)).rejects.toBeInstanceOf(
-        RequestBodyTooLargeError
+      await expect(readRequestText(Readable.from([bytes]), 10)).rejects.toThrow(
+        "Request body is too large."
       );
     });
   });

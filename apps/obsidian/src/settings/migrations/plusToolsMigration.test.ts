@@ -14,7 +14,7 @@ const OLD_DEFAULTS = {
 
 describe("plusToolsMigration", () => {
   describe("sanitizePlusToolSettings()", () => {
-    it("keeps saved Plus tool switches and their saved change record as they are", () => {
+    it(`keeps saved Plus tool switches and their saved change record as they are, so loading twice changes nothing ${ISSUE}`, () => {
       expect(
         sanitizePlusToolSettings({
           premiumWebSearch: false,
@@ -121,13 +121,13 @@ describe("plusToolsMigration", () => {
     it.each([
       ["not an object", "recorded"],
       ["missing its list", {}],
-    ])("drops a saved change record that is %s", (_shape, plusToolsMigration) => {
+    ])(`drops a saved change record that is %s ${ISSUE}`, (_shape, plusToolsMigration) => {
       expect(
         sanitizePlusToolSettings({ premiumWebSearch: true, plusToolsMigration }).plusToolsMigration
       ).toBeUndefined();
     });
 
-    it("keeps each known name once in a saved change record and drops the rest", () => {
+    it(`keeps each known name once in a saved change record and drops the rest ${ISSUE}`, () => {
       expect(
         sanitizePlusToolSettings({
           premiumWebSearch: true,
@@ -136,7 +136,7 @@ describe("plusToolsMigration", () => {
       ).toEqual({ turnedOn: ["xPosts"] });
     });
 
-    it("treats malformed saved built-in preferences as no preferences", () => {
+    it(`treats malformed saved built-in preferences as no preferences ${ISSUE}`, () => {
       expect(sanitizePlusToolSettings(savedBeforeUpdate(["copilot-fetch-x"]))).toEqual({
         premiumWebSearch: true,
         youtubeTranscripts: true,

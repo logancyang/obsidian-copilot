@@ -166,7 +166,7 @@ export interface BackendDescriptor {
 
   createBackendProcess(args: BackendStartArgs): BackendProcess;
 
-  SettingsPanel?: React.FC<{ app: App; manifest: PluginManifest }>;
+  SettingsPanel?: React.FC<{ app: App }>;
 
   onPluginLoad?(app: App, manifest: PluginManifest): Promise<void>;
 
