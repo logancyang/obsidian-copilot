@@ -6612,13 +6612,24 @@ describe("AgentSessionManager", () => {
         expect(await savedAttention(index, background)).toBeUndefined();
       });
 
-      it(`judges the reply again when its closing question arrives after the turn ended, dropping the verdict on the shorter text (${ISSUE_1187})`, async () => {
-        let answerFirst: (waiting: boolean) => void = () => {};
-        const judge = jest
-          .fn<Promise<boolean | null>, [string]>()
-          .mockImplementationOnce(() => new Promise<boolean>((resolve) => (answerFirst = resolve)))
-          .mockResolvedValueOnce(true);
+      it(`judges a reply once, on the closing question that arrives just after its turn ended (${ISSUE_1187})`, async () => {
+        const judge = jest.fn(async () => true);
         const { mgr, index } = buildIndexedManager(undefined, judge);
+        const { background } = await createActiveAndBackgroundSessions(mgr);
+        const handle = getSessionTestHandle(background);
+
+        handle.setMessages([{ message: "The budget is $8k." }], true);
+        endTurn(background);
+        handle.setMessages([{ message: "The budget is $8k. Should I email Priya?" }], true);
+        await jest.advanceTimersByTimeAsync(2000);
+
+        expect(judge.mock.calls).toEqual([["The budget is $8k. Should I email Priya?"]]);
+        expect(await savedAttention(index, background)).toBe("waiting");
+      });
+
+      it(`asks for no second verdict when the chat's closing text changes after its reply was judged (${ISSUE_1187})`, async () => {
+        const judge = jest.fn(async () => false);
+        const { mgr } = buildIndexedManager(undefined, judge);
         const { background } = await finishBackgroundReply(mgr);
 
         getSessionTestHandle(background).setMessages(
@@ -6626,10 +6637,25 @@ describe("AgentSessionManager", () => {
           true
         );
         await jest.advanceTimersByTimeAsync(2000);
-        answerFirst(false);
-        await jest.advanceTimersByTimeAsync(0);
 
-        expect(judge).toHaveBeenLastCalledWith("The budget is $8k. Should I email Priya?");
+        expect(judge).toHaveBeenCalledTimes(1);
+      });
+
+      it(`judges only the last reply when another turn starts as soon as one ends (${ISSUE_1187})`, async () => {
+        const judge = jest.fn(async () => true);
+        const { mgr, index } = buildIndexedManager(undefined, judge);
+        const { background } = await createActiveAndBackgroundSessions(mgr);
+        const handle = getSessionTestHandle(background);
+
+        handle.setMessages([{ message: "Drafted the email to Priya." }], true);
+        endTurn(background);
+        handle.setStatus("running");
+        await jest.advanceTimersByTimeAsync(2000);
+        handle.setMessages([{ message: "Should I send it?" }], true);
+        handle.setStatus("idle");
+        await jest.advanceTimersByTimeAsync(2000);
+
+        expect(judge.mock.calls).toEqual([["Should I send it?"]]);
         expect(await savedAttention(index, background)).toBe("waiting");
       });
 
