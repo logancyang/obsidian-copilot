@@ -1,34 +1,51 @@
-import { Bell, CircleHelp, LoaderCircle } from "lucide-react";
+import { Bell, CircleHelp, LoaderCircle, Sparkles } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import React, { useId } from "react";
 
 export type SessionStatus = "idle" | "running" | "waiting" | "unread";
 
-export const AI_DECIDED_WAITING_LABEL = "Copilot's AI decided this chat needs you";
+const AI_DETECTED_WAITING_LABEL = "Copilot detects this chat needs you";
 
-function AiDecidedWaitingIcon(): React.ReactElement {
+function AiDetectedWaitingIcon(): React.ReactElement {
   const labelId = useId();
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <span role="img" aria-labelledby={labelId} className="tw-flex tw-shrink-0">
-          <CircleHelp className="tw-size-3.5 tw-text-error" />
+          <Sparkles className="tw-size-3.5 tw-fill-current tw-text-accent" />
           <span id={labelId} className="tw-sr-only">
-            {AI_DECIDED_WAITING_LABEL}
+            {AI_DETECTED_WAITING_LABEL}
           </span>
         </span>
       </TooltipTrigger>
-      <TooltipContent>{AI_DECIDED_WAITING_LABEL}</TooltipContent>
+      {/* The popover is a React child of the chat's button, so a click on its guide link would also open the chat.
+          https://github.com/Brevilabs/obsidian-copilot-private/issues/1187 */}
+      <TooltipContent
+        aria-label={AI_DETECTED_WAITING_LABEL}
+        className="tw-flex tw-flex-col tw-gap-0.5"
+        onClick={(event) => event.stopPropagation()}
+        onContextMenu={(event) => event.stopPropagation()}
+      >
+        <span>{AI_DETECTED_WAITING_LABEL}</span>
+        <a
+          href="https://docs.obsidiancopilot.com/ai-chat-status/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="tw-self-start tw-text-accent tw-no-underline hover:tw-underline"
+        >
+          How it works ↗
+        </a>
+      </TooltipContent>
     </Tooltip>
   );
 }
 
 interface SessionStatusIconProps {
   status: SessionStatus;
-  decidedByAi?: boolean;
+  detectedByAi?: boolean;
 }
 
-export const SessionStatusIcon: React.FC<SessionStatusIconProps> = ({ status, decidedByAi }) => {
+export const SessionStatusIcon: React.FC<SessionStatusIconProps> = ({ status, detectedByAi }) => {
   switch (status) {
     case "running":
       return (
@@ -38,9 +55,9 @@ export const SessionStatusIcon: React.FC<SessionStatusIconProps> = ({ status, de
         </span>
       );
     case "waiting":
-      // A chat flagged by Copilot's AI verdict, not by a pending request, tells the user why it needs them on hover.
+      // A chat Copilot flagged from its reply, not from a pending request, tells the user why it needs them on hover.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/1187
-      if (decidedByAi) return <AiDecidedWaitingIcon />;
+      if (detectedByAi) return <AiDetectedWaitingIcon />;
       return (
         <span className="tw-flex tw-shrink-0">
           <CircleHelp className="tw-size-3.5 tw-text-error" />
