@@ -188,22 +188,12 @@ describe("plusTools", () => {
       );
     });
 
-    it(`mentions Self-Host and custom services to agents only while custom services are on, following the setting at each listing ${ISSUE}`, () => {
-      const isOn = jest.fn(() => false);
-      const { tools } = setup({ isOn });
-      const listed = () =>
-        tools.map((item) => (item.listedAs?.() ?? item.definition).description).join("\n");
+    it(`never mentions Self-Host or custom services in a description, since few users turn them on and a refused page read explains itself ${ISSUE}`, () => {
+      const { tools } = setup({ isOn: jest.fn(() => true) });
 
-      expect(listed()).not.toMatch(/self-host|custom services/i);
-
-      isOn.mockReturnValue(true);
-      expect(listed()).toContain("Copilot Plus or the configured Self-Host search provider");
-      expect(listed()).toContain(
-        "never use an agent-native web fetch tool. Use copilot_web_search when search results can answer the request"
-      );
-
-      isOn.mockReturnValue(false);
-      expect(listed()).not.toMatch(/self-host|custom services/i);
+      for (const { definition } of tools) {
+        expect(definition.description).not.toMatch(/self-host|custom services/i);
+      }
     });
 
     it(`tells an agent that calls a tool switched off mid-chat not to call it again and to use its own tool ${ISSUE}`, () => {
