@@ -46,8 +46,8 @@ function parseBrevilabsResponse<T>(
   return { data: data as T, status: response.status };
 }
 
-interface BrocaResponse {
-  response: { answers: Record<string, { noul: number }> };
+interface BrocaResponse<Answer> {
+  response: { answers: Record<string, Answer> };
 }
 
 export interface ToolCall {
@@ -258,11 +258,14 @@ export class BrevilabsClient {
     return { isValid: true, plan: data?.plan };
   }
 
-  async broca(
+  async broca<Answer>(
     state: Record<string, unknown>,
     questions: Record<string, unknown>
-  ): Promise<BrocaResponse["response"]["answers"]> {
-    const { data, error } = await this.makeRequest<BrocaResponse>("/broca", { state, questions });
+  ): Promise<Record<string, Answer>> {
+    const { data, error } = await this.makeRequest<BrocaResponse<Answer>>("/broca", {
+      state,
+      questions,
+    });
     if (error) {
       throw error;
     }

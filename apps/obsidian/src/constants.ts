@@ -20,7 +20,13 @@ export const RELEVANT_NOTES_VIEWTYPE = "copilot-relevant-notes-view";
 export const PLAN_PREVIEW_VIEW_TYPE = "copilot-plan-preview-view";
 export const TURN_DIFF_VIEW_TYPE = "copilot-turn-diff-view";
 export const APPLY_VIEW_TYPE = "obsidian-copilot-apply-view";
-export const SHARED_VIEW_TYPES = [CHAT_VIEWTYPE, APPLY_VIEW_TYPE, RELEVANT_NOTES_VIEWTYPE] as const;
+export const NOTE_COMPANION_VIEWTYPE = "copilot-note-companion-view";
+export const SHARED_VIEW_TYPES = [
+  CHAT_VIEWTYPE,
+  APPLY_VIEW_TYPE,
+  RELEVANT_NOTES_VIEWTYPE,
+  NOTE_COMPANION_VIEWTYPE,
+] as const;
 export const DESKTOP_VIEW_TYPES = [
   ...SHARED_VIEW_TYPES,
   CHAT_AGENT_VIEWTYPE,
@@ -37,6 +43,10 @@ export const COPILOT_AGENT_ICON_PATH =
   "M75.9 6.9c-6.8 1.4-12.5 6-35.5 29.3-33.5 33.8-33.5 33.9-34.2 62.2-0.3 12.4 0 20.2 0.7 22.7 2.4 7.8 10.8 11.2 17.6 7.1 1.7-1.1 14.9-14.1 29.5-29.1 14.5-14.9 26.7-27 27-26.9 0.3 0.2 12.4 12.4 27 27.3 14.6 14.8 27.6 27.8 29 28.7 5.1 3.6 13.6 1.4 16.5-4.2 1.2-2.3 1.5-6.9 1.5-22.3 0-22.9-1.2-28.6-8.3-37.9-7.6-10.2-50-52.3-54.9-54.6-5.1-2.4-10.9-3.2-15.9-2.3z";
 
 export const COPILOT_AGENT_ICON_SVG = `<g transform="${COPILOT_AGENT_ICON_TRANSFORM}"><path fill="currentColor" d="${COPILOT_AGENT_ICON_PATH}"/></g>`;
+
+export const NOTE_COMPANION_ICON_ID = "copilot-note-companion";
+export const NOTE_COMPANION_ICON_SVG =
+  '<g transform="scale(4.1667)" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3.5"/><path d="M8 8h7"/><path d="M8 12h4"/><path d="M21.378 14.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/></g>';
 
 export const USER_SENDER = "user";
 export const AI_SENDER = "ai";
@@ -376,6 +386,7 @@ export const COMMAND_IDS = {
   TRIGGER_QUICK_ASK: "trigger-quick-ask",
   NEXT_DIFF_CHANGE: "turn-diff-next-change",
   PREVIOUS_DIFF_CHANGE: "turn-diff-previous-change",
+  CHECK_FOR_AI_SLOP: "check-for-ai-slop",
 } as const;
 
 export const COMMAND_NAMES: Record<CommandId, string> = {
@@ -406,6 +417,7 @@ export const COMMAND_NAMES: Record<CommandId, string> = {
   [COMMAND_IDS.TRIGGER_QUICK_ASK]: "Quick Ask",
   [COMMAND_IDS.NEXT_DIFF_CHANGE]: "Go to next change in file diff",
   [COMMAND_IDS.PREVIOUS_DIFF_CHANGE]: "Go to previous change in file diff",
+  [COMMAND_IDS.CHECK_FOR_AI_SLOP]: "Check for AI slop",
 };
 
 export type CommandId = (typeof COMMAND_IDS)[keyof typeof COMMAND_IDS];
@@ -435,6 +447,7 @@ export const COMMAND_ICONS: Partial<Record<CommandId, string>> = {
   [COMMAND_IDS.CLEAR_LOG_FILE]: "file-x",
   [COMMAND_IDS.DOWNLOAD_YOUTUBE_SCRIPT]: "youtube",
   [COMMAND_IDS.PUBLISH_FILE_TO_OPENARTIFACTS]: "share-2",
+  [COMMAND_IDS.CHECK_FOR_AI_SLOP]: NOTE_COMPANION_ICON_ID,
 };
 
 export const TEXT_READABLE_EXTENSIONS = ["md", "canvas", "base"];

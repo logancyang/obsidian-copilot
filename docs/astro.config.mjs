@@ -43,7 +43,7 @@ const sidebar = [
   },
   {
     label: "Quick Chat and commands",
-    items: [{ slug: "chat-interface" }, { slug: "custom-commands" }],
+    items: [{ slug: "chat-interface" }, { slug: "custom-commands" }, { slug: "ai-slop-check" }],
   },
   {
     label: "Search and Miyo",

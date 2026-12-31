@@ -40,6 +40,7 @@ Pick the guide for what you have:
 
 - [Quick Chat](chat-interface.md): ask about your notes without an agent.
 - [Commands and Quick Ask](custom-commands.md): reuse prompts and edit selected text in a note.
+- [AI slop check](ai-slop-check.md): see which sentences in a note sound like AI slop, and ask Copilot to fix them. A preview for Supporters.
 
 ## Search and Miyo
 

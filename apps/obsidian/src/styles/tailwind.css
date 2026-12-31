@@ -1131,3 +1131,75 @@ body:not(.is-mobile) .modal.copilot-search-dialog .modal-header-button {
 ::highlight(copilot-chat-find-current) {
   background-color: color-mix(in srgb, var(--color-orange) 60%, transparent);
 }
+
+/* Obsidian owns a sidebar tab's icon and the buttons at the top of a note. A dot on both leads people to the note
+   companion panel until they open it for the first time.
+   https://github.com/Brevilabs/obsidian-copilot-private/issues/1185 */
+.copilot-note-companion-unopened .copilot-note-companion-action,
+.copilot-note-companion-unopened
+  .workspace-tab-header[data-type="copilot-note-companion-view"]
+  .workspace-tab-header-inner-icon {
+  position: relative;
+}
+
+.copilot-note-companion-unopened .copilot-note-companion-action::after,
+.copilot-note-companion-unopened
+  .workspace-tab-header[data-type="copilot-note-companion-view"]
+  .workspace-tab-header-inner-icon::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--color-orange);
+}
+
+.copilot-note-companion-unopened .copilot-note-companion-action::after {
+  top: var(--size-2-2);
+  right: var(--size-2-3);
+}
+
+/* AI slop marks lie on the note's own text, which React does not own: the editor draws them as spans and rendered
+   Markdown as CSS Custom Highlight ranges, which only ::highlight() can style. The line's weight says how much the
+   pattern matters, and only the mark that is open gets a tint, so a note full of marks stays readable.
+   https://github.com/Brevilabs/obsidian-copilot-private/issues/1185 */
+.copilot-slop-mark {
+  text-decoration: underline 3px var(--color-orange);
+  text-decoration-skip-ink: none;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.copilot-slop-mark[data-strength="medium"] {
+  text-decoration-thickness: 1.5px;
+}
+
+.copilot-slop-mark[data-strength="light"] {
+  text-decoration: underline dotted 2px var(--color-orange);
+}
+
+.copilot-slop-mark[data-open],
+.copilot-slop-mark:hover {
+  background-color: color-mix(in srgb, var(--color-orange) 16%, transparent);
+}
+
+::highlight(copilot-slop-strong) {
+  text-decoration: underline 3px var(--color-orange);
+  text-underline-offset: 4px;
+}
+
+::highlight(copilot-slop-medium) {
+  text-decoration: underline 1.5px var(--color-orange);
+  text-underline-offset: 4px;
+}
+
+::highlight(copilot-slop-light) {
+  text-decoration: underline dotted 2px var(--color-orange);
+  text-underline-offset: 4px;
+}
+
+::highlight(copilot-slop-open) {
+  background-color: color-mix(in srgb, var(--color-orange) 16%, transparent);
+}

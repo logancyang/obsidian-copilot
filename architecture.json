@@ -140,6 +140,14 @@
       "files": ["apps/obsidian/src/noteQuotes/**"]
     },
     {
+      "box": "client/features/slopCheck",
+      "files": ["apps/obsidian/src/slopCheck/ui/**"]
+    },
+    {
+      "box": "host/features/slopCheck",
+      "files": ["apps/obsidian/src/slopCheck/**"]
+    },
+    {
       "box": "host/features/openArtifacts",
       "files": [
         "apps/obsidian/src/openArtifacts/**",

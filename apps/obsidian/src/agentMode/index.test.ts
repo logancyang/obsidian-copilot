@@ -27,9 +27,11 @@ import { createDefaultPermissionPrompter } from "./ui/permissionPrompter";
 import { fakeChat } from "./session/testing/fakeChat";
 import { buildNativeChatId } from "@/utils/nativeChatId";
 import { RecentUsageManager } from "@/utils/recentUsageManager";
+import { hasSlopCheck } from "@/slopCheck/slopCheckAccess";
 import { AGENT_DRAFT_CARD, AGENT_DRAFT_CARD_EXTENSION } from "@/agents/agentMode/agentDraftCard";
 
 jest.mock("@/constants", () => ({}));
+jest.mock("@/slopCheck/slopCheckAccess", () => ({ hasSlopCheck: jest.fn() }));
 jest.mock("@/entitlement/paidActions", () => ({
   createLicensedActionGate: () => ({
     isEnabled: () => true,
@@ -1180,6 +1182,13 @@ describe("isCopilotToolOn()", () => {
       )
     ).toBe(true);
     expect(isCopilotToolOn("send_feedback", off({}), noExcalidraw)).toBe(false);
+  });
+
+  it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1185 offers read_slop_marks only with a license that includes the AI slop check", () => {
+    jest.mocked(hasSlopCheck).mockReturnValue(false);
+    expect(isCopilotToolOn("read_slop_marks", off({}), noExcalidraw)).toBe(false);
+    jest.mocked(hasSlopCheck).mockReturnValue(true);
+    expect(isCopilotToolOn("read_slop_marks", off({}), noExcalidraw)).toBe(true);
   });
 
   it.each([

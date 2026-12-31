@@ -146,6 +146,27 @@ describe("commands", () => {
       expect(publish).not.toHaveBeenCalled();
     });
 
+    it("offers Check for AI slop while a note is open and starts the check on it (https://github.com/Brevilabs/obsidian-copilot-private/issues/1185)", () => {
+      const commands: Command[] = [];
+      const getActiveViewOfType = jest.fn<{ file: TFile } | null, []>(() => null);
+      const checkNote = jest.fn();
+      const plugin = {
+        addCommand: (command: Command) => commands.push(command),
+        app: { workspace: { getActiveViewOfType, getActiveFile: jest.fn(() => null) } },
+        slopChecks: { checkNote },
+      } as unknown as CopilotPlugin;
+      registerCommands(plugin, jest.fn());
+      const command = commands.find(({ name }) => name === "Check for AI slop");
+      expect(command?.checkCallback?.(true)).toBe(false);
+
+      const view = { file: markdownFile("Notes/Active.md") };
+      getActiveViewOfType.mockReturnValue(view);
+      expect(command?.checkCallback?.(true)).toBe(true);
+      expect(checkNote).not.toHaveBeenCalled();
+      command?.checkCallback?.(false);
+      expect(checkNote).toHaveBeenCalledWith(view);
+    });
+
     it("registers no index command when Miyo is disabled (https://github.com/Brevilabs/obsidian-copilot-private/issues/282)", () => {
       const commands: Command[] = [];
       const plugin = {
