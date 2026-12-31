@@ -58,11 +58,7 @@ const BUILTIN_ROWS = BUILTIN_SKILLS.map((skill) => ({
   content: skill.skillMd,
 }));
 
-interface SkillsSettingsProps {
-  onOpenPlus: () => void;
-}
-
-export const SkillsSettings: React.FC<SkillsSettingsProps> = ({ onOpenPlus }) => {
+export const SkillsSettings: React.FC = () => {
   const app = useApp();
   const plugin = usePlugin();
   const settings = useSettingsValue();
@@ -395,7 +391,6 @@ export const SkillsSettings: React.FC<SkillsSettingsProps> = ({ onOpenPlus }) =>
         error={builtinError}
         onToggleSkill={handleToggleBuiltinSkill}
         onToggleAgent={handleToggleBuiltinAgent}
-        onOpenPlus={onOpenPlus}
       />
     </div>
   );

@@ -29,8 +29,8 @@ export function PlusToolsUpdateContent({
     <div className="tw-flex tw-flex-col tw-gap-4">
       <CopilotDialogHeading>Your Plus tools now work in every agent</CopilotDialogHeading>
       <p className="tw-m-0 tw-text-sm tw-text-muted">
-        Premium web search, YouTube and X now run inside Copilot, so they work in Codex chats too.
-        Here is where yours stand:
+        Premium web search, YouTube and X are no longer skills. Their settings have moved to the
+        Plus tab.
       </p>
       <dl className="tw-m-0 tw-overflow-hidden tw-rounded-lg tw-border tw-border-solid tw-border-border tw-bg-secondary">
         {PLUS_TOOL_SETTINGS.map((tool, index) => {

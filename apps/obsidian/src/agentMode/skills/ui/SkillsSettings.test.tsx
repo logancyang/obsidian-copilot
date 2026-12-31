@@ -72,7 +72,6 @@ jest.mock("@/agentMode/backends/registry", () => ({
   listBackendDescriptors: () => mockAgents,
 }));
 
-const mockOpenPlus = jest.fn();
 function renderSettings(app: App = makeApp()) {
   const plugin = {
     app,
@@ -81,7 +80,7 @@ function renderSettings(app: App = makeApp()) {
   return render(
     <PluginProvider plugin={plugin}>
       <AppContext.Provider value={app}>
-        <SkillsSettings onOpenPlus={mockOpenPlus} />
+        <SkillsSettings />
       </AppContext.Provider>
     </PluginProvider>
   );
