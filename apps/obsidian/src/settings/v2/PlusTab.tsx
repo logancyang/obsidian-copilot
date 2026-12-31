@@ -1,12 +1,7 @@
 import { usePlugin } from "@/contexts/PluginContext";
 import { useTab } from "@/contexts/TabContext";
-import { hasSelfHostSearchKey } from "@/LLMProviders/selfHostServices";
 import { shouldUseMiyo } from "@/miyo/miyoRuntimePolicy";
-import {
-  useIsEntitlementVerificationPending,
-  useIsSelfHostModeValid,
-  useLicenseState,
-} from "@/plusUtils";
+import { useIsEntitlementVerificationPending, useLicenseState } from "@/plusUtils";
 import { updateSetting, useSettingsValue } from "@/settings/model";
 import { PlusSettings } from "@/settings/v2/components/PlusSettings";
 import {
@@ -15,7 +10,6 @@ import {
   type PlusFeatureId,
   type PlusFeatureNote,
 } from "@/settings/v2/components/ui/PlusFeatures";
-import { SEARCH_PROVIDER_CONFIGS } from "@/settings/v2/components/ui/SelfHostWebSearchSettings";
 import { isDesktopRuntime } from "@/utils/desktopRuntime";
 import React from "react";
 
@@ -35,7 +29,6 @@ export const PlusTab: React.FC = () => {
   const { setSelectedTab, showAgentModels } = useTab();
   const license = useLicenseState().status;
   const pending = useIsEntitlementVerificationPending();
-  const customServicesOn = useIsSelfHostModeValid();
 
   const toggle = (setting: PlusSwitchSetting): PlusFeatureControl => ({
     kind: "switch",
@@ -87,17 +80,6 @@ export const PlusTab: React.FC = () => {
         connectors: action("Open Connectors", () => setSelectedTab("connectors")),
       }}
       notes={boostNote && { aiBoostSearch: boostNote }}
-      customServices={
-        customServicesOn
-          ? {
-              searchProvider: hasSelfHostSearchKey()
-                ? SEARCH_PROVIDER_CONFIGS[settings.selfHostSearchProvider].label
-                : null,
-              supadata: !!settings.supadataApiKey,
-              onOpenSelfHost: () => setSelectedTab("selfhost"),
-            }
-          : undefined
-      }
     />
   );
 };

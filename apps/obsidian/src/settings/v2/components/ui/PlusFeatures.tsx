@@ -129,37 +129,12 @@ export interface PlusFeatureNote {
   action: { label: string; onClick: () => void };
 }
 
-export interface CustomServices {
-  searchProvider: string | null;
-  supadata: boolean;
-  onOpenSelfHost: () => void;
-}
-
 export interface PlusFeaturesProps {
   licenseCard: React.ReactNode;
   license: LicenseStatus;
   toolsOnDesktopOnly: boolean;
   controls: Readonly<Record<PlusFeatureId, PlusFeatureControl>>;
   notes?: Readonly<Partial<Record<PlusFeatureId, PlusFeatureNote>>>;
-  customServices?: CustomServices;
-}
-
-const listJoin = (items: readonly string[]) =>
-  items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}` : items[0];
-
-export function customServicesLine(searchProvider: string | null, supadata: boolean): string {
-  const keys = [
-    ...(searchProvider ? [`web search uses your ${searchProvider} key`] : []),
-    ...(supadata
-      ? [searchProvider ? "YouTube your Supadata key" : "YouTube uses your Supadata key"]
-      : []),
-  ];
-  const viaBrevilabs = [
-    ...(searchProvider ? [] : ["web search"]),
-    ...(supadata ? [] : ["YouTube"]),
-    "X",
-  ];
-  return `Custom services are on${keys.length > 0 ? `: ${keys.join(" and ")}` : ""}. Reading a page isn't available with custom services, and ${listJoin(viaBrevilabs)} still ${viaBrevilabs.length > 1 ? "go" : "goes"} through Brevilabs.`;
 }
 
 const PLANS_URL = createProductUrl(PRODUCT_URLS.COPILOT_PRICING, "plus_settings");
@@ -255,7 +230,6 @@ export function PlusFeatures({
   toolsOnDesktopOnly,
   controls,
   notes,
-  customServices,
 }: PlusFeaturesProps) {
   const licensed = license === "active";
   const rows = (features: readonly PlusFeatureId[]) =>
@@ -277,26 +251,7 @@ export function PlusFeatures({
           <DesktopOnlySettingsPanel message="Agent tools are available on desktop." />
         </div>
       ) : (
-        <SettingSection
-          label={toolsHeading}
-          description={
-            customServices && (
-              <>
-                <span className="tw-text-normal">
-                  {customServicesLine(customServices.searchProvider, customServices.supadata)}
-                </span>{" "}
-                <TextButton
-                  className="tw-inline tw-text-xs tw-no-underline"
-                  onClick={customServices.onOpenSelfHost}
-                >
-                  Self-Host
-                </TextButton>
-              </>
-            )
-          }
-        >
-          {rows(TOOL_FEATURES)}
-        </SettingSection>
+        <SettingSection label={toolsHeading}>{rows(TOOL_FEATURES)}</SettingSection>
       )}
       <SettingSection label="Powered by Copilot AI">{rows(CHAT_FEATURES)}</SettingSection>
       <SettingSection label={licensed ? "Also in your plan" : "Also in Plus"}>
