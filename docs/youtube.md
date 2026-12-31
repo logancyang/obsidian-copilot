@@ -10,7 +10,6 @@ YouTube works as soon as [your Plus license is active](plus-getting-started.md#2
 
 1. Open Copilot Chat.
 2. Paste the link and say what you want.
-3. In **Safe** mode, click **Allow once** when the agent asks to get the transcript. Choose the agent's "always" option, such as **Always allow** in OpenCode or **Allow always** in Claude, to skip the question next time.
 
 A few to try:
 

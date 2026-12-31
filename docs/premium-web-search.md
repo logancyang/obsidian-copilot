@@ -27,8 +27,6 @@ Ask for what you need and say you want a web search:
 - "Find three recent reviews of this espresso machine and add a comparison table to this note."
 - "Read this article and tell me what it adds to my notes: (link)"
 
-In **Safe** mode, the agent asks before it searches. Click **Allow once**, or the agent's "always" option, such as **Always allow** in OpenCode or **Allow always** in Claude, to skip the question next time.
-
 ## Search in Quick Chat and on mobile
 
 In [Quick Chat](chat-interface.md), choose **Copilot Plus** in the mode menu and ask it to search the web. There is nothing to turn on.
