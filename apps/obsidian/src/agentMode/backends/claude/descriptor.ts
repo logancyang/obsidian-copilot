@@ -26,10 +26,7 @@ import {
 import { getCachedSdkCatalog, synthesizeEffortConfigOption } from "@/agentMode/sdk/effortOption";
 import { buildAgentSystemPrompt } from "@/agentMode/backends/shared/agentSystemPrompt";
 import { pythonUtf8Env } from "@/agentMode/backends/shared/pythonUtf8Env";
-import {
-  buildBuiltinSkillEnv,
-  sanitizeBuiltinSkillEnvOverrides,
-} from "@/agentMode/backends/shared/builtinSkillEnv";
+import { buildBuiltinSkillEnv } from "@/agentMode/backends/shared/builtinSkillEnv";
 import { newestModelPerFamily, urlDestination } from "@/modelManagement";
 import type { Destination } from "@/types/destination";
 import type {
@@ -279,26 +276,19 @@ function resolveClaudeCliPath(settings: CopilotSettings): string | null {
   });
 }
 
-function claudeChatEnvOptions(clientVersion: string) {
+function claudeChatEnvOptions() {
   return {
     getAutoMemoryEnabled: () => getSettings().agentMode?.backends?.claude?.autoMemory,
-    getEnvOverrides: () =>
-      sanitizeBuiltinSkillEnvOverrides(getSettings().agentMode?.backends?.claude?.envOverrides),
-    getManagedEnv: async () => ({
-      ...pythonUtf8Env(),
-      ...(await buildBuiltinSkillEnv(clientVersion)),
-    }),
+    getEnvOverrides: () => ({ ...getSettings().agentMode?.backends?.claude?.envOverrides }),
+    getManagedEnv: async () => ({ ...pythonUtf8Env(), ...buildBuiltinSkillEnv() }),
   };
 }
 
-export async function findClaudeAutoMemoryFolder(
-  vaultBase: string,
-  clientVersion: string
-): Promise<string | undefined> {
+export async function findClaudeAutoMemoryFolder(vaultBase: string): Promise<string | undefined> {
   const claudePath = resolveClaudeCliPath(getSettings());
   if (!claudePath) return undefined;
   return probeClaudeAutoMemoryFolder(
-    { pathToClaudeCodeExecutable: claudePath, ...claudeChatEnvOptions(clientVersion) },
+    { pathToClaudeCodeExecutable: claudePath, ...claudeChatEnvOptions() },
     vaultBase
   );
 }
@@ -489,7 +479,7 @@ export const ClaudeBackendDescriptor: ClaudeDescriptor = {
       descriptor: args.descriptor,
       getEnableThinking: () => Boolean(getSettings().agentMode?.backends?.claude?.enableThinking),
       getEnableChrome: () => Boolean(getSettings().agentMode?.backends?.claude?.enableChrome),
-      ...claudeChatEnvOptions(args.clientVersion),
+      ...claudeChatEnvOptions(),
       checkAuth: async () =>
         (await getClaudeAuthStatus(claudePath, claudeChildEnv(getSettings()))).loggedIn,
       checkCompatibility: () =>

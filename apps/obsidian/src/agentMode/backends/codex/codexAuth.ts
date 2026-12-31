@@ -1,6 +1,5 @@
 import type { BackendAuth, BackendAuthStatus } from "@/agentMode/session/types";
 import { buildSimpleSpawnDescriptor } from "@/agentMode/backends/shared/simpleBinaryBackend";
-import { sanitizeBuiltinSkillEnvOverrides } from "@/agentMode/backends/shared/builtinSkillEnv";
 import { signInWithCli, signOutWithCli } from "@/agentMode/backends/shared/cliSignIn";
 import { logWarn } from "@/logger";
 import { requireNodeModule } from "@/utils/desktopRuntime";
@@ -19,7 +18,7 @@ export async function codexCliInvocation(settings: CopilotSettings, missingMessa
   const descriptor = buildSimpleSpawnDescriptor(
     config?.binaryPath,
     missingMessage,
-    sanitizeBuiltinSkillEnvOverrides(config?.envOverrides)
+    config?.envOverrides
   );
   const codex = resolveCodexCommand(descriptor.command, descriptor.env);
   const node =
@@ -113,7 +112,7 @@ async function readCodexAuthStatus(settings: CopilotSettings) {
 export const codexAuth: BackendAuth = {
   getProbeKey(settings) {
     const config = settings.agentMode?.backends?.codex;
-    const overrides = sanitizeBuiltinSkillEnvOverrides(config?.envOverrides);
+    const overrides = { ...config?.envOverrides };
     const os = requireNodeModule<typeof import("node:os")>("os");
     const path = requireNodeModule<typeof import("node:path")>("path");
     const env = {

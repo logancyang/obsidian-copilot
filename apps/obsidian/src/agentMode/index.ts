@@ -119,7 +119,6 @@ import { useProjectNamesById } from "@/projects/state";
 import { FEEDBACK_OFFER_EXTENSION } from "@/agentMode/session/feedback/feedbackOffer";
 import { SIGN_IN_OFFER_EXTENSION } from "@/agentMode/session/signInOffer";
 import { isWaitingOnYouEnabled, judgeWaitingOnYou } from "@/agentMode/session/waitingOnYou";
-import { runsRelaySkillScript } from "@/builtinSkills/builtinSkills";
 import {
   hasSelfHostSearchKey,
   selfHostWebSearch,
@@ -468,20 +467,12 @@ export function createAgentSessionManager(
           ]
         : []),
     ],
-    connectorTools,
-    runsRelaySkillScript
+    connectorTools
   );
   plugin.register(relistOnAgentsChange(customAgents, () => copilotMcpServer.notifyToolsChanged()));
   const backendStartServices: BackendStartServices = {
     clientVersion: plugin.manifest.version,
     modelManagement: plugin.modelManagement,
-    getSelfHostWebSearchChannel: () => {
-      const bridge = plugin.selfHostWebSearchAgentBridge;
-      if (!bridge) {
-        throw new Error("Copilot self-host web search channel is unavailable.");
-      }
-      return bridge.getChannel();
-    },
     findCallingChat: (backendId, backendSessionId) =>
       managerRef?.findCallingChat(backendId, backendSessionId) ?? null,
   };
@@ -662,16 +653,12 @@ export function createAgentSessionManager(
     }
     const prevFolder = deriveSkillsFolder(prev);
     const nextFolder = deriveSkillsFolder(next);
-    // Removing a key must refresh relay skills even before paid status updates.
-    // https://github.com/logancyang/obsidian-copilot/issues/4239
     const builtinSkillAvailabilityChanged =
       prev.enableMiyoSearchSkill !== next.enableMiyoSearchSkill ||
       prev.enableMiyoDocumentProcessing !== next.enableMiyoDocumentProcessing ||
       prev.enableMiyo !== next.enableMiyo ||
       prev.miyoConnectionMode !== next.miyoConnectionMode ||
-      prev.miyoServerUrl !== next.miyoServerUrl ||
-      prev.isPaidUser !== next.isPaidUser ||
-      prev.plusLicenseKey !== next.plusLicenseKey;
+      prev.miyoServerUrl !== next.miyoServerUrl;
     if (
       prevFolder !== nextFolder ||
       builtinSkillAvailabilityChanged ||
