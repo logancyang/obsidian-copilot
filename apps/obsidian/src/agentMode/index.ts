@@ -598,9 +598,13 @@ export function createAgentSessionManager(
   // tool line into their prompt pick it up. https://github.com/Brevilabs/obsidian-copilot-private/issues/1191
   plugin.register(
     subscribeToSettingsChange((prev, next) => {
-      if (!plusToolsChanged(prev, next)) return;
-      copilotMcpServer.notifyToolsChanged();
-      refreshSystemPromptAffected();
+      const plusToolsOfferedChanged = plusToolsChanged(prev, next);
+      // The web tools' descriptions mention custom services only while they are on.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1191
+      if (plusToolsOfferedChanged || prev.enableSelfHostMode !== next.enableSelfHostMode) {
+        copilotMcpServer.notifyToolsChanged();
+      }
+      if (plusToolsOfferedChanged) refreshSystemPromptAffected();
     })
   );
   // Codex and OpenCode bake the feedback pointer into their prompt at spawn, so toggling cards must reach a running backend.
