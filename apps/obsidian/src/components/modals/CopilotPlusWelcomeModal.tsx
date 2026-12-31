@@ -5,11 +5,8 @@ import { ReactModal } from "@/components/modals/ReactModal";
 import { Button, TextButton } from "@/components/ui/button";
 import { logError } from "@/logger";
 import { applyLicenseSettings } from "@/plusUtils";
-import { allPlusSwitchesOn } from "@/services/plusTools/plusTools";
-import { getSettings } from "@/settings/model";
 
 export interface CopilotPlusWelcomeModalContentProps {
-  everythingOn: boolean;
   onOpenPlusTab?: () => void;
   onConfirm: () => void;
   onCancel: () => void;
@@ -26,7 +23,7 @@ const PLAN_ITEMS: readonly PlanItem[] = Object.freeze([
   { name: "Connectors", detail: ", to Notion, Linear, Jira and 30+ more apps" },
   {
     name: "Premium web search, YouTube, X and OpenArtifacts",
-    detail: ", in every agent, Codex included",
+    detail: ", to read the web and publish your notes",
   },
   {
     name: "AI boost search and AI chat status",
@@ -35,7 +32,6 @@ const PLAN_ITEMS: readonly PlanItem[] = Object.freeze([
 ]);
 
 export function CopilotPlusWelcomeModalContent({
-  everythingOn,
   onOpenPlusTab,
   onConfirm,
   onCancel,
@@ -55,8 +51,7 @@ export function CopilotPlusWelcomeModalContent({
         </ul>
       </div>
       <p className="tw-m-0 tw-text-ui-small tw-text-muted">
-        {/* A renewed key keeps the user's saved switches, so the dialog claims they're all on only when they are. https://github.com/Brevilabs/obsidian-copilot-private/issues/1195 */}
-        {everythingOn && "Everything is on. "}Each one has its own switch on{" "}
+        Configure them on{" "}
         {onOpenPlusTab ? (
           <TextButton
             className="tw-text-ui-small"
@@ -103,7 +98,6 @@ export class CopilotPlusWelcomeModal extends ReactModal {
   protected renderContent(close: () => void): React.ReactElement {
     return (
       <CopilotPlusWelcomeModalContent
-        everythingOn={allPlusSwitchesOn(getSettings())}
         onOpenPlusTab={this.onOpenPlusTab}
         onConfirm={() => {
           void applyLicenseSettings().catch((error) =>
