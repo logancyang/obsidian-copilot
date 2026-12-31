@@ -1171,21 +1171,16 @@ describe("agentMode", () => {
       expect(renderDialog({} as App)).toBeNull();
     });
 
-    it(`offers no update dialog to a key that is not active and keeps the record for when it is (${ISSUE_1195})`, () => {
-      mockSettings = { ...mockSettings, ...updatedPlusUser };
-      mockLicenseStatus = "inactive";
+    it.each(["none", "inactive"] as const)(
+      `offers no update dialog while the license status is %s and keeps the record, which a licensed device sharing the vault still shows (${ISSUE_1195})`,
+      (status) => {
+        mockSettings = { ...mockSettings, ...updatedPlusUser };
+        mockLicenseStatus = status;
 
-      expect(renderDialog({} as App)).toBeNull();
-      expect(mockSettings.plusToolsMigration).toEqual({ turnedOn: ["premiumWebSearch"] });
-    });
-
-    it(`drops the update record of a user with no key, whose welcome dialog on applying one covers the tools (${ISSUE_1195})`, () => {
-      mockSettings = { ...mockSettings, ...updatedPlusUser };
-      mockLicenseStatus = "none";
-
-      expect(renderDialog({} as App)).toBeNull();
-      expect(mockSettings.plusToolsMigration).toBeUndefined();
-    });
+        expect(renderDialog({} as App)).toBeNull();
+        expect(mockSettings.plusToolsMigration).toEqual({ turnedOn: ["premiumWebSearch"] });
+      }
+    );
 
     it(`shows the chat tabs onboarding first and no second one-time dialog until the next load (${ISSUE_1195})`, () => {
       const app = {} as App;

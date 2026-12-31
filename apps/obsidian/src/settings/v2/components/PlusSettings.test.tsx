@@ -2,11 +2,11 @@ import { DEFAULT_SETTINGS } from "@/constants";
 import { act, render, screen } from "@testing-library/react";
 import React from "react";
 
-const updateSetting = jest.fn<void, unknown[]>();
+const setSettings = jest.fn<void, unknown[]>();
 const mockApp = {};
 let currentSettings = { ...DEFAULT_SETTINGS };
 jest.mock("@/settings/model", () => ({
-  updateSetting: (...a: unknown[]) => updateSetting(...a),
+  setSettings: (...a: unknown[]) => setSettings(...a),
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real hook; name must match the export
   useSettingsValue: () => currentSettings,
 }));
@@ -165,6 +165,30 @@ describe("PlusSettings", () => {
         [mockApp, onSeeFeatures],
         [mockApp, undefined],
       ]);
+    });
+
+    it("drops the Plus tools update record with the key it saves, before the license can turn active https://github.com/Brevilabs/obsidian-copilot-private/issues/1195", () => {
+      currentSettings = {
+        ...DEFAULT_SETTINGS,
+        plusLicenseKey: "key-123",
+        plusToolsMigration: { turnedOn: ["premiumWebSearch"] },
+      };
+      checkIsPaidUser.mockReturnValue(new Promise(() => {}));
+      render(<PlusSettings />);
+
+      act(() => {
+        screen.getByRole("button", { name: "Enter a key" }).click();
+      });
+      act(() => {
+        screen.getByRole("button", { name: "Apply" }).click();
+      });
+
+      expect(setSettings.mock.calls).toStrictEqual([
+        [{ plusLicenseKey: "key-123", plusToolsMigration: undefined }],
+      ]);
+      expect(setSettings.mock.invocationCallOrder[0]).toBeLessThan(
+        checkIsPaidUser.mock.invocationCallOrder[0]
+      );
     });
   });
 });
