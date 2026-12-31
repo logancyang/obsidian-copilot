@@ -42,9 +42,9 @@ Plus includes everything in Free, and adds:
 - [Premium web search](premium-web-search.md) for your agents.
 - [YouTube videos](youtube.md) and [X posts](x-posts.md) your agents can read for you.
 - [OpenArtifacts](openartifacts.md) to share agent work with anyone.
-- [Flag chats waiting on you](waiting-on-you.md), which keeps a chat in view while its reply waits on your answer.
+- [AI chat status](ai-chat-status.md), where Copilot's AI keeps a chat in view while its reply waits on your answer.
 
-**Settings → Copilot → Plus** lists them all. AI boost search, premium web search, YouTube, X, OpenArtifacts and Flag chats waiting on you are on by default, each with its own switch. Without Plus, the tab shows each feature with a link to its guide, and **See plans** at the bottom.
+**Settings → Copilot → Plus** lists them all. AI boost search, premium web search, YouTube, X, OpenArtifacts and AI chat status are on by default, each with its own switch. Without Plus, the tab shows each feature with a link to its guide, and **See plans** at the bottom.
 
 Plus is for people who want Copilot to provide both the models and the services around them.
 
@@ -71,14 +71,14 @@ A Claude or ChatGPT subscription is not an API key. Use the Claude or Codex agen
 The selected model is only one possible route. A feature may call another service for the part of the task you asked it to perform:
 
 - [Premium web search](premium-web-search.md), [YouTube](youtube.md) and [X](x-posts.md) send the search text or link they need to Brevilabs. With [custom services](self-host.md), web search and YouTube use your own provider keys instead, and agents can't read full web pages.
-- With [Flag chats waiting on you](waiting-on-you.md) on (Plus), Copilot sends the last 1,500 characters of each agent reply to Brevilabs to check whether it waits on you.
+- With [AI chat status](ai-chat-status.md) on (Plus), Copilot sends the last 1,500 characters of each agent reply to Brevilabs to check whether it waits on you.
 - In [Copilot search](copilot-search.md), desktop searches for chats, actions, teammates and projects run on your device. With Miyo connected, **All** and **Notes** use your configured Miyo server. If you turn on [AI boost search](ai-boost.md) (Plus), Copilot also sends search text, metadata and excerpts from up to 25 files to Brevilabs for scoring with TypeSafe AI’s Jev. [Learn what gets shared](copilot-search.md#what-gets-shared).
 - In **Copilot Chat**, **Miyo document processing** gives agents Copilot's Miyo parse tool, which asks the connected Miyo service to parse PDF and EPUB files. A configured remote Miyo server parses vault files there and can't reach files outside the vault. If Miyo cannot parse a file, the agent reads it with its own tools.
 - In **Quick Chat**, **Miyo document processing** uses the connected Miyo service to read PDFs. A configured remote Miyo server processes the document there rather than on this computer. Without Miyo document processing, Quick Chat does not send PDFs anywhere and tells you to use Miyo or Copilot Chat.
 - Saved **project context** is not converted. The agent receives the path of each file, such as a PDF or Office document, and reads it itself. It fetches a saved web page or YouTube link only when a question needs it, through its own tools or Copilot's Plus tools.
 - An agent can read a local note and include relevant text in the prompt sent to the selected model. Opening Copilot Chat alone does not upload the whole vault.
 
-For a workflow that does not send task content to Brevilabs, use direct Markdown context, local tools or local Miyo, and a local model. Under **Settings → Copilot → Plus**, turn off **Premium web search**, **YouTube**, **X** and **Flag chats waiting on you**.
+For a workflow that does not send task content to Brevilabs, use direct Markdown context, local tools or local Miyo, and a local model. Under **Settings → Copilot → Plus**, turn off **Premium web search**, **YouTube**, **X** and **AI chat status**.
 
 The [privacy policy](https://www.obsidiancopilot.com/en/privacy) describes how Copilot's hosted requests are processed. Your model provider and Miyo server have their own boundaries and terms.
 
