@@ -1,6 +1,6 @@
 # AI boost search
 
-AI boost search reads your question, scores the notes that match and puts the most relevant ones first in [Copilot search](copilot-search.md). It requires Plus and [Miyo](miyo-setup.md), and it is **off by default**.
+AI boost search reads your question, scores the notes that match and puts the most relevant ones first in [Copilot search](copilot-search.md). It requires Plus and [Miyo](miyo-setup.md). Each device asks once before it sends your first search.
 
 Take the search "why do customers cancel". Without AI boost, an interview that mentions customers comes first.
 
@@ -34,6 +34,16 @@ Type at least three characters to get scores. AI boost scores up to 25 files per
 ## Turn off AI boost search
 
 Click the colored **AI boost** button. Scoring stops immediately and the same search refreshes without percentages.
+
+To hide AI boost from Copilot search, open **Settings → Copilot → Plus** and turn off **AI boost search**. It is on by default. Turning it back on brings back each device's choice.
+
+## If AI boost isn't working
+
+Check the **AI boost search** row under **Settings → Copilot → Plus**:
+
+- **Needs Miyo, which isn't set up.** Click **Set up Miyo**.
+- **Off on this device until you say yes in Copilot search.** Click **Open Copilot search**, then **Turn on AI boost**.
+- **Not in your current plan.** Your plan doesn't include AI boost search.
 
 ## AI boost search privacy
 

@@ -44,9 +44,13 @@ Invited people sign in with the address you invited and can comment. People who 
 
 To get an email when someone comments or asks for access, click **Link account** the first time Copilot offers it. Copilot offers once per vault.
 
+## Turn OpenArtifacts on or off
+
+OpenArtifacts is on by default, in every agent. To turn it off, open **Settings → Copilot → Plus** and turn off **OpenArtifacts**. Agents can't publish or manage pages, and the **Publish file to OpenArtifacts** command is hidden.
+
 ## If your plan ends
 
-Private pages stay private and invited people keep access. You can still remove people, decline requests and make a page public. Making a page private, inviting someone or publishing needs an active plan.
+Private pages stay private and invited people keep access. Agents can't work with your pages until you renew, but the **Publish file to OpenArtifacts** command and the page itself still work. You can still remove people, decline requests and make a page public. Making a page private, inviting someone or publishing needs an active plan.
 
 ## OpenArtifacts privacy
 

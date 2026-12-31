@@ -23,6 +23,9 @@ Pick the guide for what you have:
 - [Premium web search](premium-web-search.md) lets agents search the web for you.
 - [YouTube videos](youtube.md) and [X posts](x-posts.md): paste a link and ask about it.
 - [OpenArtifacts](openartifacts.md) shares agent work as a web page.
+- [Flag chats waiting on you](waiting-on-you.md) keeps a chat in view while it waits on your answer.
+
+**Settings → Copilot → Plus** lists everything your plan includes, with a switch for each feature you can turn off.
 
 ## Copilot Chat
 
