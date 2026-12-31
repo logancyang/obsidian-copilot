@@ -14,11 +14,12 @@ const mockApp = {
   setting: { close: () => closeSettings() },
   loadLocalStorage: (key: string) => (key === "copilot-search-ai-boost" ? mockBoostConsent : null),
 };
+let mockCanOpenNewTeammate = true;
 jest.mock("@/contexts/PluginContext", () => ({
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real hook
   usePlugin: () => ({
     app: mockApp,
-    openNewTeammate: () => openNewTeammate(),
+    openNewTeammate: mockCanOpenNewTeammate ? () => openNewTeammate() : undefined,
     openCopilotSearch: (...a: unknown[]) => openCopilotSearch(...a),
   }),
 }));
@@ -26,7 +27,6 @@ jest.mock("@/contexts/PluginContext", () => ({
 let mockLicenseStatus = "active";
 let mockPending = false;
 let mockFeatures: Record<string, boolean | undefined> = {};
-const navigateToPlusPage = jest.fn<void, unknown[]>();
 jest.mock("@/plusUtils", () => ({
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real hook
   useLicenseState: () => ({ status: mockLicenseStatus }),
@@ -34,21 +34,10 @@ jest.mock("@/plusUtils", () => ({
   useIsEntitlementVerificationPending: () => mockPending,
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real hook
   useVerifiedFeature: (feature: string) => mockFeatures[feature],
-  navigateToPlusPage: (...a: unknown[]) => navigateToPlusPage(...a),
 }));
 
 jest.mock("@/settings/v2/components/PlusSettings", () => ({
   PlusSettings: () => <div>License card</div>,
-}));
-
-const openTeammatesUpsell = jest.fn<void, unknown[]>();
-jest.mock("@/agents/ui/CustomAgentsUpsell", () => ({
-  CustomAgentsUpsellModal: class {
-    constructor(...args: unknown[]) {
-      openTeammatesUpsell(...args);
-    }
-    open() {}
-  },
 }));
 
 let mockDesktop = true;
@@ -86,13 +75,9 @@ describe("PlusTab", () => {
     mockLicenseStatus = "active";
     mockPending = false;
     mockDesktop = true;
+    mockCanOpenNewTeammate = true;
     mockBoostConsent = true;
-    mockFeatures = {
-      search_ai_boost: true,
-      custom_agents: true,
-      connectors: true,
-      self_host: false,
-    };
+    mockFeatures = { self_host: false };
     setSettings({ ...DEFAULT_SETTINGS, enableMiyo: true });
   });
 
@@ -156,39 +141,32 @@ describe("PlusTab", () => {
       expect(openNewTeammate).toHaveBeenCalledTimes(1);
     });
 
+    it(`disables Create a teammate where teammates can't be created, such as on mobile (${ISSUE_1194})`, () => {
+      mockCanOpenNewTeammate = false;
+      renderTab();
+
+      const create = screen.getByRole("button", { name: "Create a teammate" });
+      expect(create).toHaveProperty("disabled", true);
+      fireEvent.click(create);
+      expect(closeSettings).not.toHaveBeenCalled();
+    });
+
     it.each(["none", "inactive"])(
-      `shows a Plus tag on every row, with the saved switches untouched, when the license is %s (${ISSUE_1194})`,
+      `lists every feature with a guide link and no switch, button or Plus tag, with the saved switches untouched, when the license is %s (${ISSUE_1194})`,
       (status) => {
         mockLicenseStatus = status;
+        setSettings({ ...DEFAULT_SETTINGS, youtubeTranscripts: false });
         renderTab();
 
         expect(screen.queryAllByRole("switch")).toHaveLength(0);
-        expect(screen.getAllByRole("button", { name: "Plus" })).toHaveLength(9);
+        expect(screen.queryAllByRole("button")).toHaveLength(0);
+        expect(screen.getByRole("link", { name: "Copilot Teammates Guide ↗" })).not.toBeNull();
+        expect(screen.getByRole("link", { name: "See plans" })).not.toBeNull();
         expect(screen.getByText("Also in Plus")).not.toBeNull();
         expect(settingsStore.get(settingsAtom).premiumWebSearch).toBe(true);
+        expect(settingsStore.get(settingsAtom).youtubeTranscripts).toBe(false);
       }
     );
-
-    it(`opens pricing tagged with the row's feature from a Plus tag (${ISSUE_1194})`, () => {
-      mockLicenseStatus = "none";
-      renderTab();
-
-      fireEvent.click(within(rowOf("YouTube")).getByRole("button", { name: "Plus" }));
-      expect(navigateToPlusPage).toHaveBeenCalledWith("plus_settings", "youtube");
-      fireEvent.click(
-        within(rowOf("Flag chats waiting on you")).getByRole("button", { name: "Plus" })
-      );
-      expect(navigateToPlusPage).toHaveBeenLastCalledWith("plus_settings", "waiting-on-you");
-    });
-
-    it(`opens the Copilot Teammates upgrade dialog from the Teammates row's Plus tag (${ISSUE_1194})`, () => {
-      mockLicenseStatus = "none";
-      renderTab();
-
-      fireEvent.click(within(rowOf("Copilot Teammates")).getByRole("button", { name: "Plus" }));
-      expect(openTeammatesUpsell).toHaveBeenCalledWith(mockApp, "plus_settings");
-      expect(navigateToPlusPage).not.toHaveBeenCalled();
-    });
 
     it(`shows the desktop-only notice in place of the tools on mobile (${ISSUE_1194})`, () => {
       mockDesktop = false;
@@ -197,26 +175,16 @@ describe("PlusTab", () => {
       expect(screen.getByText("Agent tools are available on desktop.")).not.toBeNull();
       expect(screen.queryByText("Premium web search")).toBeNull();
     });
-    it(`offers Upgrade on only the row of a feature the licensed plan lacks (${ISSUE_1194})`, () => {
-      mockFeatures = { ...mockFeatures, connectors: false };
+
+    it(`keeps every switch and button for an active license, whichever features its plan lists (${ISSUE_1194})`, () => {
+      mockFeatures = { search_ai_boost: false, custom_agents: false, connectors: false };
       renderTab();
 
-      const row = rowOf("Connectors");
-      expect(within(row).getByText("Not in your current plan.")).not.toBeNull();
-      fireEvent.click(within(row).getByRole("button", { name: "Upgrade" }));
-      expect(navigateToPlusPage).toHaveBeenCalledWith("plus_settings", "connectors");
       expect(screen.getAllByRole("switch")).toHaveLength(6);
       expect(screen.getByRole("button", { name: "Create a teammate" })).not.toBeNull();
-    });
-
-    it("offers Upgrade on AI boost search and on Copilot Teammates when the plan lacks them", () => {
-      mockFeatures = { ...mockFeatures, search_ai_boost: false, custom_agents: false };
-      renderTab();
-
-      expect(within(rowOf("AI boost search")).queryByRole("switch")).toBeNull();
-      fireEvent.click(within(rowOf("Copilot Teammates")).getByRole("button", { name: "Upgrade" }));
-      expect(openTeammatesUpsell).toHaveBeenCalledWith(mockApp, "plus_settings");
-      expect(screen.getAllByText("Not in your current plan.")).toHaveLength(2);
+      expect(screen.getByRole("button", { name: "Open Connectors" })).not.toBeNull();
+      expect(screen.queryByText("Not in your current plan.")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Upgrade" })).toBeNull();
     });
 
     it(`says AI boost search needs Miyo, with a link to the Miyo tab, while Miyo isn't set up (${ISSUE_1194})`, () => {
@@ -276,8 +244,13 @@ describe("PlusTab", () => {
 
     it("says nothing about custom services when they are off or the plan lacks them", () => {
       setSettings({ ...DEFAULT_SETTINGS, enableSelfHostMode: true });
-      renderTab();
+      const { unmount } = renderTab();
+      expect(screen.queryByText(/Custom services are on/)).toBeNull();
+      unmount();
 
+      mockFeatures = { ...mockFeatures, self_host: true };
+      setSettings({ ...DEFAULT_SETTINGS, enableSelfHostMode: false });
+      renderTab();
       expect(screen.queryByText(/Custom services are on/)).toBeNull();
     });
   });

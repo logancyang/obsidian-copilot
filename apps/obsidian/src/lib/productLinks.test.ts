@@ -25,8 +25,10 @@ describe("productLinks", () => {
     );
 
     it("adds a content tag naming what the link was for, when given — https://github.com/Brevilabs/obsidian-copilot-private/issues/1194", () => {
-      expect(createProductUrl(PRODUCT_URLS.COPILOT_PRICING, "plus_settings", "x-posts")).toBe(
-        "https://www.obsidiancopilot.com/pricing?utm_source=obsidian_copilot&utm_medium=plus_settings&utm_content=x-posts"
+      expect(
+        createProductUrl(PRODUCT_URLS.COPILOT_PRICING, "plus_settings", "plus_tab_footer")
+      ).toBe(
+        "https://www.obsidiancopilot.com/pricing?utm_source=obsidian_copilot&utm_medium=plus_settings&utm_content=plus_tab_footer"
       );
     });
   });
