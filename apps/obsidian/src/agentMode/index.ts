@@ -13,7 +13,7 @@ import {
 import { openCopilotSettings } from "@/settings/openSettings";
 import { ChatTabsOnboardingModal } from "@/components/modals/ChatTabsOnboardingModal";
 import { PlusToolsUpdateModal } from "@/components/modals/PlusToolsUpdateModal";
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { useApp } from "@/context";
 import { deriveSkillsFolder } from "@/settings/copilotFolder";
 import { subscribeToSystemPromptChange } from "@/system-prompts/state";
@@ -177,9 +177,14 @@ const oneTimeDialogShownThisLoad = new WeakSet<App>();
 function useOneTimeDialog(): ReturnType<CopilotHomeFeatures["useOneTimeDialog"]> {
   const app = useApp();
   const settings = useSettingsValue();
-  const licensed = useLicenseState().status === "active";
+  const license = useLicenseState().status;
   const { enableTabManagement, chatTabsOnboardingSeen, plusToolsMigration } = settings;
   const { premiumWebSearch, youtubeTranscripts, xPosts } = settings;
+  useEffect(() => {
+    // A user with no key never had the Plus tools, and applying one opens the welcome dialog, which already says
+    // where they are; keeping the record would open this dialog over it. https://github.com/Brevilabs/obsidian-copilot-private/issues/1195
+    if (license === "none" && plusToolsMigration) updateSetting("plusToolsMigration", undefined);
+  }, [license, plusToolsMigration]);
   const showChatTabs = useCallback(() => {
     oneTimeDialogShownThisLoad.add(app);
     updateSetting("chatTabsOnboardingSeen", true);
@@ -205,7 +210,7 @@ function useOneTimeDialog(): ReturnType<CopilotHomeFeatures["useOneTimeDialog"]>
   );
   if (oneTimeDialogShownThisLoad.has(app)) return null;
   if (!enableTabManagement && !chatTabsOnboardingSeen) return showChatTabs;
-  return licensed ? showPlusToolsUpdate : null;
+  return license === "active" ? showPlusToolsUpdate : null;
 }
 
 function isAgentModeEnabled(): boolean {
