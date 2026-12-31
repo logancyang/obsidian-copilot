@@ -147,6 +147,15 @@ if (typeof HTMLElement !== "undefined" && typeof HTMLElement.prototype.setCssPro
   };
 }
 
+if (
+  typeof HTMLElement !== "undefined" &&
+  typeof HTMLElement.prototype.setCssStyles !== "function"
+) {
+  HTMLElement.prototype.setCssStyles = function (styles) {
+    Object.assign(this.style, styles);
+  };
+}
+
 if (typeof HTMLElement !== "undefined" && typeof HTMLElement.prototype.addClass !== "function") {
   HTMLElement.prototype.addClass = function (...classes) {
     this.classList.add(...classes);
