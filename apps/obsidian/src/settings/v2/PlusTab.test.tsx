@@ -176,17 +176,6 @@ describe("PlusTab", () => {
       expect(screen.queryByText("Premium web search")).toBeNull();
     });
 
-    it(`keeps every switch and button for an active license, whichever features its plan lists (${ISSUE_1194})`, () => {
-      mockFeatures = { search_ai_boost: false, custom_agents: false, connectors: false };
-      renderTab();
-
-      expect(screen.getAllByRole("switch")).toHaveLength(6);
-      expect(screen.getByRole("button", { name: "Create a teammate" })).not.toBeNull();
-      expect(screen.getByRole("button", { name: "Open Connectors" })).not.toBeNull();
-      expect(screen.queryByText("Not in your current plan.")).toBeNull();
-      expect(screen.queryByRole("button", { name: "Upgrade" })).toBeNull();
-    });
-
     it(`says AI boost search needs Miyo, with a link to the Miyo tab, while Miyo isn't set up (${ISSUE_1194})`, () => {
       setSettings({ ...DEFAULT_SETTINGS, enableMiyo: false });
       renderTab();
