@@ -740,6 +740,22 @@ describe("RecentChatCard", () => {
       }
     );
 
+    it("names a chat Copilot's AI flagged with a hover tooltip on its status icon, which stays beside the hover buttons, while a chat waiting on a request keeps its plain status (https://github.com/Brevilabs/obsidian-copilot-private/issues/1187)", () => {
+      const { rerender } = renderCard({ status: "waiting", waitingDecidedByAi: true });
+
+      const icon = screen.getByRole("img", { name: "Copilot's AI decided this chat needs you" });
+      expect(icon.getAttribute("title")).toBeNull();
+      expect(screen.queryByText("Waiting for you")).toBeNull();
+      expect(headerLine().lastElementChild!.className).not.toContain("group-hover:tw-hidden");
+
+      rerender({ status: "waiting", waitingDecidedByAi: false });
+      expect(
+        screen.queryByRole("img", { name: "Copilot's AI decided this chat needs you" })
+      ).toBeNull();
+      expect(screen.getByText("Waiting for you")).toBeTruthy();
+      expect(headerLine().lastElementChild!.className).toContain("group-hover:tw-hidden");
+    });
+
     it("shows the time instead of a status icon and dims the title and reply on a read card, while the title keeps its weight (https://github.com/Brevilabs/obsidian-copilot-private/issues/1060)", () => {
       renderCard({ status: "idle", item: chat({ unread: undefined }) });
 

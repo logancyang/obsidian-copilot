@@ -58,7 +58,7 @@ describe("PlusFeatures", () => {
         "X",
         "OpenArtifacts",
         "Powered by Copilot AI",
-        "Flag chats waiting on you",
+        "AI chat status",
         "AI boost search",
         "Also in your plan",
         "Premium models",
@@ -208,7 +208,7 @@ describe("PlusFeatures", () => {
 
       expect(screen.getByText("Agent tools are available on desktop.")).not.toBeNull();
       expect(screen.queryByText("Premium web search")).toBeNull();
-      expect(screen.getByText("Flag chats waiting on you")).not.toBeNull();
+      expect(screen.getByText("AI chat status")).not.toBeNull();
     });
 
     it("shows a row's note with its link under the description", () => {

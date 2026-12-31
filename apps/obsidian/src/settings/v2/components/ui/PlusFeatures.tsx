@@ -66,10 +66,10 @@ export const PLUS_FEATURES: Readonly<Record<PlusFeatureId, PlusFeature>> = Objec
     icon: Share,
   },
   flagChatsWaitingOnYou: {
-    title: "Flag chats waiting on you",
+    title: "AI chat status",
     description:
-      "Show a chat with the ones that need you when its last reply asks you something. The end of each reply is sent to Brevilabs to check.",
-    guide: "waiting-on-you",
+      "Copilot's AI reads how each reply ends and keeps chats waiting on your answer with the ones that need you. The end of each reply is sent to Brevilabs to check.",
+    guide: "ai-chat-status",
     icon: Flag,
   },
   aiBoostSearch: {
