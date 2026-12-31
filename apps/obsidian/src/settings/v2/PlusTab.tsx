@@ -7,27 +7,17 @@ import {
   useIsSelfHostModeValid,
   useLicenseState,
 } from "@/plusUtils";
+import type { PlusTabSwitch } from "@/services/plusTools/plusTools";
 import { updateSetting, useSettingsValue } from "@/settings/model";
 import { PlusSettings } from "@/settings/v2/components/PlusSettings";
 import {
   PlusFeatures,
   type PlusFeatureControl,
-  type PlusFeatureId,
   type PlusFeatureNote,
 } from "@/settings/v2/components/ui/PlusFeatures";
 import { SEARCH_PROVIDER_CONFIGS } from "@/settings/v2/components/ui/SelfHostWebSearchSettings";
 import { isDesktopRuntime } from "@/utils/desktopRuntime";
 import React from "react";
-
-type PlusSwitchSetting = Extract<
-  PlusFeatureId,
-  | "premiumWebSearch"
-  | "youtubeTranscripts"
-  | "xPosts"
-  | "openArtifacts"
-  | "flagChatsWaitingOnYou"
-  | "aiBoostSearch"
->;
 
 export const PlusTab: React.FC = () => {
   const plugin = usePlugin();
@@ -37,7 +27,7 @@ export const PlusTab: React.FC = () => {
   const pending = useIsEntitlementVerificationPending();
   const customServicesOn = useIsSelfHostModeValid();
 
-  const toggle = (setting: PlusSwitchSetting): PlusFeatureControl => ({
+  const toggle = (setting: PlusTabSwitch): PlusFeatureControl => ({
     kind: "switch",
     checked: settings[setting],
     disabled: pending,

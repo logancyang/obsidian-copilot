@@ -8,6 +8,7 @@ const meta = {
   title: "Modals/Copilot Welcome",
   component: CopilotPlusWelcomeModalContent,
   args: {
+    everythingOn: true,
     onConfirm: () => undefined,
     onCancel: () => undefined,
   },
@@ -19,4 +20,8 @@ export const OnPlusTab: StoryObj<CopilotPlusWelcomeModalContentProps> = {};
 
 export const OnBasicTab: StoryObj<CopilotPlusWelcomeModalContentProps> = {
   args: { onOpenPlusTab: () => undefined },
+};
+
+export const SomeSwitchOff: StoryObj<CopilotPlusWelcomeModalContentProps> = {
+  args: { everythingOn: false, onOpenPlusTab: () => undefined },
 };
