@@ -4,7 +4,7 @@ import { useApp } from "@/context";
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/password-input";
 import { checkIsPaidUser, navigateToPlusPage, useIsPaidUser, useLicenseState } from "@/plusUtils";
-import { updateSetting, useSettingsValue } from "@/settings/model";
+import { setSettings, useSettingsValue } from "@/settings/model";
 import { PlusLicenseCard } from "@/settings/v2/components/ui/PlusLicenseCard";
 import { PlusUpsell } from "@/settings/v2/components/ui/PlusUpsell";
 import { ExternalLink, Loader2 } from "lucide-react";
@@ -45,7 +45,9 @@ export function PlusSettings({ onSeeFeatures }: PlusSettingsProps) {
         <Button
           disabled={isChecking}
           onClick={safeAsyncHandler(async () => {
-            updateSetting("plusLicenseKey", localLicenseKey);
+            // The welcome dialog a key opens covers the update dialog; its record goes with the key, so the home
+            // can't open that dialog over the welcome as the license turns active. https://github.com/Brevilabs/obsidian-copilot-private/issues/1195
+            setSettings({ plusLicenseKey: localLicenseKey, plusToolsMigration: undefined });
             setIsChecking(true);
             const result = await checkIsPaidUser(app, { trigger: "manual" });
             setIsChecking(false);
