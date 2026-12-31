@@ -25,7 +25,7 @@ The feature file a change touches defines its coverage set. Also drive every jou
 ## Start
 
 - [copilot-home](copilot-home.md): start a chat, pick a teammate and project, switch chats and browse `All chats`.
-- [copilot-search](copilot-search.md): search notes, chats, actions, teammates and projects. With Miyo connected and `AI boost search` on, Plus users can turn on AI boost.
+- [copilot-search](copilot-search.md): search notes, chats, actions, teammates and projects. With Miyo connected, AI boost ranks the notes for Plus users.
 - [new-teammate-dialog](new-teammate-dialog.md): the `New teammate` dialog that makes a teammate.
 
 ## Chats

@@ -179,7 +179,7 @@ describe("PlusTab", () => {
       expect(screen.getByRole("status").textContent).toBe("miyo");
     });
 
-    it(`adds no AI boost note once Miyo is set up, before this device has said yes, or while the switch is off (${ISSUE_1194})`, () => {
+    it(`adds no AI boost note once Miyo is set up or while the switch is off (${ISSUE_1194})`, () => {
       const { unmount } = renderTab();
       expect(within(rowOf("AI boost search")).queryByRole("button")).toBeNull();
       unmount();
