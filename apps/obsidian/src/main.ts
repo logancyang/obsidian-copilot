@@ -101,7 +101,6 @@ import {
   webSelectionReport,
 } from "@/services/webViewerService/webViewerServiceSelection";
 import { runSettingsMigrations } from "@/settings/migrations";
-import { carryOverAiBoostOptOut } from "@/settings/migrations/aiBoostOptOutMigration";
 import {
   cleanupLegacyIndexArtifacts,
   LEGACY_INDEX_CLEANUP_STORAGE_KEY,
@@ -209,7 +208,6 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
   private readonly chatHistoryLastAccessedAtManager = new RecentUsageManager<string>();
   private startupMigrationItems: StartupMigrationItem[] = [];
   private loadedCopilotFolder: unknown;
-  private loadedAiBoostSearch: unknown;
   private readonly deviceLicenseState = new DeviceLicenseState({
     loadLocalStorage: (key) => this.app.loadLocalStorage(key),
     saveLocalStorage: (key, value) => this.app.saveLocalStorage(key, value),
@@ -307,7 +305,6 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
         }
       })();
     });
-    carryOverAiBoostOptOut(this.app, this.loadedAiBoostSearch);
     await runSettingsMigrations(this.modelManagement);
     const folderMigration = await revealHiddenCopilotFolder(
       this.app.vault,
@@ -1185,9 +1182,7 @@ export default class CopilotPlugin extends Plugin implements CopilotStartup {
       },
       new Date()
     );
-    const loaded = rawData as { copilotFolder?: unknown; aiBoostSearch?: unknown } | null;
-    this.loadedCopilotFolder = loaded?.copilotFolder;
-    this.loadedAiBoostSearch = loaded?.aiBoostSearch;
+    this.loadedCopilotFolder = (rawData as { copilotFolder?: unknown } | null)?.copilotFolder;
     // The keychain bootstrap may persist a sparse snapshot of the raw on-disk
     // data (vaultId backfill) before settings are hydrated. That snapshot is
     // already in dehydrated, on-disk shape, so it must bypass the
