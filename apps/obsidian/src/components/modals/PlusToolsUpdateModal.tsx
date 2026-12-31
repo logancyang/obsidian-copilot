@@ -20,7 +20,7 @@ export function PlusToolsUpdateContent({
 }: PlusToolsUpdateContentProps): React.ReactElement {
   return (
     <div className="tw-flex tw-flex-col tw-gap-4">
-      <CopilotDialogHeading>Your Plus tools now work in every agent</CopilotDialogHeading>
+      <CopilotDialogHeading>Your Plus tools have a new settings tab</CopilotDialogHeading>
       <p className="tw-m-0 tw-text-sm tw-text-muted">
         Premium web search, YouTube and X are no longer skills. Their settings have moved to the
         Plus tab.

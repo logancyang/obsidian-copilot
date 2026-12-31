@@ -103,13 +103,6 @@ export const Mobile: StoryObj<PlusFeaturesProps> = {
   },
 };
 
-export const CustomServices: StoryObj<PlusFeaturesProps> = {
-  args: {
-    licenseCard: <PlusLicenseCard planLabel="Lifetime" keyField={keyField} />,
-    customServices: { searchProvider: "Firecrawl", supadata: true, onOpenSelfHost: () => {} },
-  },
-};
-
 export const MiyoNotSetUp: StoryObj<PlusFeaturesProps> = {
   args: {
     notes: {

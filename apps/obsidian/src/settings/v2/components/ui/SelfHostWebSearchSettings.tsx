@@ -11,7 +11,7 @@ interface SearchProviderConfig {
   signupUrl: string;
 }
 
-export const SEARCH_PROVIDER_CONFIGS: Record<SelfHostSearchProvider, SearchProviderConfig> = {
+const SEARCH_PROVIDER_CONFIGS: Record<SelfHostSearchProvider, SearchProviderConfig> = {
   firecrawl: {
     apiKeyTitle: "Firecrawl API Key",
     description: "Web search & fetch via Firecrawl.",

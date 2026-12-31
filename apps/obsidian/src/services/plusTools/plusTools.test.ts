@@ -1,6 +1,5 @@
 import type { CopilotSettings } from "@/settings/model";
 import {
-  allPlusSwitchesOn,
   COPILOT_WEB_FETCH_TOOL_NAME,
   COPILOT_WEB_SEARCH_TOOL_NAME,
   createPlusTools,
@@ -16,7 +15,6 @@ import {
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1191";
 const OPENARTIFACTS_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1193";
-const WELCOME_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1195";
 const TOOL_NAMES: PlusToolName[] = [
   COPILOT_WEB_SEARCH_TOOL_NAME,
   COPILOT_WEB_FETCH_TOOL_NAME,
@@ -32,8 +30,6 @@ function settings(update: Partial<CopilotSettings> = {}): CopilotSettings {
     youtubeTranscripts: true,
     xPosts: true,
     openArtifacts: true,
-    flagChatsWaitingOnYou: true,
-    aiBoostSearch: true,
     ...update,
   } as CopilotSettings;
 }
@@ -115,26 +111,6 @@ describe("plusTools", () => {
       expect(isPlusSwitchOn("openArtifacts", settings({ isPaidUser: false }))).toBe(false);
       expect(isPlusSwitchOn("openArtifacts", settings({ plusLicenseKey: "" }))).toBe(false);
     });
-  });
-
-  describe("allPlusSwitchesOn()", () => {
-    it(`reports every Plus tab switch on when none of the six is off ${WELCOME_ISSUE}`, () => {
-      expect(allPlusSwitchesOn(settings())).toBe(true);
-    });
-
-    it.each([
-      ["premium web search", { premiumWebSearch: false }],
-      ["YouTube", { youtubeTranscripts: false }],
-      ["X", { xPosts: false }],
-      ["OpenArtifacts", { openArtifacts: false }],
-      ["AI chat status", { flagChatsWaitingOnYou: false }],
-      ["AI boost search", { aiBoostSearch: false }],
-    ])(
-      `reports not every Plus tab switch on when %s is off ${WELCOME_ISSUE}`,
-      (_switch, update) => {
-        expect(allPlusSwitchesOn(settings(update))).toBe(false);
-      }
-    );
   });
 
   describe("plusToolsChanged()", () => {

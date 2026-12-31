@@ -41,7 +41,7 @@ describe("PlusToolsUpdateModal", () => {
       renderContent({ premiumWebSearch: true, youtubeTranscripts: true, xPosts: false });
 
       expect(
-        screen.getByRole("heading", { name: "Your Plus tools now work in every agent" })
+        screen.getByRole("heading", { name: "Your Plus tools have a new settings tab" })
       ).toBeTruthy();
       expect(
         screen.getByText(
