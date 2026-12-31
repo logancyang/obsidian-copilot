@@ -119,10 +119,8 @@ export function useIsEntitlementVerificationPending(): boolean {
   return React.useSyncExternalStore(subscribeToEntitlementChange, isEntitlementVerificationPending);
 }
 
-export function useVerifiedFeature(feature: EntitlementFeature): boolean | undefined {
-  return React.useSyncExternalStore(subscribeToEntitlementChange, () =>
-    isEntitlementVerificationPending() ? undefined : hasVerifiedFeature(feature)
-  );
+export function useIsSelfHostModeValid(): boolean {
+  return React.useSyncExternalStore(subscribeToEntitlementChange, isSelfHostModeValid);
 }
 
 export function useIsPaidUser(): boolean | undefined {

@@ -5,8 +5,8 @@ import { shouldUseMiyo } from "@/miyo/miyoRuntimePolicy";
 import { BOOST_KEY } from "@/miyo/searchBoost/access";
 import {
   useIsEntitlementVerificationPending,
+  useIsSelfHostModeValid,
   useLicenseState,
-  useVerifiedFeature,
 } from "@/plusUtils";
 import { updateSetting, useSettingsValue } from "@/settings/model";
 import { PlusSettings } from "@/settings/v2/components/PlusSettings";
@@ -36,7 +36,7 @@ export const PlusTab: React.FC = () => {
   const { setSelectedTab, showAgentModels } = useTab();
   const license = useLicenseState().status;
   const pending = useIsEntitlementVerificationPending();
-  const selfHostGrant = useVerifiedFeature("self_host");
+  const customServicesOn = useIsSelfHostModeValid();
   const closeSettings = () =>
     (plugin.app as unknown as { setting: { close: () => void } }).setting.close();
 
@@ -102,7 +102,7 @@ export const PlusTab: React.FC = () => {
       }}
       notes={boostNote && { aiBoostSearch: boostNote }}
       customServices={
-        settings.enableSelfHostMode && selfHostGrant
+        customServicesOn
           ? {
               searchProvider: hasSelfHostSearchKey()
                 ? SEARCH_PROVIDER_CONFIGS[settings.selfHostSearchProvider].label

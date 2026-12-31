@@ -79,9 +79,9 @@ import {
   turnOffPaid,
   subscribeToEntitlementChange,
   useIsSelfHostEligible,
+  useIsSelfHostModeValid,
   useIsEntitlementVerificationPending,
   useLicenseState,
-  useVerifiedFeature,
   verifyCachedEntitlement,
 } from "@/plusUtils";
 import { act, renderHook, waitFor } from "@testing-library/react";
@@ -563,17 +563,20 @@ describe("plusUtils", () => {
     });
   });
 
-  describe("useVerifiedFeature()", () => {
-    it("is unknown while the stored token is unverified, then says whether the verified plan has the feature", async () => {
-      mockGetSettings.mockReturnValue(tokenBackedSettings({ entitlementToken: "fresh-token" }));
-      const connectors = renderHook(() => useVerifiedFeature("connectors"));
-      const selfHost = renderHook(() => useVerifiedFeature("self_host"));
-      expect(connectors.result.current).toBeUndefined();
+  describe("useIsSelfHostModeValid()", () => {
+    it("stays false until the plan's self_host grant is verified, then follows the custom-services switch", async () => {
+      mockGetSettings.mockReturnValue(
+        tokenBackedSettings({ entitlementToken: "fresh-token", enableSelfHostMode: true })
+      );
+      const { result } = renderHook(() => useIsSelfHostModeValid());
+      expect(result.current).toBe(false);
 
-      await act(() => verifySessionFeatures(["connectors"]));
+      await act(() => verifySessionFeatures(["self_host"]));
+      act(() => emitSettings(tokenBackedSettings({ enableSelfHostMode: true })));
+      expect(result.current).toBe(true);
 
-      expect(connectors.result.current).toBe(true);
-      expect(selfHost.result.current).toBe(false);
+      act(() => emitSettings(tokenBackedSettings({ enableSelfHostMode: false })));
+      expect(result.current).toBe(false);
     });
   });
 

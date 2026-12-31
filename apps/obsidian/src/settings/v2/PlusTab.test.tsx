@@ -26,14 +26,14 @@ jest.mock("@/contexts/PluginContext", () => ({
 
 let mockLicenseStatus = "active";
 let mockPending = false;
-let mockFeatures: Record<string, boolean | undefined> = {};
+let mockCustomServicesOn = false;
 jest.mock("@/plusUtils", () => ({
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real hook
   useLicenseState: () => ({ status: mockLicenseStatus }),
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real hook
   useIsEntitlementVerificationPending: () => mockPending,
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real hook
-  useVerifiedFeature: (feature: string) => mockFeatures[feature],
+  useIsSelfHostModeValid: () => mockCustomServicesOn,
 }));
 
 jest.mock("@/settings/v2/components/PlusSettings", () => ({
@@ -77,7 +77,7 @@ describe("PlusTab", () => {
     mockDesktop = true;
     mockCanOpenNewTeammate = true;
     mockBoostConsent = true;
-    mockFeatures = { self_host: false };
+    mockCustomServicesOn = false;
     setSettings({ ...DEFAULT_SETTINGS, enableMiyo: true });
   });
 
@@ -211,11 +211,10 @@ describe("PlusTab", () => {
     });
 
     it(`names the keys custom services use under the tools heading while they are on (${ISSUE_1194})`, () => {
-      mockFeatures = { ...mockFeatures, self_host: true };
+      mockCustomServicesOn = true;
       setSettings({
         ...DEFAULT_SETTINGS,
         enableMiyo: true,
-        enableSelfHostMode: true,
         selfHostSearchProvider: "perplexity",
         perplexityApiKey: "pplx-test",
         supadataApiKey: "",
@@ -231,15 +230,9 @@ describe("PlusTab", () => {
       expect(screen.getByRole("status").textContent).toBe("selfhost");
     });
 
-    it("says nothing about custom services when they are off or the plan lacks them", () => {
-      setSettings({ ...DEFAULT_SETTINGS, enableSelfHostMode: true });
-      const { unmount } = renderTab();
-      expect(screen.queryByText(/Custom services are on/)).toBeNull();
-      unmount();
-
-      mockFeatures = { ...mockFeatures, self_host: true };
-      setSettings({ ...DEFAULT_SETTINGS, enableSelfHostMode: false });
+    it("says nothing about custom services while they are off", () => {
       renderTab();
+
       expect(screen.queryByText(/Custom services are on/)).toBeNull();
     });
   });
