@@ -4,7 +4,7 @@ Paste a link to a post on X and ask about it. The agent reads the post for you, 
 
 ## Ask about a post
 
-X posts work as soon as [your Plus license is active](plus-getting-started.md#2-add-your-license), in every agent: OpenCode, Claude and Codex.
+X posts work as soon as [your Plus license is active](plus-getting-started.md#2-add-your-license).
 
 1. Open Copilot Chat.
 2. Paste the post's link and say what you want.

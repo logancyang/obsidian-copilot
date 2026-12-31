@@ -6,7 +6,7 @@ Paste a YouTube link and ask. The agent reads the video's transcript, so you get
 
 ## Ask about a video
 
-YouTube works as soon as [your Plus license is active](plus-getting-started.md#2-add-your-license), in every agent: OpenCode, Claude and Codex.
+YouTube works as soon as [your Plus license is active](plus-getting-started.md#2-add-your-license).
 
 1. Open Copilot Chat.
 2. Paste the link and say what you want.

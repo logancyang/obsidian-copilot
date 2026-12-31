@@ -46,7 +46,7 @@ To get an email when someone comments or asks for access, click **Link account**
 
 ## Turn OpenArtifacts on or off
 
-OpenArtifacts is on by default, in every agent. To turn it off, open **Settings → Copilot → Plus** and turn off **OpenArtifacts**. Agents can't publish or manage pages, and the **Publish file to OpenArtifacts** command is hidden.
+OpenArtifacts is on by default. To turn it off, open **Settings → Copilot → Plus** and turn off **OpenArtifacts**. Agents can't publish or manage pages, and the **Publish file to OpenArtifacts** command is hidden.
 
 ## If your plan ends
 

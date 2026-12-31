@@ -8,7 +8,7 @@ Ask in plain words, with the note open that you want it to work from:
 
 ## Ask a question
 
-Premium web search works as soon as [your Plus license is active](plus-getting-started.md#2-add-your-license), in every agent: OpenCode, Claude and Codex.
+Premium web search works as soon as [your Plus license is active](plus-getting-started.md#2-add-your-license).
 
 Ask for what you need and say you want a web search:
 
