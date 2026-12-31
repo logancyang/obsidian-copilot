@@ -44,12 +44,12 @@ Billing and limits come from your Claude Code account. Models you add under **BY
 
 These settings are in the **Claude** tab:
 
-| Setting                    | Default     | What it does                                                                                                                                                                                    |
-| -------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Auto mode permissions**  | **Auto**    | What Claude may do without asking in **Auto**. See [Set what Claude may do in Auto](permissions.md#set-what-claude-may-do-in-auto).                                                             |
-| **Show extended thinking** | Off         | Shows Claude's reasoning as it works. Uses more tokens.                                                                                                                                         |
-| **Claude in Chrome**       | Off         | Lets new chats read pages, click and type in Chrome. Install the [Claude in Chrome](https://claude.com/chrome) extension and connect it to Claude Code first. Browser actions ask for approval. |
-| **Auto memory**            | **Default** | Lets Claude remember what it learns about you and this vault in later chats. **Default** follows your Claude Code setting.                                                                      |
+| Setting                    | Default     | What it does                                                                                                                                                  |
+| -------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Auto mode permissions**  | **Auto**    | What Claude may do without asking in **Auto**. See [Set what Claude may do in Auto](permissions.md#set-what-claude-may-do-in-auto).                           |
+| **Show extended thinking** | Off         | Shows Claude's reasoning as it works. Uses more tokens.                                                                                                       |
+| **Claude in Chrome**       | Off         | Lets new chats read pages, click and type in Chrome. Install the [Claude in Chrome](https://claude.com/chrome) extension and connect it to Claude Code first. |
+| **Auto memory**            | **Default** | Lets Claude remember what it learns about you and this vault in later chats. **Default** follows your Claude Code setting.                                    |
 
 Claude keeps its memory files outside your vault. Once it has saved some, click **Open** under **Memory files** to review them. Deleting a chat doesn't remove what Claude saved from it.
 

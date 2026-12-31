@@ -36,7 +36,7 @@ When a new Copilot release is out, a card on the Copilot Chat home offers **See 
 
 The chat groups consecutive tool calls and reasoning into a compact activity row. The row reports the total tool commands, distinct files read or edited, and recorded reasoning time. Open it to inspect every step.
 
-OpenCode steps name the connector tools they ran, such as **Execute · Notion · Search**. A block that runs several tools lists each distinct tool once. Approval cards and steps without reported tool names show **Execute**; expand their details to inspect the code.
+OpenCode steps name the connector tools they ran, such as **Execute · Notion · Search**. A block that runs several tools lists each distinct tool once. Steps without reported tool names show **Execute**; expand their details to inspect the code.
 
 ### When a reply stops early
 
@@ -127,7 +127,7 @@ Type `/` to choose a skill, a saved set of instructions that works with every ag
 
 ## The running Obsidian app
 
-While **Command line interface** is on in Obsidian's **Settings → General**, Claude Code, Codex, and OpenCode reach the running Obsidian app through Copilot's Obsidian CLI tool. Ask about open tabs, daily notes, typed properties, tasks, backlinks and unresolved links, or Bases results, or create a note from a template and rename notes with their links updated. There is no skill to turn on. Depending on the permission mode, the agent asks before each command. The tool refuses to reload Obsidian or turn off Copilot, because that would end the chat.
+While **Command line interface** is on in Obsidian's **Settings → General**, Claude Code, Codex, and OpenCode reach the running Obsidian app through Copilot's Obsidian CLI tool. Ask about open tabs, daily notes, typed properties, tasks, backlinks and unresolved links, or Bases results, or create a note from a template and rename notes with their links updated. There is no skill to turn on. The tool refuses to reload Obsidian or turn off Copilot, because that would end the chat.
 
 ## Excalidraw drawings
 
@@ -138,11 +138,10 @@ While the Excalidraw plugin (2.29 or later) is enabled, Claude Code, Codex, and 
 - When the agent edits a drawing, Obsidian opens it in a tab and saves each change.
 - After drawing or editing, the agent looks at a picture of the result and fixes overlaps before it answers.
 - In the chat, a Copilot card marks each drawing the agent draws, edits or reads. Click the drawing's name to open it.
-- Codex asks you to approve each change to a drawing unless the chat is in **Auto**. See [Permissions](permissions.md).
 
 ## Outside services
 
-Agents can use Notion, Linear, Jira and more through [Connectors](connectors.md). OpenCode calls connected tools individually, so each step and permission request names its tool.
+Agents can use Notion, Linear, Jira and more through [Connectors](connectors.md). OpenCode calls connected tools individually, so each step names its tool.
 
 ## Make it yours
 
