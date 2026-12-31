@@ -21,7 +21,7 @@ OpenCode restarts right away, so no chat keeps searching the old way.
 
 OpenCode, Claude, Codex and Quick Chat then search with your provider. Without a provider key, agents search through Brevilabs.
 
-Agents can't read a full web page with custom services on. They tell you so, and answer from search results when those are enough. The **Plus** tab says which services use your keys.
+Agents can't read a full web page with custom services on. They tell you so, and answer from search results when those are enough.
 
 These providers are separate services with their own prices and privacy terms.
 
