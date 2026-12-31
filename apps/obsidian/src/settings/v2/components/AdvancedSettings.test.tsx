@@ -28,11 +28,11 @@ describe("AdvancedSettings", () => {
       expect(settingsStore.get(settingsAtom).enableTabManagement).toBe(true);
     });
 
-    it("leaves flagging chats waiting on you to the Plus tab (https://github.com/Brevilabs/obsidian-copilot-private/issues/1194)", () => {
+    it("leaves AI chat status to the Plus tab (https://github.com/Brevilabs/obsidian-copilot-private/issues/1194)", () => {
       setSettings({ ...DEFAULT_SETTINGS, isPaidUser: true });
       render(<AdvancedSettings />);
 
-      expect(screen.queryByText("Flag chats waiting on you")).toBeNull();
+      expect(screen.queryByText("AI chat status")).toBeNull();
       expect(screen.queryByText("Plus required")).toBeNull();
     });
   });

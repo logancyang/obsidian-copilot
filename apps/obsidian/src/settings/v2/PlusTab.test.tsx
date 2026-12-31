@@ -53,7 +53,7 @@ const SWITCHES = [
   ["YouTube", "youtubeTranscripts"],
   ["X", "xPosts"],
   ["OpenArtifacts", "openArtifacts"],
-  ["Flag chats waiting on you", "flagChatsWaitingOnYou"],
+  ["AI chat status", "flagChatsWaitingOnYou"],
   ["AI boost search", "aiBoostSearch"],
 ] as const;
 
