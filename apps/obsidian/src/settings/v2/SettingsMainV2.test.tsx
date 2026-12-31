@@ -74,7 +74,11 @@ jest.mock("@/settings/v2/components/DesktopOnlySettingsPanel", () => ({
 }));
 const mockSkillManagerRefresh = jest.fn().mockResolvedValue(undefined);
 jest.mock("@/agentMode", () => ({
-  SkillsSettings: () => null,
+  SkillsSettings: ({ onOpenPlus }: { onOpenPlus: () => void }) => (
+    <button type="button" onClick={onOpenPlus}>
+      Open Plus
+    </button>
+  ),
 }));
 jest.mock("@/modelManagement", () => ({
   ByokPanel: () => null,
@@ -163,6 +167,14 @@ describe("SettingsMainV2", () => {
 
       expect(screen.getByRole("tab", { name: "Plus" }).getAttribute("aria-selected")).toBe("true");
       expect(screen.getByText("Plus tab content")).not.toBeNull();
+    });
+
+    it("opens the Plus tab from the Skills tab's pointer to the tools that moved there (https://github.com/Brevilabs/obsidian-copilot-private/issues/1195)", async () => {
+      render(<SettingsMainV2 plugin={plugin} initialTab="skills" />);
+
+      fireEvent.click(await screen.findByRole("button", { name: "Open Plus" }));
+
+      expect(screen.getByRole("tab", { name: "Plus" }).getAttribute("aria-selected")).toBe("true");
     });
 
     it("opens the Basic tab on the agent whose models were asked for, once (https://github.com/Brevilabs/obsidian-copilot-private/issues/1194)", () => {

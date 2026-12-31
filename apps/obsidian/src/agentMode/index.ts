@@ -12,7 +12,8 @@ import {
 } from "@/settings/model";
 import { openCopilotSettings } from "@/settings/openSettings";
 import { ChatTabsOnboardingModal } from "@/components/modals/ChatTabsOnboardingModal";
-import { useCallback } from "react";
+import { PlusToolsUpdateModal } from "@/components/modals/PlusToolsUpdateModal";
+import { useCallback, useMemo } from "react";
 import { useApp } from "@/context";
 import { deriveSkillsFolder } from "@/settings/copilotFolder";
 import { subscribeToSystemPromptChange } from "@/system-prompts/state";
@@ -124,7 +125,7 @@ import {
   selfHostWebSearch,
   selfHostYoutube4llm,
 } from "@/LLMProviders/selfHostServices";
-import { isSelfHostModeValid } from "@/plusUtils";
+import { isSelfHostModeValid, useLicenseState } from "@/plusUtils";
 import {
   createPlusTools,
   isPlusSwitchOn,
@@ -169,16 +170,42 @@ export { frameSink as acpFrameSink, setFrameSinkVaultBasePath } from "./session/
 export { MAX_PROVIDED_TOOL_NAME_LENGTH } from "./session/copilotMcpServer";
 export { getManagedSkills, SkillManager, SkillsSettings } from "./skills";
 export type { Skill } from "./skills";
-function useChatTabsOnboarding(): ReturnType<CopilotHomeFeatures["useChatTabsOnboarding"]> {
+// Each one-time dialog waits for a load where no other one showed, so a user who updates past several never
+// gets them stacked. https://github.com/Brevilabs/obsidian-copilot-private/issues/1195
+const oneTimeDialogShownThisLoad = new WeakSet<App>();
+
+function useOneTimeDialog(): ReturnType<CopilotHomeFeatures["useOneTimeDialog"]> {
   const app = useApp();
-  const { enableTabManagement, chatTabsOnboardingSeen } = useSettingsValue();
-  const show = useCallback(() => {
+  const settings = useSettingsValue();
+  const licensed = useLicenseState().status === "active";
+  const { enableTabManagement, chatTabsOnboardingSeen, plusToolsMigration } = settings;
+  const { premiumWebSearch, youtubeTranscripts, xPosts } = settings;
+  const showChatTabs = useCallback(() => {
+    oneTimeDialogShownThisLoad.add(app);
     updateSetting("chatTabsOnboardingSeen", true);
     new ChatTabsOnboardingModal(app, (ownerWindow) =>
       openCopilotSettings(app, ownerWindow, "advanced")
     ).open();
   }, [app]);
-  return enableTabManagement || chatTabsOnboardingSeen ? null : show;
+  const showPlusToolsUpdate = useMemo(
+    () =>
+      plusToolsMigration
+        ? () => {
+            oneTimeDialogShownThisLoad.add(app);
+            updateSetting("plusToolsMigration", undefined);
+            new PlusToolsUpdateModal(
+              app,
+              { premiumWebSearch, youtubeTranscripts, xPosts },
+              plusToolsMigration.turnedOn,
+              (ownerWindow) => openCopilotSettings(app, ownerWindow, "plus")
+            ).open();
+          }
+        : null,
+    [app, plusToolsMigration, premiumWebSearch, youtubeTranscripts, xPosts]
+  );
+  if (oneTimeDialogShownThisLoad.has(app)) return null;
+  if (!enableTabManagement && !chatTabsOnboardingSeen) return showChatTabs;
+  return licensed ? showPlusToolsUpdate : null;
 }
 
 function isAgentModeEnabled(): boolean {
@@ -198,7 +225,7 @@ export const copilotHomeFeatures: CopilotHomeFeatures = {
   useProject: useChatProject,
   useProjectNames: useProjectNamesById,
   useTabManagement: () => useSettingsValue().enableTabManagement,
-  useChatTabsOnboarding,
+  useOneTimeDialog,
   teammateTitle: agentTitle,
 };
 

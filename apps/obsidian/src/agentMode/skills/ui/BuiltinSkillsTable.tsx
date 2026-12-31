@@ -2,7 +2,8 @@ import type { BuiltinPreferences } from "@/settings/builtinSkillPreferences";
 import type { AgentBrand, BackendId } from "@/agentMode/session/types";
 import React, { useId } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, TextButton } from "@/components/ui/button";
+import { CopilotBrandIcon } from "@/components/ui/CopilotBrandIcon";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,6 +30,7 @@ export interface BuiltinSkillsTableProps {
   error?: string;
   onToggleSkill: (name: string, enabled: boolean) => void;
   onToggleAgent: (name: string, agent: BackendId, enabled: boolean) => void;
+  onOpenPlus: () => void;
 }
 
 export function BuiltinSkillsTable({
@@ -41,6 +43,7 @@ export function BuiltinSkillsTable({
   error,
   onToggleSkill,
   onToggleAgent,
+  onOpenPlus,
 }: BuiltinSkillsTableProps) {
   const headingId = useId();
   return (
@@ -75,6 +78,15 @@ export function BuiltinSkillsTable({
         {skills.length === 0 && (
           <p className="tw-text-ui-smaller tw-text-muted">No built-in skills match your search.</p>
         )}
+        {/* The Plus tools left this table for one switch each on the Plus tab; this row says where they went.
+            https://github.com/Brevilabs/obsidian-copilot-private/issues/1195 */}
+        <div className="tw-flex tw-items-center tw-gap-2.5 tw-rounded-md tw-border tw-border-solid tw-border-border tw-px-3.5 tw-py-2.5 tw-text-ui-small tw-text-muted">
+          <CopilotBrandIcon className="tw-size-4 tw-text-accent" />
+          <span className="tw-flex-1">Web search, YouTube and X moved to the Plus tab.</span>
+          <TextButton className="tw-text-ui-small" onClick={onOpenPlus}>
+            Open Plus
+          </TextButton>
+        </div>
       </div>
     </section>
   );

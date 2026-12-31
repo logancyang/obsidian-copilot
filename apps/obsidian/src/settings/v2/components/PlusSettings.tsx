@@ -53,7 +53,7 @@ export function PlusSettings({ onSeeFeatures }: PlusSettingsProps) {
               setError("Invalid license key");
             } else {
               setError(null);
-              new CopilotPlusWelcomeModal(app).open();
+              new CopilotPlusWelcomeModal(app, onSeeFeatures).open();
             }
           })}
           className="tw-min-w-10 tw-text-xs md:tw-text-sm"
