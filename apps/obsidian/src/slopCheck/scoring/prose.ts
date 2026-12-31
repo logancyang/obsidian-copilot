@@ -55,6 +55,10 @@ const SKIPPED_BLOCKS = [
 const SKIPPED_LINES =
   /^[ \t>]*(?:#{1,6}[ \t].*|(?:[-*_] *){3,}|\[\^[^\]]+\]:.*|\[[^\]]+\]: *\S+.*)$/gm;
 
+// Many notes write their titles as a bold line. A bold line with a pause or a full stop in it is a sentence.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1185
+const BOLD_TITLES = /^[ \t>]*(\*\*|__)(?:(?!\1|[。！？…!?，；]|[.,;](?:\s|\1)).)+\1[ \t]*$/gm;
+
 const SKIPPED_INLINE = [
   /!\[\[[^\]]*\]\]/g,
   /!\[[^\]]*\]\([^)]*\)/g,
@@ -86,6 +90,7 @@ function visible(markdown: string): Uint8Array {
   };
   for (const p of SKIPPED_BLOCKS) dropAll(p);
   dropAll(SKIPPED_LINES);
+  dropAll(BOLD_TITLES);
   for (const p of SKIPPED_INLINE) dropAll(p);
   for (const m of markdown.matchAll(/\[\[([^\]|\n]*)(\|)?([^\]\n]*)\]\]/g)) {
     const shown = m[2] ? m.index + 2 + m[1].length + 1 : m.index + 2;

@@ -69,11 +69,11 @@ When you change a marked sentence, its mark disappears at once. About a second a
 
 ## What it leaves out
 
-Copilot rates only what you wrote. It skips headings, code, tables, math, properties, tags, links to web addresses and passages you quote with `>`. Text in callouts counts, because it is usually yours.
+Copilot rates only what you wrote. It skips headings, titles written as a bold line, code, tables, math, properties, tags, links to web addresses and passages you quote with `>`. Text in callouts counts, because it is usually yours.
 
 ## What gets shared
 
-When you check a note, Copilot sends its sentences to Brevilabs. Brevilabs passes them on to TypeSafe AI, the company that runs Jev, the model that finds the patterns. While the check stays open, Copilot also sends the sentences you change, together with the text around them. It doesn't send the note's name, folder, headings, code, tables or properties.
+When you check a note, Copilot sends its sentences to Brevilabs. Brevilabs passes them on to TypeSafe AI, the company that runs Jev, the model that finds the patterns. While the check stays open, Copilot also sends the sentences you change, together with the text around them. It doesn't send the note's name, folder, headings, bold titles, code, tables or properties.
 
 Brevilabs does not keep this content after returning the answer. The [privacy policy](https://www.obsidiancopilot.com/en/privacy) explains what its providers may do with it. Copilot sends nothing from notes you don't check, and **×** in the panel stops it. The score itself is worked out on your device.
 

@@ -27,7 +27,7 @@ Underlines the sentences in a note that sound like AI slop, and shows the note's
 - Panel: start Copilot on a device that never had it. The tab is in the right sidebar with a dot, and the sidebar stays as it was, open or closed. Open the tab: the dot goes. Close the tab and restart: it stays closed.
 - Without a license: notes have no `Check for AI slop` button. Run `Check for AI slop`: the panel opens with the explanation, and no mark appears.
 - First check: with a Supporter license, choose `Check for AI slop` at the top of a note on a device that never checked a note. The panel opens and nothing is marked. Choose `Check this note`: the score and the marks appear. The next note is checked with one click on the button.
-- Marks: check a note with AI slop in English, then one in Chinese. Marks appear in Live Preview, Source mode, reading view and callouts, and none on headings, code or quoted text. In the Chinese note, the pattern names carry their Chinese name too.
+- Marks: check a note with AI slop in English, then one in Chinese. Marks appear in Live Preview, Source mode, reading view and callouts, and none on headings, titles written as a bold line, code or quoted text. In the Chinese note, the pattern names carry their Chinese name too.
 - Open a mark: click a marked sentence. Its row opens in the panel and the sentence is tinted. Click another row: the note scrolls to that sentence. Click a link inside a mark: the link opens and the mark doesn't.
 - Sidebar closed: collapse the right sidebar and click a marked sentence. The same card opens next to the sentence, and typing closes it.
 - Follow the note: go to a note that isn't checked. The panel offers `Check this note`. Go back: the score and the marks are there at once.

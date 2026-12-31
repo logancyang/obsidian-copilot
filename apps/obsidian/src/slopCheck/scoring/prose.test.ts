@@ -149,6 +149,20 @@ describe("prose", () => {
       expect(blocksOf(markdown)).toEqual([["Mine."]]);
     });
 
+    it.each(["**TL;DR**", "__Key points__", "**第一步：准备**", "> [!tip] T\n> **Why it works**"])(
+      `leaves out a title written as a bold line: %s (${ISSUE})`,
+      (title) => {
+        expect(blocksOf(`${title}\n\nMine. Done.`)).toEqual([["Mine.", "Done."]]);
+      }
+    );
+
+    it.each(["**This is the end.**", "**不是终点，而是起点**", "**One** and **two**", "- **One**"])(
+      `still reads a bold line that is more than a title: %s (${ISSUE})`,
+      (line) => {
+        expect(blocksOf(line)).toEqual([[line.replace(/^- |\*/g, "")]]);
+      }
+    );
+
     it("leaves out headings and tables inside a callout", () => {
       expect(
         blocksOf("> [!note] T\n> ## Heading\n> Mine.\n> | a | b |\n> |---|---|\n> | c | d |")
