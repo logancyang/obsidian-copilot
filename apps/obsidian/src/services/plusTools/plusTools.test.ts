@@ -138,13 +138,10 @@ describe("plusTools", () => {
         expect(definition._meta).toEqual({ "anthropic/alwaysLoad": true });
       }
       expect(tool(COPILOT_WEB_SEARCH_TOOL_NAME).definition.description).toBe(
-        "Search the web for current information using Copilot Plus or the configured Self-Host search provider. Use when the user asks to search online, look something up on the internet, or needs up-to-date facts beyond the vault. Prefer reading the vault for anything about the user's own notes."
+        "Search the web for current information using Copilot Plus. Use when the user asks to search online, look something up on the internet, or needs up-to-date facts beyond the vault. Prefer reading the vault for anything about the user's own notes."
       );
       expect(tool(COPILOT_WEB_FETCH_TOOL_NAME).definition.description).toContain(
         "Use when the user shares a link or asks you to open, read, or summarize a particular page — not for an open-ended web search."
-      );
-      expect(tool(COPILOT_WEB_FETCH_TOOL_NAME).definition.description).toContain(
-        "never use an agent-native web fetch tool. Use copilot_web_search when search results can answer the request"
       );
       expect(tool(YOUTUBE_TRANSCRIPT_TOOL_NAME).definition.description).toBe(
         "Fetch the transcript of a YouTube video using Copilot Plus. Use when the user shares a YouTube URL and wants its contents, a summary, or quotes. Requires an active Copilot Plus license."
@@ -152,6 +149,24 @@ describe("plusTools", () => {
       expect(tool(X_POST_TOOL_NAME).definition.description).toBe(
         "Fetch the content of an X (Twitter) post using Copilot Plus. Use when the user shares an x.com or twitter.com URL and wants its text or context. Requires an active Copilot Plus license."
       );
+    });
+
+    it(`mentions Self-Host and custom services to agents only while custom services are on, following the setting at each listing ${ISSUE}`, () => {
+      const isOn = jest.fn(() => false);
+      const { tools } = setup({ isOn });
+      const listed = () =>
+        tools.map((item) => (item.listedAs?.() ?? item.definition).description).join("\n");
+
+      expect(listed()).not.toMatch(/self-host|custom services/i);
+
+      isOn.mockReturnValue(true);
+      expect(listed()).toContain("Copilot Plus or the configured Self-Host search provider");
+      expect(listed()).toContain(
+        "never use an agent-native web fetch tool. Use copilot_web_search when search results can answer the request"
+      );
+
+      isOn.mockReturnValue(false);
+      expect(listed()).not.toMatch(/self-host|custom services/i);
     });
 
     it(`tells an agent that calls a tool switched off mid-chat not to call it again and to use its own tool ${ISSUE}`, () => {
