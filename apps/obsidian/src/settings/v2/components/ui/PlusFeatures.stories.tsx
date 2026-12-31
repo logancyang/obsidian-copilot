@@ -30,8 +30,6 @@ const button = (label: string, disabled = false): PlusFeatureControl => ({
   disabled,
   onClick: () => {},
 });
-const LOCKED: PlusFeatureControl = { kind: "locked" };
-
 const LICENSED: Record<PlusFeatureId, PlusFeatureControl> = {
   premiumWebSearch: on(),
   youtubeTranscripts: on(),
@@ -42,18 +40,6 @@ const LICENSED: Record<PlusFeatureId, PlusFeatureControl> = {
   premiumModels: button("Configure models"),
   copilotTeammates: button("Create a teammate"),
   connectors: button("Open Connectors"),
-};
-
-const FREE: Record<PlusFeatureId, PlusFeatureControl> = {
-  premiumWebSearch: LOCKED,
-  youtubeTranscripts: LOCKED,
-  xPosts: LOCKED,
-  openArtifacts: LOCKED,
-  flagChatsWaitingOnYou: LOCKED,
-  aiBoostSearch: LOCKED,
-  premiumModels: LOCKED,
-  copilotTeammates: LOCKED,
-  connectors: LOCKED,
 };
 
 const upsell = (hasInactiveKey: boolean) => (
@@ -71,10 +57,9 @@ const meta = {
   parameters: { gallery: { host: "settings-tab", layout: "padded" } },
   args: {
     licenseCard: <PlusLicenseCard planLabel="plus" keyField={keyField} />,
-    licensed: true,
+    license: "active",
     toolsOnDesktopOnly: false,
     controls: LICENSED,
-    onUpgrade: () => {},
   },
 } satisfies Meta<PlusFeaturesProps>;
 export default meta;
@@ -104,11 +89,11 @@ export const LicenseBeingChecked: StoryObj<PlusFeaturesProps> = {
 };
 
 export const Free: StoryObj<PlusFeaturesProps> = {
-  args: { licenseCard: upsell(false), licensed: false, controls: FREE },
+  args: { licenseCard: upsell(false), license: "none" },
 };
 
 export const Expired: StoryObj<PlusFeaturesProps> = {
-  args: { licenseCard: upsell(true), licensed: false, controls: FREE },
+  args: { licenseCard: upsell(true), license: "inactive" },
 };
 
 export const Mobile: StoryObj<PlusFeaturesProps> = {

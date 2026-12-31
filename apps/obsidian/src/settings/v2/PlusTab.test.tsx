@@ -20,27 +20,15 @@ jest.mock("@/contexts/PluginContext", () => ({
 
 let mockLicenseStatus = "active";
 let mockPending = false;
-const navigateToPlusPage = jest.fn<void, unknown[]>();
 jest.mock("@/plusUtils", () => ({
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real hook
   useLicenseState: () => ({ status: mockLicenseStatus }),
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real hook
   useIsEntitlementVerificationPending: () => mockPending,
-  navigateToPlusPage: (...a: unknown[]) => navigateToPlusPage(...a),
 }));
 
 jest.mock("@/settings/v2/components/PlusSettings", () => ({
   PlusSettings: () => <div>License card</div>,
-}));
-
-const openTeammatesUpsell = jest.fn<void, unknown[]>();
-jest.mock("@/agents/ui/CustomAgentsUpsell", () => ({
-  CustomAgentsUpsellModal: class {
-    constructor(...args: unknown[]) {
-      openTeammatesUpsell(...args);
-    }
-    open() {}
-  },
 }));
 
 let mockDesktop = true;
@@ -150,38 +138,21 @@ describe("PlusTab", () => {
     });
 
     it.each(["none", "inactive"])(
-      `shows a Plus tag on every row, with the saved switches untouched, when the license is %s (${ISSUE_1194})`,
+      `lists every feature with a guide link and no switch, button or Plus tag, with the saved switches untouched, when the license is %s (${ISSUE_1194})`,
       (status) => {
         mockLicenseStatus = status;
+        setSettings({ ...DEFAULT_SETTINGS, youtubeTranscripts: false });
         renderTab();
 
         expect(screen.queryAllByRole("switch")).toHaveLength(0);
-        expect(screen.getAllByRole("button", { name: "Plus" })).toHaveLength(9);
+        expect(screen.queryAllByRole("button")).toHaveLength(0);
+        expect(screen.getByRole("link", { name: "Copilot Teammates Guide ↗" })).not.toBeNull();
+        expect(screen.getByRole("link", { name: "See plans" })).not.toBeNull();
         expect(screen.getByText("Also in Plus")).not.toBeNull();
         expect(settingsStore.get(settingsAtom).premiumWebSearch).toBe(true);
+        expect(settingsStore.get(settingsAtom).youtubeTranscripts).toBe(false);
       }
     );
-
-    it(`opens pricing tagged with the row's feature from a Plus tag (${ISSUE_1194})`, () => {
-      mockLicenseStatus = "none";
-      renderTab();
-
-      fireEvent.click(within(rowOf("YouTube")).getByRole("button", { name: "Plus" }));
-      expect(navigateToPlusPage).toHaveBeenCalledWith("plus_settings", "youtube");
-      fireEvent.click(
-        within(rowOf("Flag chats waiting on you")).getByRole("button", { name: "Plus" })
-      );
-      expect(navigateToPlusPage).toHaveBeenLastCalledWith("plus_settings", "waiting-on-you");
-    });
-
-    it(`opens the Copilot Teammates upgrade dialog from the Teammates row's Plus tag (${ISSUE_1194})`, () => {
-      mockLicenseStatus = "none";
-      renderTab();
-
-      fireEvent.click(within(rowOf("Copilot Teammates")).getByRole("button", { name: "Plus" }));
-      expect(openTeammatesUpsell).toHaveBeenCalledWith(mockApp, "plus_settings");
-      expect(navigateToPlusPage).not.toHaveBeenCalled();
-    });
 
     it(`shows the desktop-only notice in place of the tools on mobile (${ISSUE_1194})`, () => {
       mockDesktop = false;

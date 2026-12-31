@@ -1,15 +1,9 @@
-import { CustomAgentsUpsellModal } from "@/agents/ui/CustomAgentsUpsell";
 import { usePlugin } from "@/contexts/PluginContext";
 import { useTab } from "@/contexts/TabContext";
-import {
-  navigateToPlusPage,
-  useIsEntitlementVerificationPending,
-  useLicenseState,
-} from "@/plusUtils";
+import { useIsEntitlementVerificationPending, useLicenseState } from "@/plusUtils";
 import { updateSetting, useSettingsValue } from "@/settings/model";
 import { PlusSettings } from "@/settings/v2/components/PlusSettings";
 import {
-  PLUS_FEATURES,
   PlusFeatures,
   type PlusFeatureControl,
   type PlusFeatureId,
@@ -27,32 +21,31 @@ type PlusSwitchSetting = Extract<
   | "aiBoostSearch"
 >;
 
-const LOCKED: PlusFeatureControl = Object.freeze({ kind: "locked" });
-
 export const PlusTab: React.FC = () => {
   const plugin = usePlugin();
   const settings = useSettingsValue();
   const { setSelectedTab } = useTab();
-  const licensed = useLicenseState().status === "active";
+  const license = useLicenseState().status;
   const pending = useIsEntitlementVerificationPending();
 
-  const toggle = (setting: PlusSwitchSetting): PlusFeatureControl =>
-    licensed
-      ? {
-          kind: "switch",
-          checked: settings[setting],
-          disabled: pending,
-          onCheckedChange: (checked) => updateSetting(setting, checked),
-        }
-      : LOCKED;
-  const action = (label: string, onClick: () => void, unavailable = false): PlusFeatureControl =>
-    licensed ? { kind: "button", label, disabled: pending || unavailable, onClick } : LOCKED;
+  const toggle = (setting: PlusSwitchSetting): PlusFeatureControl => ({
+    kind: "switch",
+    checked: settings[setting],
+    disabled: pending,
+    onCheckedChange: (checked) => updateSetting(setting, checked),
+  });
+  const action = (label: string, onClick: () => void, unavailable = false): PlusFeatureControl => ({
+    kind: "button",
+    label,
+    disabled: pending || unavailable,
+    onClick,
+  });
   const { openNewTeammate } = plugin;
 
   return (
     <PlusFeatures
       licenseCard={<PlusSettings />}
-      licensed={licensed}
+      license={license}
       toolsOnDesktopOnly={!isDesktopRuntime()}
       controls={{
         premiumWebSearch: toggle("premiumWebSearch"),
@@ -73,15 +66,6 @@ export const PlusTab: React.FC = () => {
           !openNewTeammate
         ),
         connectors: action("Open Connectors", () => setSelectedTab("connectors")),
-      }}
-      onUpgrade={(feature) => {
-        // Copilot Teammates already has its own upgrade dialog with a video, so its tag opens that instead of pricing.
-        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1194
-        if (feature === "copilotTeammates") {
-          new CustomAgentsUpsellModal(plugin.app, "plus_settings").open();
-        } else {
-          navigateToPlusPage("plus_settings", PLUS_FEATURES[feature].guide);
-        }
       }}
     />
   );
