@@ -166,11 +166,12 @@ export function createPlusTools({
   brevilabs,
   customServices,
 }: PlusToolServices): readonly PlusTool[] {
-  const searchesOnUserService = () => customServices.isOn() && customServices.hasSearchKey();
-  const transcribesOnUserService = () => customServices.isOn() && customServices.hasYoutubeKey();
+  const areCustomServicesOn = () => customServices.isOn();
+  const searchesOnUserService = () => areCustomServicesOn() && customServices.hasSearchKey();
+  const transcribesOnUserService = () => areCustomServicesOn() && customServices.hasYoutubeKey();
   return Object.freeze([
     describedWhile(
-      customServices.isOn,
+      areCustomServicesOn,
       webSearchDescription("Copilot Plus or the configured Self-Host search provider"),
       plusTool(
         COPILOT_WEB_SEARCH_TOOL_NAME,
@@ -192,7 +193,7 @@ export function createPlusTools({
       )
     ),
     describedWhile(
-      customServices.isOn,
+      areCustomServicesOn,
       `${WEB_FETCH_DESCRIPTION}
 
 Self-Host search providers do not provide a common full-page fetch contract. If this tool reports that custom services are on, never use an agent-native web fetch tool. Use ${COPILOT_WEB_SEARCH_TOOL_NAME} when search results can answer the request; otherwise tell the user that fetching the page is unavailable.`,
@@ -204,7 +205,7 @@ Self-Host search providers do not provide a common full-page fetch contract. If 
         async (url) => {
           // Custom-services providers have no common page-reading service, so a page address never leaves for Brevilabs.
           // https://github.com/Brevilabs/obsidian-copilot-private/issues/1191
-          if (customServices.isOn()) return { text: PAGE_READING_REFUSED, isError: false };
+          if (areCustomServicesOn()) return { text: PAGE_READING_REFUSED, isError: false };
           return { text: (await brevilabs.url4llm(url)).response, isError: false };
         }
       )
