@@ -30,17 +30,12 @@ type PlusSwitchSetting = Extract<
   | "aiBoostSearch"
 >;
 
-const NOT_IN_PLAN: PlusFeatureControl = Object.freeze({ kind: "notInPlan" });
-
 export const PlusTab: React.FC = () => {
   const plugin = usePlugin();
   const settings = useSettingsValue();
   const { setSelectedTab, showAgentModels } = useTab();
   const license = useLicenseState().status;
   const pending = useIsEntitlementVerificationPending();
-  const boostGrant = useVerifiedFeature("search_ai_boost");
-  const teammatesGrant = useVerifiedFeature("custom_agents");
-  const connectorsGrant = useVerifiedFeature("connectors");
   const selfHostGrant = useVerifiedFeature("self_host");
   const closeSettings = () =>
     (plugin.app as unknown as { setting: { close: () => void } }).setting.close();
@@ -58,25 +53,16 @@ export const PlusTab: React.FC = () => {
     onClick,
   });
   const { openNewTeammate } = plugin;
-  // A licensed plan can lack one feature, such as an older key without Connectors, so only that row offers Upgrade.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1194
-  const inPlan = (grant: boolean | undefined, control: PlusFeatureControl) =>
-    license === "active" && grant === false ? NOT_IN_PLAN : control;
 
-  const boost = inPlan(boostGrant, toggle("aiBoostSearch"));
   // The Plus switch only allows AI boost; it still needs Miyo and each device's own yes, so the row says which is missing.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1194
   let boostNote: PlusFeatureNote | undefined;
-  if (boost.kind === "switch" && boost.checked && !shouldUseMiyo(settings)) {
+  if (settings.aiBoostSearch && !shouldUseMiyo(settings)) {
     boostNote = {
       text: "Needs Miyo, which isn't set up.",
       action: { label: "Set up Miyo", onClick: () => setSelectedTab("miyo") },
     };
-  } else if (
-    boost.kind === "switch" &&
-    boost.checked &&
-    plugin.app.loadLocalStorage(BOOST_KEY) !== true
-  ) {
+  } else if (settings.aiBoostSearch && plugin.app.loadLocalStorage(BOOST_KEY) !== true) {
     boostNote = {
       text: "Off on this device until you say yes in Copilot search.",
       action: {
@@ -100,25 +86,19 @@ export const PlusTab: React.FC = () => {
         xPosts: toggle("xPosts"),
         openArtifacts: toggle("openArtifacts"),
         flagChatsWaitingOnYou: toggle("flagChatsWaitingOnYou"),
-        aiBoostSearch: boost,
+        aiBoostSearch: toggle("aiBoostSearch"),
         premiumModels: action("Configure models", () => showAgentModels("opencode")),
-        copilotTeammates: inPlan(
-          teammatesGrant,
-          action(
-            "Create a teammate",
-            () => {
-              closeSettings();
-              void openNewTeammate?.();
-            },
-            // Teammates load only with desktop agent chats; elsewhere the button would close settings and open nothing.
-            // https://github.com/Brevilabs/obsidian-copilot-private/issues/1194
-            !openNewTeammate
-          )
+        copilotTeammates: action(
+          "Create a teammate",
+          () => {
+            closeSettings();
+            void openNewTeammate?.();
+          },
+          // Teammates load only with desktop agent chats; elsewhere the button would close settings and open nothing.
+          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1194
+          !openNewTeammate
         ),
-        connectors: inPlan(
-          connectorsGrant,
-          action("Open Connectors", () => setSelectedTab("connectors"))
-        ),
+        connectors: action("Open Connectors", () => setSelectedTab("connectors")),
       }}
       notes={boostNote && { aiBoostSearch: boostNote }}
       customServices={

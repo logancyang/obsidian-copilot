@@ -103,10 +103,6 @@ export const Mobile: StoryObj<PlusFeaturesProps> = {
   },
 };
 
-export const PlanWithoutConnectors: StoryObj<PlusFeaturesProps> = {
-  args: { controls: { ...LICENSED, connectors: { kind: "notInPlan" } } },
-};
-
 export const CustomServices: StoryObj<PlusFeaturesProps> = {
   args: {
     licenseCard: <PlusLicenseCard planLabel="Lifetime" keyField={keyField} />,

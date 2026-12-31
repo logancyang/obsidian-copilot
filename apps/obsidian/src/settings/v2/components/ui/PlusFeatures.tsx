@@ -122,8 +122,7 @@ export type PlusFeatureControl =
       disabled: boolean;
       onCheckedChange: (checked: boolean) => void;
     }
-  | { kind: "button"; label: string; disabled: boolean; onClick: () => void }
-  | { kind: "notInPlan" };
+  | { kind: "button"; label: string; disabled: boolean; onClick: () => void };
 
 export interface PlusFeatureNote {
   text: string;
@@ -144,8 +143,6 @@ export interface PlusFeaturesProps {
   notes?: Readonly<Partial<Record<PlusFeatureId, PlusFeatureNote>>>;
   customServices?: CustomServices;
 }
-
-const NOT_IN_PLAN: PlusFeatureNote = Object.freeze({ text: "Not in your current plan." });
 
 const listJoin = (items: readonly string[]) =>
   items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}` : items[0];
@@ -181,7 +178,6 @@ function PlusFeatureRow({ id, control, note }: PlusFeatureRowProps) {
   const { title, description, guide, icon: Icon } = PLUS_FEATURES[id];
   const titleId = React.useId();
   const guideId = React.useId();
-  const shownNote = control?.kind === "notInPlan" ? NOT_IN_PLAN : note;
   return (
     <div
       className={cn(
@@ -221,17 +217,17 @@ function PlusFeatureRow({ id, control, note }: PlusFeatureRowProps) {
             Guide ↗
           </a>
         </div>
-        {shownNote && (
+        {note && (
           <div className="tw-text-xs tw-text-muted">
-            {shownNote.text}
-            {shownNote.action && (
+            {note.text}
+            {note.action && (
               <>
                 {" "}
                 <TextButton
                   className="tw-relative tw-z-[1] tw-inline tw-text-xs tw-no-underline"
-                  onClick={shownNote.action.onClick}
+                  onClick={note.action.onClick}
                 >
-                  {shownNote.action.label}
+                  {note.action.label}
                 </TextButton>
               </>
             )}

@@ -77,12 +77,7 @@ describe("PlusTab", () => {
     mockDesktop = true;
     mockCanOpenNewTeammate = true;
     mockBoostConsent = true;
-    mockFeatures = {
-      search_ai_boost: true,
-      custom_agents: true,
-      connectors: true,
-      self_host: false,
-    };
+    mockFeatures = { self_host: false };
     setSettings({ ...DEFAULT_SETTINGS, enableMiyo: true });
   });
 
@@ -181,35 +176,15 @@ describe("PlusTab", () => {
       expect(screen.queryByText("Premium web search")).toBeNull();
     });
 
-    it(`says only the row of a feature the licensed plan lacks is not in the plan (${ISSUE_1194})`, () => {
-      mockFeatures = { ...mockFeatures, connectors: false };
+    it(`keeps every switch and button for an active license, whichever features its plan lists (${ISSUE_1194})`, () => {
+      mockFeatures = { search_ai_boost: false, custom_agents: false, connectors: false };
       renderTab();
 
-      const row = rowOf("Connectors");
-      expect(within(row).getByText("Not in your current plan.")).not.toBeNull();
-      expect(within(row).queryByRole("button")).toBeNull();
       expect(screen.getAllByRole("switch")).toHaveLength(6);
       expect(screen.getByRole("button", { name: "Create a teammate" })).not.toBeNull();
-    });
-
-    it(`says nothing is missing from the plan while the license is still being checked, so a plan's features never flash as missing (${ISSUE_1194})`, () => {
-      mockPending = true;
-      mockFeatures = {};
-      renderTab();
-
+      expect(screen.getByRole("button", { name: "Open Connectors" })).not.toBeNull();
       expect(screen.queryByText("Not in your current plan.")).toBeNull();
-      expect(
-        within(rowOf("Connectors")).getByRole("button", { name: "Open Connectors" })
-      ).not.toBeNull();
-    });
-
-    it("says AI boost search and Copilot Teammates are not in the plan when the plan lacks them", () => {
-      mockFeatures = { ...mockFeatures, search_ai_boost: false, custom_agents: false };
-      renderTab();
-
-      expect(within(rowOf("AI boost search")).queryByRole("switch")).toBeNull();
-      expect(screen.queryByRole("button", { name: "Create a teammate" })).toBeNull();
-      expect(screen.getAllByText("Not in your current plan.")).toHaveLength(2);
+      expect(screen.queryByRole("button", { name: "Upgrade" })).toBeNull();
     });
 
     it(`says AI boost search needs Miyo, with a link to the Miyo tab, while Miyo isn't set up (${ISSUE_1194})`, () => {

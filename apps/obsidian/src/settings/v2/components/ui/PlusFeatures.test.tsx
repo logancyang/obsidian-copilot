@@ -195,16 +195,6 @@ describe("PlusFeatures", () => {
       expect(screen.getByText("Flag chats waiting on you")).not.toBeNull();
     });
 
-    it("tells a licensed user a feature is not in their plan, on that row only", () => {
-      renderFeatures({ controls: { ...allControls(ON), connectors: { kind: "notInPlan" } } });
-
-      const row = rowOf("Connectors");
-      expect(within(row).getByText("Not in your current plan.")).not.toBeNull();
-      expect(within(row).queryByRole("button")).toBeNull();
-      expect(screen.getAllByText("Not in your current plan.")).toHaveLength(1);
-      expect(screen.getAllByRole("switch")).toHaveLength(8);
-    });
-
     it("shows a row's note with its link under the description", () => {
       const onClick = jest.fn();
       renderFeatures({
