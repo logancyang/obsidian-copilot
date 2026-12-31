@@ -196,7 +196,6 @@ function useOneTimeDialog(): ReturnType<CopilotHomeFeatures["useOneTimeDialog"]>
             new PlusToolsUpdateModal(
               app,
               { premiumWebSearch, youtubeTranscripts, xPosts },
-              plusToolsMigration.turnedOn,
               (ownerWindow) => openCopilotSettings(app, ownerWindow, "plus")
             ).open();
           }

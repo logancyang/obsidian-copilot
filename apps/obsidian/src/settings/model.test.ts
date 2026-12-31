@@ -557,7 +557,7 @@ describe("model", () => {
         premiumWebSearch: true,
         youtubeTranscripts: false,
         xPosts: true,
-        plusToolsMigration: { turnedOn: ["premiumWebSearch", "xPosts"] },
+        plusToolsMigration: true,
       });
       expect(result.agentMode.skills.builtinPreferences).toEqual({});
     });

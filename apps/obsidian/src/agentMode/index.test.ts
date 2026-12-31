@@ -1108,7 +1108,7 @@ describe("agentMode", () => {
       premiumWebSearch: true,
       youtubeTranscripts: true,
       xPosts: false,
-      plusToolsMigration: { turnedOn: ["premiumWebSearch" as const] },
+      plusToolsMigration: true,
     };
 
     beforeEach(() => {
@@ -1140,7 +1140,7 @@ describe("agentMode", () => {
       expect(openCopilotSettings).toHaveBeenCalledWith(app, window, "advanced");
     });
 
-    it(`tells a licensed user the update moved their Plus tools, with each tool's switch and what the update turned on (${ISSUE_1195})`, () => {
+    it(`tells a licensed user the update moved their Plus tools, with each tool's switch (${ISSUE_1195})`, () => {
       const app = {} as App;
       mockSettings = { ...mockSettings, ...updatedPlusUser };
       renderDialog(app)!();
@@ -1149,11 +1149,10 @@ describe("agentMode", () => {
       expect(modal).toHaveBeenCalledWith(
         app,
         { premiumWebSearch: true, youtubeTranscripts: true, xPosts: false },
-        ["premiumWebSearch"],
         expect.any(Function)
       );
       expect(modal.mock.results[0].value.open).toHaveBeenCalledTimes(1);
-      modal.mock.calls[0][3](window);
+      modal.mock.calls[0][2](window);
       expect(openCopilotSettings).toHaveBeenCalledWith(app, window, "plus");
     });
 
@@ -1178,7 +1177,7 @@ describe("agentMode", () => {
         mockLicenseStatus = status;
 
         expect(renderDialog({} as App)).toBeNull();
-        expect(mockSettings.plusToolsMigration).toEqual({ turnedOn: ["premiumWebSearch"] });
+        expect(mockSettings.plusToolsMigration).toBe(true);
       }
     );
 
@@ -1195,7 +1194,7 @@ describe("agentMode", () => {
       expect(jest.mocked(ChatTabsOnboardingModal)).toHaveBeenCalledTimes(1);
       expect(jest.mocked(PlusToolsUpdateModal)).not.toHaveBeenCalled();
       expect(renderDialog(app)).toBeNull();
-      expect(mockSettings.plusToolsMigration).toEqual({ turnedOn: ["premiumWebSearch"] });
+      expect(mockSettings.plusToolsMigration).toBe(true);
     });
   });
 

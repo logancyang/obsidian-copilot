@@ -19,10 +19,7 @@ import type {
   Provider,
 } from "@/modelManagement";
 import { TOP_LEVEL_SECRET_FIELDS } from "@/services/settingsSecretTransforms";
-import {
-  type PlusToolsMigration,
-  sanitizePlusToolSettings,
-} from "@/settings/migrations/plusToolsMigration";
+import { sanitizePlusToolSettings } from "@/settings/migrations/plusToolsMigration";
 import { isNotificationSoundId, type NotificationSoundId } from "@/utils/notificationSoundCatalog";
 import { type SortStrategy, isSortStrategy } from "@/utils/recentUsageManager";
 import {
@@ -83,7 +80,7 @@ export interface CopilotSettings {
   xPosts: boolean;
   openArtifacts: boolean;
   aiBoostSearch: boolean;
-  plusToolsMigration?: PlusToolsMigration;
+  plusToolsMigration?: boolean;
   customPromptsFolder: string;
   chatNoteContextPath: string;
   chatNoteContextTags: string[];

@@ -14,24 +14,30 @@ const OLD_DEFAULTS = {
 
 describe("plusToolsMigration", () => {
   describe("sanitizePlusToolSettings()", () => {
-    it(`keeps saved Plus tool switches and their saved change record as they are, so loading twice changes nothing ${ISSUE}`, () => {
-      expect(
-        sanitizePlusToolSettings({
+    it.each([
+      ["true", true],
+      ["an object", { turnedOn: ["youtubeTranscripts"] }],
+    ])(
+      `keeps saved Plus tool switches and a saved update record that is %s, so loading twice changes nothing ${ISSUE}`,
+      (_shape, plusToolsMigration) => {
+        expect(
+          sanitizePlusToolSettings({
+            premiumWebSearch: false,
+            youtubeTranscripts: true,
+            xPosts: false,
+            plusToolsMigration,
+            ...savedBeforeUpdate({ "copilot-youtube-transcript": { disabled: true } }),
+          })
+        ).toEqual({
           premiumWebSearch: false,
           youtubeTranscripts: true,
           xPosts: false,
-          plusToolsMigration: { turnedOn: ["youtubeTranscripts"] },
-          ...savedBeforeUpdate({ "copilot-youtube-transcript": { disabled: true } }),
-        })
-      ).toEqual({
-        premiumWebSearch: false,
-        youtubeTranscripts: true,
-        xPosts: false,
-        plusToolsMigration: { turnedOn: ["youtubeTranscripts"] },
-      });
-    });
+          plusToolsMigration: true,
+        });
+      }
+    );
 
-    it(`turns every Plus tool on, with no change record, for settings that never had built-in skill preferences, such as a fresh install ${ISSUE}`, () => {
+    it(`turns every Plus tool on, with no update record, for settings that never had built-in skill preferences, such as a fresh install ${ISSUE}`, () => {
       expect(sanitizePlusToolSettings({})).toEqual({
         premiumWebSearch: true,
         youtubeTranscripts: true,
@@ -40,12 +46,12 @@ describe("plusToolsMigration", () => {
       });
     });
 
-    it(`turns premium web search on for a user who kept the old default-off and records that it turned on ${ISSUE}`, () => {
+    it(`turns premium web search on for a user who kept the old default-off and records the update ${ISSUE}`, () => {
       expect(sanitizePlusToolSettings(savedBeforeUpdate(OLD_DEFAULTS))).toEqual({
         premiumWebSearch: true,
         youtubeTranscripts: true,
         xPosts: true,
-        plusToolsMigration: { turnedOn: ["premiumWebSearch"] },
+        plusToolsMigration: true,
       });
     });
 
@@ -62,11 +68,11 @@ describe("plusToolsMigration", () => {
         premiumWebSearch: true,
         youtubeTranscripts: false,
         xPosts: false,
-        plusToolsMigration: { turnedOn: ["premiumWebSearch"] },
+        plusToolsMigration: true,
       });
     });
 
-    it(`turns YouTube or X on when the user turned it off for only some agents, and records that it turned on ${ISSUE}`, () => {
+    it(`turns YouTube or X on when the user turned it off for only some agents ${ISSUE}`, () => {
       expect(
         sanitizePlusToolSettings(
           savedBeforeUpdate({
@@ -79,11 +85,11 @@ describe("plusToolsMigration", () => {
         premiumWebSearch: true,
         youtubeTranscripts: true,
         xPosts: true,
-        plusToolsMigration: { turnedOn: ["premiumWebSearch", "youtubeTranscripts", "xPosts"] },
+        plusToolsMigration: true,
       });
     });
 
-    it(`records nothing turned on when web search and page reading were already on for every agent ${ISSUE}`, () => {
+    it(`records the update for an existing user whose Plus tools were already on for every agent ${ISSUE}`, () => {
       expect(
         sanitizePlusToolSettings(
           savedBeforeUpdate({ "json-canvas": { disabledAgents: ["claude", "codex"] } })
@@ -92,19 +98,11 @@ describe("plusToolsMigration", () => {
         premiumWebSearch: true,
         youtubeTranscripts: true,
         xPosts: true,
-        plusToolsMigration: { turnedOn: [] },
+        plusToolsMigration: true,
       });
     });
 
-    it(`counts premium web search as turned on when only page reading was off ${ISSUE}`, () => {
-      expect(
-        sanitizePlusToolSettings(
-          savedBeforeUpdate({ "copilot-web-fetch": { disabledAgents: ["codex"] } })
-        ).plusToolsMigration
-      ).toEqual({ turnedOn: ["premiumWebSearch"] });
-    });
-
-    it(`derives only the switches the saved settings lack and makes no new change record once premium web search is saved ${ISSUE}`, () => {
+    it(`derives only the switches the saved settings lack and makes no new update record once premium web search is saved ${ISSUE}`, () => {
       expect(
         sanitizePlusToolSettings({
           premiumWebSearch: false,
@@ -118,23 +116,15 @@ describe("plusToolsMigration", () => {
       });
     });
 
-    it.each([
-      ["not an object", "recorded"],
-      ["missing its list", {}],
-    ])(`drops a saved change record that is %s ${ISSUE}`, (_shape, plusToolsMigration) => {
-      expect(
-        sanitizePlusToolSettings({ premiumWebSearch: true, plusToolsMigration }).plusToolsMigration
-      ).toBeUndefined();
-    });
-
-    it(`keeps each known name once in a saved change record and drops the rest ${ISSUE}`, () => {
-      expect(
-        sanitizePlusToolSettings({
-          premiumWebSearch: true,
-          plusToolsMigration: { turnedOn: ["xPosts", "openArtifacts", 3, "xPosts"] },
-        }).plusToolsMigration
-      ).toEqual({ turnedOn: ["xPosts"] });
-    });
+    it.each([false, null])(
+      `drops a saved update record that is %p ${ISSUE}`,
+      (plusToolsMigration) => {
+        expect(
+          sanitizePlusToolSettings({ premiumWebSearch: true, plusToolsMigration })
+            .plusToolsMigration
+        ).toBeUndefined();
+      }
+    );
 
     it(`treats malformed saved built-in preferences as no preferences ${ISSUE}`, () => {
       expect(sanitizePlusToolSettings(savedBeforeUpdate(["copilot-fetch-x"]))).toEqual({

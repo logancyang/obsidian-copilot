@@ -9,19 +9,12 @@ import React from "react";
 
 export interface PlusToolsUpdateContentProps {
   switches: Readonly<Record<PlusToolSetting, boolean>>;
-  turnedOn: readonly PlusToolSetting[];
   onClose: () => void;
   onOpenPlusSettings: (ownerWindow: Window) => void;
 }
 
-function toolState(on: boolean, turnedOn: boolean): string {
-  if (!on) return "Off, as you set it";
-  return turnedOn ? "Now on" : "On";
-}
-
 export function PlusToolsUpdateContent({
   switches,
-  turnedOn,
   onClose,
   onOpenPlusSettings,
 }: PlusToolsUpdateContentProps): React.ReactElement {
@@ -33,23 +26,18 @@ export function PlusToolsUpdateContent({
         Plus tab.
       </p>
       <dl className="tw-m-0 tw-overflow-hidden tw-rounded-lg tw-border tw-border-solid tw-border-border tw-bg-secondary">
-        {PLUS_TOOL_SETTINGS.map((tool, index) => {
-          const nowOn = switches[tool] && turnedOn.includes(tool);
-          return (
-            <div
-              key={tool}
-              className={cn(
-                "tw-flex tw-items-center tw-justify-between tw-gap-4 tw-px-3.5 tw-py-2.5 tw-text-ui-small",
-                index > 0 && "tw-border-0 tw-border-t tw-border-solid tw-border-border"
-              )}
-            >
-              <dt className="tw-font-medium tw-text-normal">{PLUS_FEATURES[tool].title}</dt>
-              <dd className={cn("tw-m-0", nowOn ? "tw-text-accent" : "tw-text-muted")}>
-                {toolState(switches[tool], turnedOn.includes(tool))}
-              </dd>
-            </div>
-          );
-        })}
+        {PLUS_TOOL_SETTINGS.map((tool, index) => (
+          <div
+            key={tool}
+            className={cn(
+              "tw-flex tw-items-center tw-justify-between tw-gap-4 tw-px-3.5 tw-py-2.5 tw-text-ui-small",
+              index > 0 && "tw-border-0 tw-border-t tw-border-solid tw-border-border"
+            )}
+          >
+            <dt className="tw-font-medium tw-text-normal">{PLUS_FEATURES[tool].title}</dt>
+            <dd className="tw-m-0 tw-text-muted">{switches[tool] ? "On" : "Off"}</dd>
+          </div>
+        ))}
       </dl>
       {/* Obsidian focuses a dialog's first button as it opens, so Got it comes first and the row is drawn reversed.
           https://github.com/Brevilabs/obsidian-copilot-private/issues/1164 */}
@@ -73,7 +61,6 @@ export class PlusToolsUpdateModal extends ReactModal {
   constructor(
     app: App,
     private readonly switches: Readonly<Record<PlusToolSetting, boolean>>,
-    private readonly turnedOn: readonly PlusToolSetting[],
     private readonly onOpenPlusSettings: (ownerWindow: Window) => void
   ) {
     super(app);
@@ -83,7 +70,6 @@ export class PlusToolsUpdateModal extends ReactModal {
     return (
       <PlusToolsUpdateContent
         switches={this.switches}
-        turnedOn={this.turnedOn}
         onClose={close}
         onOpenPlusSettings={this.onOpenPlusSettings}
       />
