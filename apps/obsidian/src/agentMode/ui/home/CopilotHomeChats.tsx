@@ -331,6 +331,7 @@ export function CopilotHomeChats({
       key={item.id}
       item={item}
       status={homeChatStatus(item, live)}
+      waitingDecidedByAi={isWaitingOnYou(item, live)}
       current={item.id === currentChatId}
       teammate={getTeammate(item)}
       projectName={item.projectId ? projectNamesById[item.projectId] : undefined}

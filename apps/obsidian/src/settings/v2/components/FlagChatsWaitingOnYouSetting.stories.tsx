@@ -5,7 +5,7 @@ import {
 } from "./FlagChatsWaitingOnYouSetting";
 
 const meta = {
-  title: "Settings/Flag Chats Waiting On You",
+  title: "Settings/AI Chat Status",
   component: FlagChatsWaitingOnYouSetting,
   args: { checked: true, disabled: false, onCheckedChange: () => undefined },
   parameters: { gallery: { host: "settings-tab", layout: "padded" } },
