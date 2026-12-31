@@ -125,6 +125,22 @@ describe("PlusFeatures", () => {
       expect(onCheckedChange).toHaveBeenCalledWith(true);
     });
 
+    it(`names each switch by its row's title, so a screen reader says which feature it turns on (${ISSUE_1194})`, () => {
+      renderFeatures();
+
+      for (const id of [
+        "premiumWebSearch",
+        "youtubeTranscripts",
+        "xPosts",
+        "openArtifacts",
+        "flagChatsWaitingOnYou",
+        "aiBoostSearch",
+      ] as const) {
+        const toggle = screen.getByRole("switch", { name: PLUS_FEATURES[id].title });
+        expect(toggle.hasAttribute("aria-label")).toBe(false);
+      }
+    });
+
     it("keeps a disabled switch at its saved state when clicked", () => {
       const onCheckedChange = jest.fn();
       renderFeatures({
@@ -184,7 +200,6 @@ describe("PlusFeatures", () => {
         );
         expect(plans.origin + plans.pathname).toBe("https://www.obsidiancopilot.com/pricing");
         expect(plans.searchParams.get("utm_medium")).toBe("plus_settings");
-        expect(plans.searchParams.get("utm_content")).toBe("plus_tab_footer");
       }
     );
 

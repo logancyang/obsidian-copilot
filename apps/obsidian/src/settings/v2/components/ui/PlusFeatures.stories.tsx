@@ -120,14 +120,3 @@ export const MiyoNotSetUp: StoryObj<PlusFeaturesProps> = {
     },
   },
 };
-
-export const BoostNotAllowedOnThisDevice: StoryObj<PlusFeaturesProps> = {
-  args: {
-    notes: {
-      aiBoostSearch: {
-        text: "Off on this device until you say yes in Copilot search.",
-        action: { label: "Open Copilot search", onClick: () => {} },
-      },
-    },
-  },
-};

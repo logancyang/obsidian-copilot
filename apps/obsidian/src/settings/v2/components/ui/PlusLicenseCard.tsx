@@ -21,7 +21,7 @@ export function PlusLicenseCard({
       <div className="tw-flex tw-items-center tw-justify-between tw-gap-2 tw-text-lg tw-font-semibold">
         <span>Copilot license</span>
         {planLabel && (
-          <Badge className="tw-rounded-full tw-bg-success tw-capitalize tw-text-success">
+          <Badge className="tw-h-5 tw-rounded-full tw-bg-success tw-px-2 tw-py-0 tw-text-xs tw-font-medium tw-capitalize tw-text-success">
             {planLabel}
           </Badge>
         )}

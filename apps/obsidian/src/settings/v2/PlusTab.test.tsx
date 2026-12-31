@@ -8,32 +8,26 @@ const ISSUE_1194 = "https://github.com/Brevilabs/obsidian-copilot-private/issues
 
 const closeSettings = jest.fn<void, []>();
 const openNewTeammate = jest.fn<Promise<void>, []>().mockResolvedValue(undefined);
-const openCopilotSearch = jest.fn<Promise<void>, unknown[]>().mockResolvedValue(undefined);
-let mockBoostConsent: unknown = null;
-const mockApp = {
-  setting: { close: () => closeSettings() },
-  loadLocalStorage: (key: string) => (key === "copilot-search-ai-boost" ? mockBoostConsent : null),
-};
+const mockApp = { setting: { close: () => closeSettings() } };
 let mockCanOpenNewTeammate = true;
 jest.mock("@/contexts/PluginContext", () => ({
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real hook
   usePlugin: () => ({
     app: mockApp,
     openNewTeammate: mockCanOpenNewTeammate ? () => openNewTeammate() : undefined,
-    openCopilotSearch: (...a: unknown[]) => openCopilotSearch(...a),
   }),
 }));
 
 let mockLicenseStatus = "active";
 let mockPending = false;
-let mockFeatures: Record<string, boolean | undefined> = {};
+let mockCustomServicesOn = false;
 jest.mock("@/plusUtils", () => ({
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real hook
   useLicenseState: () => ({ status: mockLicenseStatus }),
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real hook
   useIsEntitlementVerificationPending: () => mockPending,
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real hook
-  useVerifiedFeature: (feature: string) => mockFeatures[feature],
+  useIsSelfHostModeValid: () => mockCustomServicesOn,
 }));
 
 jest.mock("@/settings/v2/components/PlusSettings", () => ({
@@ -76,8 +70,7 @@ describe("PlusTab", () => {
     mockPending = false;
     mockDesktop = true;
     mockCanOpenNewTeammate = true;
-    mockBoostConsent = true;
-    mockFeatures = { self_host: false };
+    mockCustomServicesOn = false;
     setSettings({ ...DEFAULT_SETTINGS, enableMiyo: true });
   });
 
@@ -176,17 +169,6 @@ describe("PlusTab", () => {
       expect(screen.queryByText("Premium web search")).toBeNull();
     });
 
-    it(`keeps every switch and button for an active license, whichever features its plan lists (${ISSUE_1194})`, () => {
-      mockFeatures = { search_ai_boost: false, custom_agents: false, connectors: false };
-      renderTab();
-
-      expect(screen.getAllByRole("switch")).toHaveLength(6);
-      expect(screen.getByRole("button", { name: "Create a teammate" })).not.toBeNull();
-      expect(screen.getByRole("button", { name: "Open Connectors" })).not.toBeNull();
-      expect(screen.queryByText("Not in your current plan.")).toBeNull();
-      expect(screen.queryByRole("button", { name: "Upgrade" })).toBeNull();
-    });
-
     it(`says AI boost search needs Miyo, with a link to the Miyo tab, while Miyo isn't set up (${ISSUE_1194})`, () => {
       setSettings({ ...DEFAULT_SETTINGS, enableMiyo: false });
       renderTab();
@@ -197,36 +179,21 @@ describe("PlusTab", () => {
       expect(screen.getByRole("status").textContent).toBe("miyo");
     });
 
-    it(`says AI boost search is off on this device until it says yes, with a link to Copilot search (${ISSUE_1194})`, () => {
-      mockBoostConsent = null;
-      renderTab();
-
-      const row = rowOf("AI boost search");
-      expect(
-        within(row).getByText("Off on this device until you say yes in Copilot search.")
-      ).not.toBeNull();
-      fireEvent.click(within(row).getByRole("button", { name: "Open Copilot search" }));
-      expect(closeSettings).toHaveBeenCalledTimes(1);
-      expect(openCopilotSearch).toHaveBeenCalledWith("notes");
-    });
-
-    it("adds no AI boost note once Miyo is set up and this device said yes, or while the switch is off", () => {
+    it(`adds no AI boost note once Miyo is set up, before this device has said yes, or while the switch is off (${ISSUE_1194})`, () => {
       const { unmount } = renderTab();
       expect(within(rowOf("AI boost search")).queryByRole("button")).toBeNull();
       unmount();
 
-      mockBoostConsent = null;
       setSettings({ ...DEFAULT_SETTINGS, enableMiyo: false, aiBoostSearch: false });
       renderTab();
       expect(within(rowOf("AI boost search")).queryByRole("button")).toBeNull();
     });
 
     it(`names the keys custom services use under the tools heading while they are on (${ISSUE_1194})`, () => {
-      mockFeatures = { ...mockFeatures, self_host: true };
+      mockCustomServicesOn = true;
       setSettings({
         ...DEFAULT_SETTINGS,
         enableMiyo: true,
-        enableSelfHostMode: true,
         selfHostSearchProvider: "perplexity",
         perplexityApiKey: "pplx-test",
         supadataApiKey: "",
@@ -242,15 +209,9 @@ describe("PlusTab", () => {
       expect(screen.getByRole("status").textContent).toBe("selfhost");
     });
 
-    it("says nothing about custom services when they are off or the plan lacks them", () => {
-      setSettings({ ...DEFAULT_SETTINGS, enableSelfHostMode: true });
-      const { unmount } = renderTab();
-      expect(screen.queryByText(/Custom services are on/)).toBeNull();
-      unmount();
-
-      mockFeatures = { ...mockFeatures, self_host: true };
-      setSettings({ ...DEFAULT_SETTINGS, enableSelfHostMode: false });
+    it("says nothing about custom services while they are off", () => {
       renderTab();
+
       expect(screen.queryByText(/Custom services are on/)).toBeNull();
     });
   });

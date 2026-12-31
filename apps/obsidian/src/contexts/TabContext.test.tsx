@@ -46,5 +46,35 @@ describe("TabContext", () => {
 
       expect(screen.getByRole("button", { name: "skills" })).toBeTruthy();
     });
+
+    it("selects Basic and holds the agent whose models were asked for until the request is cleared (https://github.com/Brevilabs/obsidian-copilot-private/issues/1194)", () => {
+      const ModelsProbe: React.FC = () => {
+        const { selectedTab, agentModelsRequest, showAgentModels, clearAgentModelsRequest } =
+          useTab();
+        return (
+          <>
+            <output>{`${selectedTab}:${agentModelsRequest ?? "none"}`}</output>
+            <button type="button" onClick={() => showAgentModels("opencode")}>
+              Show models
+            </button>
+            <button type="button" onClick={clearAgentModelsRequest}>
+              Clear
+            </button>
+          </>
+        );
+      };
+      render(
+        <TabProvider initialTab="plus">
+          <ModelsProbe />
+        </TabProvider>
+      );
+      expect(screen.getByRole("status").textContent).toBe("plus:none");
+
+      fireEvent.click(screen.getByRole("button", { name: "Show models" }));
+      expect(screen.getByRole("status").textContent).toBe("basic:opencode");
+
+      fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+      expect(screen.getByRole("status").textContent).toBe("basic:none");
+    });
   });
 });
