@@ -25,7 +25,6 @@ jest.mock("@/plusUtils", () => ({
   useLicenseState: () => ({ status: mockLicenseStatus }),
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real hook
   useIsEntitlementVerificationPending: () => mockPending,
-   
 }));
 
 jest.mock("@/settings/v2/components/PlusSettings", () => ({
