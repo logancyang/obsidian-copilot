@@ -740,13 +740,15 @@ describe("RecentChatCard", () => {
       }
     );
 
-    it("names a chat Copilot flagged with a hover tooltip on its status icon, which stays beside the hover buttons, while a chat waiting on a request keeps its plain status (https://github.com/Brevilabs/obsidian-copilot-private/issues/1187)", () => {
+    it("names a chat Copilot flagged with a hover tooltip on its status icon, which stays in place beside the hover buttons, while a chat waiting on a request keeps its plain status (https://github.com/Brevilabs/obsidian-copilot-private/issues/1187)", () => {
       const { rerender } = renderCard({ status: "waiting", waitingDetectedByAi: true });
 
       const icon = screen.getByRole("img", { name: "Copilot detects this chat needs you" });
       expect(icon.getAttribute("title")).toBeNull();
       expect(screen.queryByText("Waiting for you")).toBeNull();
       expect(headerLine().lastElementChild!.className).not.toContain("group-hover:tw-hidden");
+      expect(headerLine().className).not.toContain("group-hover:tw-pr");
+      expect(headerLine().firstElementChild!.className).toContain("group-hover:tw-pr");
 
       rerender({ status: "waiting", waitingDetectedByAi: false });
       expect(screen.queryByRole("img", { name: "Copilot detects this chat needs you" })).toBeNull();
