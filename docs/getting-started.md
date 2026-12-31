@@ -67,8 +67,6 @@ To use another compatible server, choose **Add a custom provider** and enter its
 3. Check that the model under the message box is the one you chose.
 4. Type a request and press **Enter**. For example: "Review the unfinished tasks in this vault and make a short plan."
 
-With **Safe** selected beside the message box, the agent asks before it changes anything.
-
 A few more to try:
 
 - "Turn this note into a checklist."
