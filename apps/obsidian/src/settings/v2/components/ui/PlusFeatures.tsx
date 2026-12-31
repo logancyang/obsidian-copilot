@@ -75,7 +75,7 @@ export const PLUS_FEATURES: Readonly<Record<PlusFeatureId, PlusFeature>> = Objec
   aiBoostSearch: {
     title: "AI boost search",
     description:
-      "Put the most relevant notes first in Copilot search. Asks before it sends your first search to Brevilabs on each device.",
+      "Put the most relevant notes first in Copilot search. Your search, file details and note excerpts are sent to Brevilabs to score.",
     guide: "ai-boost",
     icon: Sparkle,
   },
