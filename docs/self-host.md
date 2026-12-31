@@ -1,6 +1,6 @@
 # Self-Host Mode
 
-Self-Host Mode lets your agents and Quick Chat search the web and read YouTube videos with your own provider accounts, and puts your local models first. It comes with Supporter and earlier Believer licenses.
+Self-Host Mode turns on custom services: your agents and Quick Chat search the web and read YouTube videos with your own provider accounts. It also puts your local models first. It comes with Supporter and earlier Believer licenses.
 
 You don't need it to use [a local model](llm-providers.md#local-and-custom-endpoints) or Miyo on your computer. Both work on any plan.
 
@@ -21,7 +21,7 @@ OpenCode restarts right away, so no chat keeps searching the old way.
 
 OpenCode, Claude, Codex and Quick Chat then search with your provider. Without a provider key, agents search through Brevilabs.
 
-Agents can't read a full web page while Self-Host Mode is on. They answer from search results when those are enough, and otherwise tell you. The **Plus** tab says which services use your keys.
+Agents can't read a full web page with custom services on. They tell you so, and answer from search results when those are enough. The **Plus** tab says which services use your keys.
 
 These providers are separate services with their own prices and privacy terms.
 
