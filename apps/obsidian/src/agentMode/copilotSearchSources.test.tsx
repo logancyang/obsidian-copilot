@@ -62,6 +62,7 @@ jest.mock("@/components/modals/ReactModal", () => ({
 }));
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1142";
+const COPILOT_DEFAULT_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1188";
 const NOW = new Date("2026-12-10T12:00:00Z").getTime();
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -186,7 +187,7 @@ describe("copilotSearchSources", () => {
     jest.mocked(getCustomAgentsGate).mockReturnValue("full");
     jest.mocked(agentSetupProblem).mockReturnValue(null);
     jest.mocked(agentBackend).mockReturnValue({ backendId: "claude" });
-    withAgentMode({});
+    withAgentMode({ defaultTeammate: "maya" });
     jest.mocked(getCachedProjectRecords).mockReturnValue([FALL_LAUNCH, ARCHIVED_PROJECT, KYOTO]);
     jest
       .mocked(getCachedProjectRecordById)
@@ -378,7 +379,7 @@ describe("copilotSearchSources", () => {
     });
 
     it(`from inside a chat, names in New chat's preview and starts the chat where the home starts its next one: with the default teammate, in the project of the last chat started (${ISSUE})`, async () => {
-      withAgentMode({ lastProject: "fall" });
+      withAgentMode({ defaultTeammate: "maya", lastProject: "fall" });
       const { manager, load } = setUp();
       const home = await load();
 
@@ -397,7 +398,7 @@ describe("copilotSearchSources", () => {
     });
 
     it(`from inside a chat, names no project when the last chat's project has since been archived (${ISSUE})`, async () => {
-      withAgentMode({ lastProject: "old" });
+      withAgentMode({ defaultTeammate: "maya", lastProject: "old" });
       const home = await setUp().load();
 
       expect(named(home.actions(""), "New chat").body).toBe("Starts a chat with Maya.");
@@ -425,9 +426,8 @@ describe("copilotSearchSources", () => {
       expect(manager.closeSession).toHaveBeenCalledWith("home-chat");
     });
 
-    it(`passes over a default teammate that cannot run on this device for the next teammate that can, as the home does (${ISSUE})`, async () => {
+    it(`starts New chat with Copilot when the default teammate cannot run on this device, as the home does (${COPILOT_DEFAULT_ISSUE})`, async () => {
       const gone = { ...MAYA, model: { baseModelId: "gone" } } as CustomAgent;
-      withAgentMode({ defaultTeammate: "maya" });
       jest
         .mocked(agentSetupProblem)
         .mockImplementation((_, model) =>
@@ -436,25 +436,29 @@ describe("copilotSearchSources", () => {
       const { manager, load } = setUp(undefined, { agents: [gone, COCO] });
       const home = await load();
 
-      expect(named(home.actions(""), "New chat").body).toBe("Starts a chat with Coco.");
+      expect(named(home.actions(""), "New chat").body).toBe("Starts a chat with Copilot.");
       await run(named(home.actions(""), "New chat"));
       expect(manager.createSession).toHaveBeenCalledWith(
-        "claude",
+        undefined,
         "__global__",
         undefined,
         undefined,
-        "coco"
+        undefined
       );
     });
 
     it(`names the default teammate, not the first one, in New chat's preview (${ISSUE})`, async () => {
-      withAgentMode({ defaultTeammate: "maya" });
       const home = await setUp(undefined, { agents: [COCO, MAYA] }).load();
 
       expect(named(home.actions(""), "New chat").body).toBe("Starts a chat with Maya.");
     });
 
-    it(`names Copilot in New chat's preview with no teammates, or while Copilot Teammates is not available to this license (${ISSUE})`, async () => {
+    it(`names Copilot in New chat's preview with no default teammate saved, with no teammates, or while Copilot Teammates is not available to this license (${COPILOT_DEFAULT_ISSUE})`, async () => {
+      withAgentMode({});
+      const noDefault = await setUp().load();
+      expect(named(noDefault.actions(""), "New chat").body).toBe("Starts a chat with Copilot.");
+
+      withAgentMode({ defaultTeammate: "maya" });
       const none = await setUp(undefined, { agents: [] }).load();
       expect(named(none.actions(""), "New chat").body).toBe("Starts a chat with Copilot.");
 
@@ -537,7 +541,7 @@ describe("copilotSearchSources", () => {
     });
 
     it(`starts a new chat with a picked teammate on the home, in the project the home starts chats in, and has Copilot Chat focus its input (${ISSUE})`, async () => {
-      withAgentMode({ lastProject: "fall" });
+      withAgentMode({ defaultTeammate: "maya", lastProject: "fall" });
       const { plugin, manager, load } = setUp(undefined, { agents: [MAYA, COCO] });
       const home = await load();
 

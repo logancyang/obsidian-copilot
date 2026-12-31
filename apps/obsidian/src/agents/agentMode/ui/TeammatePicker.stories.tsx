@@ -26,7 +26,14 @@ interface TeammatePickerStoryProps {
   selected: Teammate | null;
   needsSetup: readonly string[];
   licenseLocked: boolean;
-  open: "none" | "menu" | "more-actions" | "default-more-actions" | "button-focus" | "row-focus";
+  open:
+    | "none"
+    | "menu"
+    | "more-actions"
+    | "default-more-actions"
+    | "copilot-more-actions"
+    | "button-focus"
+    | "row-focus";
 }
 
 const CLAUDE_NOT_SET_UP = { kind: "coding_agent", backendId: "claude" } as const;
@@ -51,6 +58,12 @@ function homeTeammates({
   };
 }
 
+const MORE_ACTIONS_ROW: Partial<Record<TeammatePickerStoryProps["open"], string>> = {
+  "more-actions": COCO.name,
+  "default-more-actions": MAYA.name,
+  "copilot-more-actions": "Copilot",
+};
+
 function openState(root: HTMLElement, open: TeammatePickerStoryProps["open"]): boolean {
   const doc = root.ownerDocument;
   const button = root.querySelector<HTMLButtonElement>("[aria-haspopup='menu']");
@@ -68,10 +81,11 @@ function openState(root: HTMLElement, open: TeammatePickerStoryProps["open"]): b
     }
     return false;
   }
-  if (open !== "more-actions" && open !== "default-more-actions") return true;
-  const actions = doc.querySelectorAll<HTMLElement>("[aria-label='More actions']")[
-    open === "default-more-actions" ? 1 : 0
-  ];
+  const rowName = MORE_ACTIONS_ROW[open];
+  if (!rowName) return true;
+  const actions = [...doc.querySelectorAll<HTMLElement>("[aria-label='More actions']")].find(
+    (button) => button.parentElement?.textContent?.startsWith(rowName)
+  );
   if (!actions) return false;
   actions.click();
   return true;
@@ -152,6 +166,14 @@ export const MenuWithFiveTeammates: Story = {
 
 export const MenuScrollsWhenTeammatesDoNotFit: Story = {
   args: { agents: TWELVE_AGENTS, selected: MAYA, open: "menu" },
+};
+
+export const MenuWithCopilotPicked: Story = {
+  args: { agents: [COCO, MAYA], selected: null, open: "menu" },
+};
+
+export const MoreActionsOnCopilot: Story = {
+  args: { agents: [COCO, MAYA], selected: MAYA, open: "copilot-more-actions" },
 };
 
 export const MoreActions: Story = {
