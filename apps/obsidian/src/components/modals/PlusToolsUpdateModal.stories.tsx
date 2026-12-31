@@ -6,7 +6,6 @@ const meta = {
   component: PlusToolsUpdateContent,
   args: {
     switches: { premiumWebSearch: true, youtubeTranscripts: true, xPosts: false },
-    turnedOn: ["premiumWebSearch"],
     onClose: () => undefined,
     onOpenPlusSettings: () => undefined,
   },
@@ -14,11 +13,8 @@ const meta = {
 } satisfies Meta<PlusToolsUpdateContentProps>;
 export default meta;
 
-export const WebSearchTurnedOnXKeptOff: StoryObj<PlusToolsUpdateContentProps> = {};
+export const XOff: StoryObj<PlusToolsUpdateContentProps> = {};
 
-export const NothingTurnedOn: StoryObj<PlusToolsUpdateContentProps> = {
-  args: {
-    switches: { premiumWebSearch: true, youtubeTranscripts: true, xPosts: true },
-    turnedOn: [],
-  },
+export const AllOn: StoryObj<PlusToolsUpdateContentProps> = {
+  args: { switches: { premiumWebSearch: true, youtubeTranscripts: true, xPosts: true } },
 };

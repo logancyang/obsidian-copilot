@@ -171,7 +171,7 @@ describe("PlusSettings", () => {
       currentSettings = {
         ...DEFAULT_SETTINGS,
         plusLicenseKey: "key-123",
-        plusToolsMigration: { turnedOn: ["premiumWebSearch"] },
+        plusToolsMigration: true,
       };
       checkIsPaidUser.mockReturnValue(new Promise(() => {}));
       render(<PlusSettings />);

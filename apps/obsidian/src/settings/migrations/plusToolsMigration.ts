@@ -1,14 +1,10 @@
 export type PlusToolSetting = "premiumWebSearch" | "youtubeTranscripts" | "xPosts";
 
-export interface PlusToolsMigration {
-  readonly turnedOn: readonly PlusToolSetting[];
-}
-
 export interface PlusToolSettings {
   premiumWebSearch: boolean;
   youtubeTranscripts: boolean;
   xPosts: boolean;
-  plusToolsMigration?: PlusToolsMigration;
+  plusToolsMigration?: boolean;
 }
 
 export const PLUS_TOOL_SETTINGS: readonly PlusToolSetting[] = Object.freeze([
@@ -16,7 +12,6 @@ export const PLUS_TOOL_SETTINGS: readonly PlusToolSetting[] = Object.freeze([
   "youtubeTranscripts",
   "xPosts",
 ]);
-const NOTHING_TURNED_ON: readonly PlusToolSetting[] = Object.freeze([]);
 const RETIRED_SKILL_AGENTS = Object.freeze(["claude", "codex", "opencode"]);
 
 interface RetiredSkillPreference {
@@ -39,10 +34,6 @@ function offForEveryAgent(preference: RetiredSkillPreference | undefined): boole
   );
 }
 
-function onForEveryAgent(preference: RetiredSkillPreference | undefined): boolean {
-  return preference?.disabled !== true && disabledAgents(preference).length === 0;
-}
-
 function retiredSkillPreferences(
   raw: Record<string, unknown>
 ): Readonly<Record<string, RetiredSkillPreference | undefined>> | null {
@@ -50,13 +41,6 @@ function retiredSkillPreferences(
   const preferences = agentMode?.skills?.builtinPreferences;
   if (!preferences || typeof preferences !== "object" || Array.isArray(preferences)) return null;
   return preferences as Record<string, RetiredSkillPreference | undefined>;
-}
-
-function sanitizeMigration(value: unknown): PlusToolsMigration | undefined {
-  const turnedOn = (value as { turnedOn?: unknown } | null | undefined)?.turnedOn;
-  if (!Array.isArray(turnedOn)) return undefined;
-  const known = PLUS_TOOL_SETTINGS.filter((setting) => turnedOn.includes(setting));
-  return { turnedOn: known.length > 0 ? known : NOTHING_TURNED_ON };
 }
 
 // The relay skills became Copilot tools with one switch each. YouTube and X were on by default, so an off
@@ -72,20 +56,9 @@ export function sanitizePlusToolSettings(raw: Record<string, unknown>): PlusTool
     youtubeTranscripts: asBoolean(raw.youtubeTranscripts) ?? !offForEveryAgent(youtube),
     xPosts: asBoolean(raw.xPosts) ?? !offForEveryAgent(x),
   };
-  const saved = sanitizeMigration(raw.plusToolsMigration);
-  if (saved || typeof raw.premiumWebSearch === "boolean" || !preferences) {
-    return { ...settings, plusToolsMigration: saved };
-  }
-  const wasOn: Record<PlusToolSetting, boolean> = {
-    premiumWebSearch:
-      onForEveryAgent(preferences["copilot-web-search"]) &&
-      onForEveryAgent(preferences["copilot-web-fetch"]),
-    youtubeTranscripts: onForEveryAgent(youtube),
-    xPosts: onForEveryAgent(x),
-  };
-  const turnedOn = PLUS_TOOL_SETTINGS.filter((setting) => settings[setting] && !wasOn[setting]);
+  const firstLoadAfterUpdate = preferences !== null && typeof raw.premiumWebSearch !== "boolean";
   return {
     ...settings,
-    plusToolsMigration: { turnedOn: turnedOn.length > 0 ? turnedOn : NOTHING_TURNED_ON },
+    plusToolsMigration: raw.plusToolsMigration || firstLoadAfterUpdate ? true : undefined,
   };
 }
