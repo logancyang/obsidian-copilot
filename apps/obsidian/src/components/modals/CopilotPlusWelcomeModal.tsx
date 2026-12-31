@@ -4,20 +4,9 @@ import { CopilotDialogHeading } from "@/components/modals/CopilotDialogHeading";
 import { ReactModal } from "@/components/modals/ReactModal";
 import { Button, TextButton } from "@/components/ui/button";
 import { logError } from "@/logger";
-import {
-  DEFAULT_COPILOT_PLUS_CHAT_MODEL,
-  applyLicenseSettings,
-  hasVerifiedFeature,
-} from "@/plusUtils";
-
-export interface WelcomePlan {
-  teammates: boolean;
-  connectors: boolean;
-  aiBoost: boolean;
-}
+import { DEFAULT_COPILOT_PLUS_CHAT_MODEL, applyLicenseSettings } from "@/plusUtils";
 
 export interface CopilotPlusWelcomeModalContentProps {
-  plan: WelcomePlan;
   onOpenPlusTab?: () => void;
   onConfirm: () => void;
   onCancel: () => void;
@@ -28,27 +17,18 @@ interface PlanItem {
   detail: string;
 }
 
-function planItems(plan: WelcomePlan): PlanItem[] {
-  return [
-    { name: "Premium models", detail: ", with no API keys to set up" },
-    ...(plan.teammates
-      ? [{ name: "Copilot Teammates", detail: ", an AI team that takes on tasks with you" }]
-      : []),
-    ...(plan.connectors
-      ? [{ name: "Connectors", detail: ", to Notion, Linear, Jira and 30+ more apps" }]
-      : []),
-    {
-      name: "Premium web search, YouTube, X and OpenArtifacts",
-      detail: ", in every agent, Codex included",
-    },
-    plan.aiBoost
-      ? { name: "AI boost search", detail: ", and chats flagged when they wait on you" }
-      : { name: "Chats flagged", detail: " when they wait on you" },
-  ];
-}
+const PLAN_ITEMS: readonly PlanItem[] = Object.freeze([
+  { name: "Premium models", detail: ", with no API keys to set up" },
+  { name: "Copilot Teammates", detail: ", an AI team that takes on tasks with you" },
+  { name: "Connectors", detail: ", to Notion, Linear, Jira and 30+ more apps" },
+  {
+    name: "Premium web search, YouTube, X and OpenArtifacts",
+    detail: ", in every agent, Codex included",
+  },
+  { name: "AI boost search", detail: ", and chats flagged when they wait on you" },
+]);
 
 export function CopilotPlusWelcomeModalContent({
-  plan,
   onOpenPlusTab,
   onConfirm,
   onCancel,
@@ -59,7 +39,7 @@ export function CopilotPlusWelcomeModalContent({
       <div className="tw-flex tw-flex-col tw-gap-2 tw-text-sm tw-text-muted">
         <p className="tw-m-0">Thanks for purchasing! Your plan includes:</p>
         <ul className="tw-m-0 tw-flex tw-flex-col tw-gap-1.5 tw-pl-5">
-          {planItems(plan).map((item) => (
+          {PLAN_ITEMS.map((item) => (
             <li key={item.name} className="tw-m-0">
               <strong className="tw-font-semibold tw-text-normal">{item.name}</strong>
               {item.detail}
@@ -112,11 +92,6 @@ export class CopilotPlusWelcomeModal extends ReactModal {
   protected renderContent(close: () => void): React.ReactElement {
     return (
       <CopilotPlusWelcomeModalContent
-        plan={{
-          teammates: hasVerifiedFeature("custom_agents"),
-          connectors: hasVerifiedFeature("connectors"),
-          aiBoost: hasVerifiedFeature("search_ai_boost"),
-        }}
         onOpenPlusTab={this.onOpenPlusTab}
         onConfirm={() => {
           void applyLicenseSettings().catch((error) =>
