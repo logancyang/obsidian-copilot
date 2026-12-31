@@ -82,6 +82,7 @@ export interface PlusTool {
     _meta: { "anthropic/alwaysLoad": boolean };
   };
   turnedOffText: string;
+  runsOnUserService(): boolean;
   call(args: unknown): Promise<PlusToolResult>;
 }
 
@@ -96,6 +97,7 @@ function plusTool(
   name: PlusToolName,
   description: string,
   argument: "query" | "url",
+  runsOnUserService: () => boolean,
   run: (value: string) => Promise<PlusToolResult>
 ): PlusTool {
   return Object.freeze({
@@ -115,6 +117,7 @@ function plusTool(
       _meta: { "anthropic/alwaysLoad": true },
     }),
     turnedOffText: `${name} is not available in this chat. Don't call it again; use your own equivalent built-in tool if you have one, otherwise tell the user it's unavailable.`,
+    runsOnUserService,
     call: async (args: unknown) => {
       const raw = (args as Record<string, unknown> | null | undefined)?.[argument];
       const value = typeof raw === "string" ? raw.trim() : "";
@@ -143,19 +146,24 @@ function transcriptResult({ response }: TranscriptResponse): PlusToolResult {
     : { text: "No transcript is available for this video.", isError: true };
 }
 
+const RUNS_ON_BREVILABS = (): boolean => false;
+
 export function createPlusTools({
   brevilabs,
   customServices,
 }: PlusToolServices): readonly PlusTool[] {
+  const searchesOnUserService = () => customServices.isOn() && customServices.hasSearchKey();
+  const transcribesOnUserService = () => customServices.isOn() && customServices.hasYoutubeKey();
   return Object.freeze([
     plusTool(
       COPILOT_WEB_SEARCH_TOOL_NAME,
       "Search the web for current information using Copilot Plus or the configured Self-Host search provider. Use when the user asks to search online, look something up on the internet, or needs up-to-date facts beyond the vault. Prefer reading the vault for anything about the user's own notes.",
       "query",
+      searchesOnUserService,
       async (query) => {
         // Custom services keep searches on the user's own provider in every agent, as in Copilot Chat.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/1191
-        if (customServices.isOn() && customServices.hasSearchKey()) {
+        if (searchesOnUserService()) {
           return searchResult(await customServices.webSearch(query));
         }
         const { response } = await brevilabs.webSearch(query);
@@ -171,6 +179,7 @@ export function createPlusTools({
 
 Self-Host search providers do not provide a common full-page fetch contract. If this tool reports that custom services are on, never use an agent-native web fetch tool. Use ${COPILOT_WEB_SEARCH_TOOL_NAME} when search results can answer the request; otherwise tell the user that fetching the page is unavailable.`,
       "url",
+      RUNS_ON_BREVILABS,
       async (url) => {
         // Custom-services providers have no common page-reading service, so a page address never leaves for Brevilabs.
         // https://github.com/Brevilabs/obsidian-copilot-private/issues/1191
@@ -182,11 +191,12 @@ Self-Host search providers do not provide a common full-page fetch contract. If 
       YOUTUBE_TRANSCRIPT_TOOL_NAME,
       "Fetch the transcript of a YouTube video using Copilot Plus. Use when the user shares a YouTube URL and wants its contents, a summary, or quotes. Requires an active Copilot Plus license.",
       "url",
+      transcribesOnUserService,
       // Custom services fetch transcripts with the user's Supadata key, as in Copilot Chat.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/1191
       async (url) =>
         transcriptResult(
-          customServices.isOn() && customServices.hasYoutubeKey()
+          transcribesOnUserService()
             ? await customServices.youtube4llm(url)
             : await brevilabs.youtube4llm(url)
         )
@@ -195,6 +205,7 @@ Self-Host search providers do not provide a common full-page fetch contract. If 
       X_POST_TOOL_NAME,
       "Fetch the content of an X (Twitter) post using Copilot Plus. Use when the user shares an x.com or twitter.com URL and wants its text or context. Requires an active Copilot Plus license.",
       "url",
+      RUNS_ON_BREVILABS,
       async (url) => ({ text: (await brevilabs.twitter4llm(url)).response, isError: false })
     ),
   ]);

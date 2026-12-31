@@ -67,6 +67,10 @@ function formatEvidence(evidence: FeedbackEvidence): string {
 
 export type RunsCopilotScript = (toolInput: unknown) => boolean;
 
+export type RunsOnUserService = (toolName: string) => boolean;
+
+const RUNS_ON_NO_USER_SERVICE: RunsOnUserService = () => false;
+
 export const FEEDBACK_OFFER: ChatStateKey<FeedbackOffer | null> = Object.freeze({
   id: "feedback-offer",
   initial: null,
@@ -77,12 +81,15 @@ export const FEEDBACK_OFFER: ChatStateKey<FeedbackOffer | null> = Object.freeze(
 export function offerFeedback(
   chat: ChatStateHost,
   draft: FeedbackDraft,
-  runsCopilotScript: RunsCopilotScript
+  runsCopilotScript: RunsCopilotScript,
+  runsOnUserService: RunsOnUserService = RUNS_ON_NO_USER_SERVICE
 ): FeedbackOfferResult {
   if (chat.readChatState(FEEDBACK_OFFER)) return "already_offered";
   let result: FeedbackOfferResult = "shown";
   chat.updateChatState(FEEDBACK_OFFER, (offer, view) => {
-    if (!latestFailureIsNotCopilots(view.getDisplayMessages(), runsCopilotScript)) {
+    if (
+      !latestFailureIsNotCopilots(view.getDisplayMessages(), runsCopilotScript, runsOnUserService)
+    ) {
       return openFeedbackOffer(view, "agent", draft);
     }
     result = "not_copilot";
@@ -96,7 +103,8 @@ export function offerFeedback(
 // https://github.com/logancyang/obsidian-copilot/issues/4483
 function latestFailureIsNotCopilots(
   messages: readonly AgentChatMessage[],
-  runsCopilotScript: RunsCopilotScript
+  runsCopilotScript: RunsCopilotScript,
+  runsOnUserService: RunsOnUserService
 ): boolean {
   const lastUserIndex = messages.map(({ sender }) => sender).lastIndexOf(USER_SENDER);
   const relevant = messages
@@ -105,21 +113,29 @@ function latestFailureIsNotCopilots(
     .filter(
       (part) =>
         part.kind === "tool_call" &&
-        (part.status === "failed" || ranCopilotTool(part, runsCopilotScript))
+        (part.status === "failed" || ranCopilotTool(part, runsCopilotScript, runsOnUserService))
     );
   const latest = relevant[relevant.length - 1];
-  return latest !== undefined && !ranCopilotTool(latest, runsCopilotScript);
+  return latest !== undefined && !ranCopilotTool(latest, runsCopilotScript, runsOnUserService);
 }
 
 // The agent's own send_feedback call is in the transcript while it runs, so counting it would open every card.
 // Copilot's relay skills run as the agent's shell commands, so only the script they run marks them as Copilot's.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1026
-function ranCopilotTool(part: AgentMessagePart, runsCopilotScript: RunsCopilotScript): boolean {
+// A Copilot tool that ran on a service the user set up, such as their own search provider, fails for their key or account, which Copilot cannot fix.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1191
+function ranCopilotTool(
+  part: AgentMessagePart,
+  runsCopilotScript: RunsCopilotScript,
+  runsOnUserService: RunsOnUserService
+): boolean {
   if (part.kind !== "tool_call") return false;
   const calls = part.copilotTools?.calls ?? [];
   return (
-    calls.some(({ name }) => name !== SEND_FEEDBACK_TOOL_NAME && !describeConnectorTool(name)) ||
-    runsCopilotScript(part.input)
+    calls.some(
+      ({ name }) =>
+        name !== SEND_FEEDBACK_TOOL_NAME && !describeConnectorTool(name) && !runsOnUserService(name)
+    ) || runsCopilotScript(part.input)
   );
 }
 
