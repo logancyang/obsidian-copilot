@@ -12,7 +12,7 @@ In a few minutes you'll be asking Copilot about your notes with **Copilot Plus F
 1. Open **Settings → Copilot → Basic**.
 2. In the **Copilot Plus** box, click **Enter a key**, paste your key and click **Apply**.
 
-![The Copilot license field and Apply button on the Basic tab](https://images.brevilabs.com/newsletters/copilot-docs/plus-getting-started/enter-license-121d9d1d.png)
+![The Copilot Plus box on the Basic tab, with the license key field and Apply button](https://images.brevilabs.com/newsletters/copilot-docs/plus-getting-started/enter-license-bd37e6e6.png)
 
 3. In **Welcome to Copilot Plus**, click **Apply now** to make Copilot Plus Flash your default model.
 
