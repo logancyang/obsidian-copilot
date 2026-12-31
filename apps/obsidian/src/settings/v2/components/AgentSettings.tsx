@@ -217,7 +217,7 @@ const BackendPanel: React.FC<{
           </div>
         )}
 
-        {Panel && <Panel app={plugin.app} manifest={plugin.manifest} />}
+        {Panel && <Panel app={plugin.app} />}
 
         {/* Only agents whose backend can read and remove its saved rules offer the page.
             https://github.com/Brevilabs/obsidian-copilot-private/issues/865 */}

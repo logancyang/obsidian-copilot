@@ -8,6 +8,7 @@ import React from "react";
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
 const ISSUE_1137 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1137";
 const DEFAULT_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1141";
+const COPILOT_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1188";
 
 const mockSaveDefaultTeammate = jest.fn<void, [string | null]>();
 jest.mock("@/agents/ui/useAgentHomeSelection", () => ({
@@ -96,7 +97,7 @@ describe("TeammatePicker", () => {
       expect(name.getAttribute("title")).toBe("Maya");
     });
 
-    it(`opens a menu of every teammate with its description and a check on the picked one, then New teammate (${ISSUE})`, () => {
+    it(`opens a menu of Copilot, then every teammate with its description and a check on the picked one, then New teammate (${COPILOT_ISSUE})`, () => {
       renderPicker({ teammates: teammates({ agents: [COCO, MAYA, LEO] }) });
 
       const menu = openMenu("Maya");
@@ -106,10 +107,12 @@ describe("TeammatePicker", () => {
       expect(within(menu).getByText("Keeps the company books")).toBeTruthy();
       expect(row("Maya").querySelector("[data-picked]")).not.toBeNull();
       expect(row("Coco").querySelector("[data-picked]")).toBeNull();
+      expect(row("Copilot").querySelector("[data-picked]")).toBeNull();
       const names = within(menu)
         .getAllByRole("menuitem")
         .map((item) => item.getAttribute("aria-label") ?? item.textContent);
       expect(names.filter((name) => name !== "More actions")).toEqual([
+        "Copilot",
         "CocoKeeps the whole vault in view",
         "MayaProduct critic. Pushes back on plans",
         "LeoKeeps the company books",
@@ -207,6 +210,54 @@ describe("TeammatePicker", () => {
       expect(mockSaveDefaultTeammate).toHaveBeenCalledWith("coco");
     });
 
+    it(`picks Copilot chosen in the menu and puts the cursor in the input (${COPILOT_ISSUE})`, () => {
+      const { teammates: home, focusInput } = renderPicker();
+      openMenu("Maya");
+
+      fireEvent.click(row("Copilot"));
+
+      expect(home.select).toHaveBeenCalledWith(null);
+      expect(focusInput).toHaveBeenCalled();
+    });
+
+    it(`marks Copilot picked on the button and in the menu, and passes a repeat choice of it on as the user's pick (${COPILOT_ISSUE})`, () => {
+      const { teammates: home, focusInput } = renderPicker({
+        teammates: teammates({ selected: null }),
+      });
+      openMenu("Copilot");
+
+      expect(row("Copilot").querySelector("[data-picked]")).not.toBeNull();
+      fireEvent.click(row("Copilot"));
+
+      expect(home.select).toHaveBeenCalledWith(null);
+      expect(focusInput).toHaveBeenCalled();
+    });
+
+    it(`makes Copilot the default from its More actions, which offer nothing else (${COPILOT_ISSUE})`, () => {
+      renderPicker();
+      openMenu("Maya");
+
+      const actions = openMoreActions("Copilot");
+      expect(
+        within(actions)
+          .getAllByRole("menuitem")
+          .map((item) => item.textContent)
+      ).toEqual(["Set as default"]);
+      fireEvent.click(within(actions).getByRole("menuitem", { name: "Set as default" }));
+      expect(mockSaveDefaultTeammate).toHaveBeenCalledWith(null);
+    });
+
+    it(`gives Copilot no More actions while it is the default (${COPILOT_ISSUE})`, () => {
+      renderPicker({ teammates: teammates({ defaultSlug: null }) });
+      openMenu("Maya");
+
+      expect(
+        within(row("Copilot").parentElement as HTMLElement).queryByRole("menuitem", {
+          name: "More actions",
+        })
+      ).toBeNull();
+    });
+
     it(`offers Unpin for a pinned teammate (${ISSUE})`, () => {
       renderPicker({ teammates: teammates({ agents: [{ ...COCO, pinnedAt: 1 }, MAYA] }) });
       openMenu("Maya");
@@ -245,7 +296,10 @@ describe("TeammatePicker", () => {
 
     it(`names Copilot on the button while no teammate can chat, as when the license no longer includes teammates, and opens a teammate's locked profile from the menu with no More actions (${ISSUE})`, () => {
       const onOpen = jest.fn();
-      const { teammates: home } = renderPicker({ openLocked: onOpen });
+      const { teammates: home } = renderPicker({
+        teammates: teammates({ defaultSlug: null }),
+        openLocked: onOpen,
+      });
 
       const menu = openMenu("Copilot");
       expect(within(menu).queryByRole("menuitem", { name: "More actions" })).toBeNull();
