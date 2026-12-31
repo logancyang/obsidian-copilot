@@ -29,8 +29,12 @@ jest.mock("@/context", () => ({
   useApp: () => mockApp,
 }));
 
+const mockWelcomeOpened = jest.fn<void, unknown[]>();
 jest.mock("@/components/modals/CopilotPlusWelcomeModal", () => ({
   CopilotPlusWelcomeModal: class {
+    constructor(...args: unknown[]) {
+      mockWelcomeOpened(...args);
+    }
     open() {}
   },
 }));
@@ -141,6 +145,26 @@ describe("PlusSettings", () => {
       screen.getByRole("button", { name: "See your Plus features" }).click();
 
       expect(onSeeFeatures).toHaveBeenCalledTimes(2);
+    });
+
+    it("welcomes a key that applies, with the Plus tab link of the tab it sits on https://github.com/Brevilabs/obsidian-copilot-private/issues/1195", async () => {
+      const onSeeFeatures = jest.fn();
+      mockLicenseState = { status: "inactive" };
+      checkIsPaidUser.mockResolvedValue(true);
+      const { rerender } = render(<PlusSettings onSeeFeatures={onSeeFeatures} />);
+
+      await act(async () => {
+        screen.getByRole("button", { name: "Apply" }).click();
+      });
+      rerender(<PlusSettings />);
+      await act(async () => {
+        screen.getByRole("button", { name: "Apply" }).click();
+      });
+
+      expect(mockWelcomeOpened.mock.calls).toEqual([
+        [mockApp, onSeeFeatures],
+        [mockApp, undefined],
+      ]);
     });
   });
 });

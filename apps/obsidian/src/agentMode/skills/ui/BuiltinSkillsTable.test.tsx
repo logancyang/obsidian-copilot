@@ -21,6 +21,7 @@ function props(): BuiltinSkillsTableProps {
     pendingSkills: [],
     onToggleSkill: jest.fn(),
     onToggleAgent: jest.fn(),
+    onOpenPlus: jest.fn(),
   };
 }
 describe("BuiltinSkillsTable", () => {
@@ -164,6 +165,17 @@ describe("BuiltinSkillsTable", () => {
       render(<BuiltinSkillsTable {...props()} skills={[]} error="Cleanup failed" />);
       expect(screen.getByRole("alert").textContent).toBe("Cleanup failed");
       expect(screen.getByText("No built-in skills match your search.")).toBeTruthy();
+    });
+    it("ends the table with a pointer to the Plus tab, even when a search hides every skill https://github.com/Brevilabs/obsidian-copilot-private/issues/1195", () => {
+      const p = props();
+      const { rerender } = render(<BuiltinSkillsTable {...p} />);
+      expect(screen.getByText("Web search, YouTube and X moved to the Plus tab.")).toBeTruthy();
+
+      rerender(<BuiltinSkillsTable {...p} skills={[]} />);
+      fireEvent.click(screen.getByRole("button", { name: "Open Plus" }));
+
+      expect(screen.getByText("Web search, YouTube and X moved to the Plus tab.")).toBeTruthy();
+      expect(p.onOpenPlus).toHaveBeenCalledTimes(1);
     });
   });
 });

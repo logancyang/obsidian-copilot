@@ -11,7 +11,7 @@ export interface PlusToolSettings {
   plusToolsMigration?: PlusToolsMigration;
 }
 
-const PLUS_TOOL_SETTINGS: readonly PlusToolSetting[] = Object.freeze([
+export const PLUS_TOOL_SETTINGS: readonly PlusToolSetting[] = Object.freeze([
   "premiumWebSearch",
   "youtubeTranscripts",
   "xPosts",
