@@ -92,7 +92,6 @@ export interface PlusTool {
     _meta: { "anthropic/alwaysLoad": boolean };
   };
   turnedOffText: string;
-  listedAs?: () => PlusTool["definition"];
   runsOnUserService(): boolean;
   call(args: unknown): Promise<PlusToolResult>;
 }
@@ -101,6 +100,7 @@ const RELAY_FAILED_FALLBACK =
   "If you have your own equivalent built-in tool for this, use it to complete the request; otherwise tell the user it could not be completed.";
 
 // An agent that answered from search results left users unaware the page was never read, so the user is always told.
+// Few users turn custom services on, so agents read about them only here, when a page is refused, and never in a tool description.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1191
 const PAGE_READING_REFUSED = `Reading a page isn't available while custom services are on. Don't use a native web-fetch tool. Tell the user you couldn't read the page because custom services are on, and that they can turn custom services off in Copilot's Self-Host settings. If search results can answer the request, use ${COPILOT_WEB_SEARCH_TOOL_NAME} and say the answer comes from search results.`;
 
@@ -145,13 +145,6 @@ function plusTool(
   });
 }
 
-// Every agent read Self-Host rules that apply to few users, which spent tokens and confused the model, so they are listed only while custom services are on.
-// https://github.com/Brevilabs/obsidian-copilot-private/issues/1191
-function describedWhile(isOn: () => boolean, description: string, tool: PlusTool): PlusTool {
-  const definition = Object.freeze({ ...tool.definition, description });
-  return Object.freeze({ ...tool, listedAs: () => (isOn() ? definition : tool.definition) });
-}
-
 function searchResult({ content, citations }: WebSearchAnswer): PlusToolResult {
   const sources = citations.map((url, index) => `[${index + 1}] ${url}`).join("\n");
   const text = [content.trim(), sources && `Sources:\n${sources}`].filter(Boolean).join("\n\n");
@@ -164,61 +157,44 @@ function transcriptResult({ response }: TranscriptResponse): PlusToolResult {
     : { text: "No transcript is available for this video.", isError: true };
 }
 
-const webSearchDescription = (service: string): string =>
-  `Search the web for current information using ${service}. Use when the user asks to search online, look something up on the internet, or needs up-to-date facts beyond the vault. Prefer reading the vault for anything about the user's own notes.`;
-
-const WEB_FETCH_DESCRIPTION =
-  "Fetch and read the full contents of a specific web page (URL) as clean Markdown using Copilot Plus. Use when the user shares a link or asks you to open, read, or summarize a particular page — not for an open-ended web search. Requires an active Copilot Plus license; without it, use your own fetch tool instead.";
-
 const RUNS_ON_BREVILABS = (): boolean => false;
 
 export function createPlusTools({
   brevilabs,
   customServices,
 }: PlusToolServices): readonly PlusTool[] {
-  const areCustomServicesOn = () => customServices.isOn();
-  const searchesOnUserService = () => areCustomServicesOn() && customServices.hasSearchKey();
-  const transcribesOnUserService = () => areCustomServicesOn() && customServices.hasYoutubeKey();
+  const searchesOnUserService = () => customServices.isOn() && customServices.hasSearchKey();
+  const transcribesOnUserService = () => customServices.isOn() && customServices.hasYoutubeKey();
   return Object.freeze([
-    describedWhile(
-      areCustomServicesOn,
-      webSearchDescription("Copilot Plus or the configured Self-Host search provider"),
-      plusTool(
-        COPILOT_WEB_SEARCH_TOOL_NAME,
-        webSearchDescription("Copilot Plus"),
-        "query",
-        searchesOnUserService,
-        async (query) => {
-          // Custom services keep searches on the user's own provider in every agent, as in Copilot Chat.
-          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1191
-          if (searchesOnUserService()) {
-            return searchResult(await customServices.webSearch(query));
-          }
-          const { response } = await brevilabs.webSearch(query);
-          return searchResult({
-            content: response.choices[0]?.message.content ?? "",
-            citations: response.citations ?? [],
-          });
+    plusTool(
+      COPILOT_WEB_SEARCH_TOOL_NAME,
+      "Search the web for current information using Copilot Plus. Use when the user asks to search online, look something up on the internet, or needs up-to-date facts beyond the vault. Prefer reading the vault for anything about the user's own notes.",
+      "query",
+      searchesOnUserService,
+      async (query) => {
+        // Custom services keep searches on the user's own provider in every agent, as in Copilot Chat.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1191
+        if (searchesOnUserService()) {
+          return searchResult(await customServices.webSearch(query));
         }
-      )
+        const { response } = await brevilabs.webSearch(query);
+        return searchResult({
+          content: response.choices[0]?.message.content ?? "",
+          citations: response.citations ?? [],
+        });
+      }
     ),
-    describedWhile(
-      areCustomServicesOn,
-      `${WEB_FETCH_DESCRIPTION}
-
-Self-Host search providers do not provide a common full-page fetch contract. If this tool reports that custom services are on, never use an agent-native web fetch tool. Use ${COPILOT_WEB_SEARCH_TOOL_NAME} when search results can answer the request; otherwise tell the user that fetching the page is unavailable.`,
-      plusTool(
-        COPILOT_WEB_FETCH_TOOL_NAME,
-        WEB_FETCH_DESCRIPTION,
-        "url",
-        RUNS_ON_BREVILABS,
-        async (url) => {
-          // Custom-services providers have no common page-reading service, so a page address never leaves for Brevilabs.
-          // https://github.com/Brevilabs/obsidian-copilot-private/issues/1191
-          if (areCustomServicesOn()) return { text: PAGE_READING_REFUSED, isError: false };
-          return { text: (await brevilabs.url4llm(url)).response, isError: false };
-        }
-      )
+    plusTool(
+      COPILOT_WEB_FETCH_TOOL_NAME,
+      "Fetch and read the full contents of a specific web page (URL) as clean Markdown using Copilot Plus. Use when the user shares a link or asks you to open, read, or summarize a particular page — not for an open-ended web search. Requires an active Copilot Plus license; without it, use your own fetch tool instead.",
+      "url",
+      RUNS_ON_BREVILABS,
+      async (url) => {
+        // Custom-services providers have no common page-reading service, so a page address never leaves for Brevilabs.
+        // https://github.com/Brevilabs/obsidian-copilot-private/issues/1191
+        if (customServices.isOn()) return { text: PAGE_READING_REFUSED, isError: false };
+        return { text: (await brevilabs.url4llm(url)).response, isError: false };
+      }
     ),
     plusTool(
       YOUTUBE_TRANSCRIPT_TOOL_NAME,
