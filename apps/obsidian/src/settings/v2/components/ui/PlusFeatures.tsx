@@ -184,6 +184,7 @@ function PlusFeatureRow({ id, control }: PlusFeatureRowProps) {
       </div>
       {control?.kind === "switch" && (
         <SettingSwitch
+          aria-labelledby={titleId}
           checked={control.checked}
           disabled={control.disabled}
           onCheckedChange={control.onCheckedChange}
