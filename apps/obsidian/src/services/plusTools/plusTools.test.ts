@@ -230,13 +230,13 @@ describe("plusTools", () => {
       expect(services.brevilabs.url4llm).toHaveBeenCalledWith("https://obsidian.md/changelog");
     });
 
-    it(`refuses to read a page while custom services are on, with words the agent can pass to the user, and sends the address nowhere ${ISSUE}`, async () => {
+    it(`refuses to read a page while custom services are on, tells the agent to let the user know even when it answers from search results, and sends the address nowhere ${ISSUE}`, async () => {
       const { services, tool } = setup({ isOn: () => true });
 
       await expect(
         tool(COPILOT_WEB_FETCH_TOOL_NAME).call({ url: "https://obsidian.md/changelog" })
       ).resolves.toEqual({
-        text: "Reading a page isn't available while custom services are on. Don't use a native web-fetch tool; use copilot_web_search when search results are sufficient. Otherwise tell the user that reading pages isn't available while custom services are on, and that they can turn custom services off in Copilot's Self-Host settings.",
+        text: "Reading a page isn't available while custom services are on. Don't use a native web-fetch tool. Tell the user you couldn't read the page because custom services are on, and that they can turn custom services off in Copilot's Self-Host settings. If search results can answer the request, use copilot_web_search and say the answer comes from search results.",
         isError: false,
       });
       expect(services.brevilabs.url4llm).not.toHaveBeenCalled();

@@ -88,7 +88,9 @@ export interface PlusTool {
 const RELAY_FAILED_FALLBACK =
   "If you have your own equivalent built-in tool for this, use it to complete the request; otherwise tell the user it could not be completed.";
 
-const PAGE_READING_REFUSED = `Reading a page isn't available while custom services are on. Don't use a native web-fetch tool; use ${COPILOT_WEB_SEARCH_TOOL_NAME} when search results are sufficient. Otherwise tell the user that reading pages isn't available while custom services are on, and that they can turn custom services off in Copilot's Self-Host settings.`;
+// An agent that answered from search results left users unaware the page was never read, so the user is always told.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1191
+const PAGE_READING_REFUSED = `Reading a page isn't available while custom services are on. Don't use a native web-fetch tool. Tell the user you couldn't read the page because custom services are on, and that they can turn custom services off in Copilot's Self-Host settings. If search results can answer the request, use ${COPILOT_WEB_SEARCH_TOOL_NAME} and say the answer comes from search results.`;
 
 function plusTool(
   name: PlusToolName,
