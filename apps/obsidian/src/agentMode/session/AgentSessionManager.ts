@@ -289,6 +289,7 @@ export class AgentSessionManager {
       repliedThisRun?: boolean;
       lastReplyAtMs?: number;
       attentionEpoch?: number;
+      judgedText?: string;
     }
   >();
 
@@ -738,6 +739,7 @@ export class AgentSessionManager {
   private supersedeAttention(internalId: string): void {
     const state = this.getSessionState(internalId);
     state.attentionEpoch = (state.attentionEpoch ?? 0) + 1;
+    state.judgedText = undefined;
   }
 
   private clearAttention(session: AgentSession): void {
@@ -2681,6 +2683,16 @@ export class AgentSessionManager {
           ? this.summarizeReply(session)
           : undefined,
     });
+    // A backend can send a reply's closing question after its turn ends, so the verdict follows the text the chat shows.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1187
+    if (state?.judgedText !== undefined && session.getStatus() === "idle") {
+      const closingText = lastReplyClosingText(messages);
+      if (closingText !== state.judgedText) {
+        this.supersedeAttention(session.internalId);
+        state.judgedText = closingText;
+        void this.judgeAttention(session, closingText, state.attentionEpoch);
+      }
+    }
     // The note now points at the session that replaced its unresumable one, so the old entry would list the chat twice.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/902
     if (state?.replacedSessionId) {
@@ -2838,6 +2850,9 @@ export class AgentSessionManager {
     if (!state) return;
     this.stopAutoSave(state);
     state.attentionUnsub?.();
+    // A verdict still pending when its chat shuts down would land on the chat reopened in its place.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1187
+    this.supersedeAttention(internalId);
     this.sessionState.delete(internalId);
   }
 
@@ -2914,8 +2929,12 @@ export class AgentSessionManager {
     const judgedText =
       reply.kind === "reply" && !hasRunningTask(session)
         ? lastReplyClosingText(session.store.getDisplayMessages())
-        : "";
+        : undefined;
+    // A message queued during a turn is sent before its own reply starts, so each new reply supersedes the last verdict.
+    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1187
+    this.supersedeAttention(session.internalId);
     const attentionEpoch = state.attentionEpoch;
+    state.judgedText = judgedText;
     state.repliedThisRun = true;
     const replyFiles = this.takeUnlistedFileChanges(session);
     const record = async () => {
@@ -2933,7 +2952,7 @@ export class AgentSessionManager {
         replyFiles
       );
       this.markHistoryChanged();
-      void this.judgeAttention(session, judgedText, attentionEpoch);
+      void this.judgeAttention(session, judgedText ?? "", attentionEpoch);
       // Stop hands the chat back before its reply has read the changed files, so they are listed once that reply closes.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/1064
       await session.whenReplyClosed();

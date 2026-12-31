@@ -41,6 +41,17 @@ If your plugin does not need CSS, delete this file.
   padding-bottom: var(--size-4-2);
 }
 
+/* Obsidian's iPhone drawers run in their own web view and pad drawer views
+   clear of the keyboard and its native close button, so the cap above would
+   subtract the keyboard twice and collapse the chat.
+   https://github.com/Brevilabs/obsidian-copilot-private/issues/1189 */
+body.is-sidebar-web-view.has-native-chrome.is-phone:not(.is-android)
+  .workspace-drawer
+  .workspace-leaf-content[data-type="copilot-chat-view"]
+  .view-content {
+  max-height: none;
+}
+
 .copilot-openartifacts-modal {
   width: min(32rem, calc(100vw - 2rem));
   min-width: 0;

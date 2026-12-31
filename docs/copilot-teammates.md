@@ -37,7 +37,7 @@ Choose a teammate from the menu above the input on the Copilot Chat home and sen
 
 At the top of a chat, hover over the teammate's face to see its name and title, or click it to open its profile. To find earlier chats with that teammate, choose **All chats** on the home, then **Filter chats** and the teammate's name.
 
-To start new chats with a particular teammate, open the teammate menu, hover over the teammate, and choose **More actions** → **Set as default**. If the default teammate can't chat on this device, Copilot picks the first available teammate. When none is available, you can chat with Copilot.
+New chats start with Copilot until you choose a default teammate. To start new chats with a particular teammate, open the teammate menu, hover over the teammate, and choose **More actions** → **Set as default**. **Copilot** is always first in the menu: choose it to chat with Copilot, or choose **More actions** → **Set as default** on its row to start new chats with Copilot again. If the default teammate can't chat on this device, new chats start with Copilot.
 
 ## Pin a teammate
 

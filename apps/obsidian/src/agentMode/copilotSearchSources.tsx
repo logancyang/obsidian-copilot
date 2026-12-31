@@ -145,13 +145,14 @@ export async function createCopilotSearchHome(
   const { agentMode } = settings;
   const agents = teammates.getAgents();
   const teammateBySlug = new Map(agents.map((agent) => [agent.slug, agent]));
-  // A new chat from the window starts where the home starts its next one: with the default teammate, or the next that can run here, in the project of the last chat started.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1142
+  // A new chat from the window starts where the home starts its next one: with the default teammate when it can run here, else Copilot, in the project of the last chat started.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1188
+  const savedDefault = teammateBySlug.get(defaultTeammate(agentMode, agents) ?? "");
   const homeTeammate =
-    getCustomAgentsGate() === "full"
-      ? [teammateBySlug.get(defaultTeammate(agentMode, agents) ?? ""), ...agents].find(
-          (agent) => agent && !agentSetupProblem(settings, agent.model)
-        )
+    getCustomAgentsGate() === "full" &&
+    savedDefault &&
+    !agentSetupProblem(settings, savedDefault.model)
+      ? savedDefault
       : undefined;
   const homeProjectId = projects.find(({ id }) => id === agentMode.lastProject)?.id ?? GLOBAL_SCOPE;
   // On the home's empty chat the teammate and project above its input are already picked, so a new chat from the window starts with them.
