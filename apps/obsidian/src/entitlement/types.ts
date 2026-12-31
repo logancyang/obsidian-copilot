@@ -9,7 +9,6 @@ export type EntitlementFeature =
 
 export const PAID_ACTION_FEATURES = {
   ai_boost_attempt: "search_ai_boost",
-  ai_boost_enable: "search_ai_boost",
   teammate_create: "custom_agents",
   teammate_chat: "custom_agents",
   connector_activate: "connectors",

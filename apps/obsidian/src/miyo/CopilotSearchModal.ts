@@ -1,7 +1,7 @@
 import { FULL_BLEED_MODAL_CLASS } from "@/components/modals/ReactModal";
 import { authorizePaidAction } from "@/entitlement/paidActions";
 import { SearchBoostModal } from "@/miyo/SearchBoostModal";
-import { BOOST_KEY, canBoost, isBoostEnabled } from "@/miyo/searchBoost/access";
+import { isBoostEnabled } from "@/miyo/searchBoost/access";
 import { logError, logInfo } from "@/logger";
 import { MiyoRequestError } from "@/miyo/MiyoClient";
 import {
@@ -13,7 +13,7 @@ import {
   type CopilotSearchType,
 } from "@/miyo/ui/CopilotSearchDialog";
 import { renderCopilotSearchPreview } from "@/miyo/copilotSearchPreview";
-import { getSettings } from "@/settings/model";
+import { getSettings, subscribeToSettingsChange, updateSetting } from "@/settings/model";
 import { openCopilotSettings } from "@/settings/openSettings";
 import { EMPTY_MIYO_NOTE_MATCHES, type NoteMatch } from "@/miyo/searchNotesWithMiyo";
 import { formatCompactRelativeTime } from "@/utils/formatRelativeTime";
@@ -157,6 +157,7 @@ export class CopilotSearchModal extends Modal {
   private shown: ShownList;
   private scan?: AbortController;
   private checkingBoost = false;
+  private stopWatchingSettings: () => void = ignore;
 
   constructor(
     app: App,
@@ -180,6 +181,9 @@ export class CopilotSearchModal extends Modal {
 
   onOpen(): void {
     this.root = createPluginRoot(this.contentEl, this.app);
+    this.stopWatchingSettings = subscribeToSettingsChange((prev, next) => {
+      if (prev.aiBoostSearch !== next.aiBoostSearch) this.refreshNotes();
+    });
     if (this.query) void this.search(this.query);
     else this.render();
   }
@@ -192,6 +196,7 @@ export class CopilotSearchModal extends Modal {
     // A search still running when the dialog closes would otherwise land as the wanted query and start AI boost.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
     this.wantedQuery = "";
+    this.stopWatchingSettings();
     this.dropPendingWork();
     this.root?.unmount();
     this.root = null;
@@ -336,8 +341,8 @@ export class CopilotSearchModal extends Modal {
         query: this.query,
         onSetUpMiyo: this.noteSearch.booster ? undefined : (event) => this.openMiyoSettings(event),
         boost:
-          this.noteSearch.booster && this.searchesNotes && getSettings().aiBoostSearch
-            ? { enabled: isBoostEnabled(this.app), onClick: () => this.toggleBoost() }
+          this.noteSearch.booster && this.searchesNotes
+            ? { enabled: isBoostEnabled(), onClick: () => void this.toggleBoost() }
             : undefined,
         placeholder: this.home
           ? COPILOT_SEARCH_TYPE_PLACEHOLDERS[this.type]
@@ -361,40 +366,31 @@ export class CopilotSearchModal extends Modal {
     );
   }
 
-  private toggleBoost(): void {
-    if (isBoostEnabled(this.app)) return this.applyBoost(false);
-    // Consent saved before access lapsed must not return with access, so only the new dialog's confirmation turns boost on.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1143
-    this.app.saveLocalStorage(BOOST_KEY, false);
-    void this.checkBoost(false);
-  }
-
-  private async checkBoost(confirming: boolean): Promise<void> {
+  private async toggleBoost(): Promise<void> {
+    if (isBoostEnabled()) {
+      updateSetting("aiBoostSearch", false);
+      return;
+    }
     if (this.checkingBoost) return;
     this.checkingBoost = true;
     try {
-      const granted = await authorizePaidAction(
-        this.app,
-        confirming ? "ai_boost_enable" : "ai_boost_attempt"
-      );
-      const eligible = granted && canBoost();
-      if (confirming) {
-        if (eligible) this.applyBoost(true);
-      } else if (this.root && this.searchesNotes) {
-        new SearchBoostModal(this.app, eligible, () => void this.checkBoost(true)).open();
+      if (!(await authorizePaidAction(this.app, "ai_boost_attempt"))) {
+        if (this.root && this.searchesNotes) new SearchBoostModal(this.app).open();
+        return;
       }
+      // With the switch already on, this check can bring back a lapsed plan, which changes no setting to refresh the notes.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1143
+      if (getSettings().aiBoostSearch) this.refreshNotes();
+      else updateSetting("aiBoostSearch", true);
     } finally {
       this.checkingBoost = false;
     }
   }
 
-  private applyBoost(enabled: boolean): void {
-    this.app.saveLocalStorage(BOOST_KEY, enabled);
-    // Confirmed consent is kept when search closes or leaves notes during the license check; only the rerun search is skipped.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1143
+  private refreshNotes(): void {
+    this.shownQuery = null;
     if (!this.root || !this.searchesNotes) return;
     this.dropPendingWork();
-    this.shownQuery = null;
     void this.searchWantedQuery();
   }
 
@@ -522,7 +518,7 @@ export class CopilotSearchModal extends Modal {
     const miyoLatencyMs = Date.now() - startedAt;
     // When boost is enabled, moving rows under the user as scoring finishes makes it easy to open the wrong file.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/1111
-    if (!isBoostEnabled(this.app)) return matches;
+    if (!isBoostEnabled()) return matches;
     await this.untilQueryChanges(this.settled);
     if (query !== this.wantedQuery) return matches;
     // Every keystroke runs a search, and logging each one pushed other diagnostics out of the log that reports upload.
@@ -536,7 +532,7 @@ export class CopilotSearchModal extends Modal {
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/516
     if (
       !this.searchesNotes ||
-      !isBoostEnabled(this.app) ||
+      !isBoostEnabled() ||
       matches.length === 0 ||
       query.length < AI_BOOST_MIN_QUERY_LENGTH
     )
