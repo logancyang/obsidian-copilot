@@ -10,13 +10,15 @@ import { homeHeader } from "@/agentMode/ui/testing/homeTopRow";
 interface FrameStoryProps {
   draft: string | null;
   chat: boolean;
+  project?: { id: string; name: string };
 }
 
-function ComposerFixture({ draft }: { draft: string | null }) {
+function ComposerFixture({ draft, project }: Pick<FrameStoryProps, "draft" | "project">) {
   return (
     <div className="tw-flex tw-min-h-28 tw-flex-col tw-justify-between tw-rounded-md tw-border tw-border-solid tw-border-border tw-bg-primary tw-p-3 tw-text-ui-small">
       <div className={draft ? "tw-text-normal" : "tw-truncate tw-text-muted"}>
-        {draft ?? "Ask anything • @ to add context • / for commands"}
+        {draft ??
+          `Ask anything${project ? ` in ${project.name}` : ""} • @ to add context • / for commands`}
       </div>
       <div className="tw-truncate tw-text-muted">Default (recommended) · high</div>
     </div>
@@ -37,7 +39,7 @@ function ChatFixture() {
   );
 }
 
-function FrameStory({ draft, chat }: FrameStoryProps) {
+function FrameStory({ draft, chat, project }: FrameStoryProps) {
   return (
     <TooltipProvider>
       <div className="tw-size-full">
@@ -64,8 +66,9 @@ function FrameStory({ draft, chat }: FrameStoryProps) {
             <LandingFixture>
               <CopilotHomeLayout
                 centered
-                who={<ProjectButtonFixture />}
-                input={<ComposerFixture draft={draft} />}
+                project={project}
+                who={<ProjectButtonFixture name={project?.name} />}
+                input={<ComposerFixture draft={draft} project={project} />}
                 below={null}
               />
             </LandingFixture>
@@ -93,6 +96,10 @@ export const NewUserHome: Story = {};
 
 export const HomeWithDraft: Story = {
   args: { draft: "Plan the launch checklist from my meeting notes" },
+};
+
+export const ProjectHome: Story = {
+  args: { project: { id: "kitchen", name: "Kitchen renovation" } },
 };
 
 export const ChatOnNewHome: Story = {
