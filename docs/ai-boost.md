@@ -39,10 +39,7 @@ To hide AI boost from Copilot search, open **Settings → Copilot → Plus** and
 
 ## If AI boost isn't working
 
-Check the **AI boost search** row under **Settings → Copilot → Plus**:
-
-- **Needs Miyo, which isn't set up.** Click **Set up Miyo**.
-- **Off on this device until you say yes in Copilot search.** Click **Open Copilot search**, then **Turn on AI boost**.
+Without Miyo, the **AI boost search** row under **Settings → Copilot → Plus** says **Needs Miyo, which isn't set up.** Click **Set up Miyo**.
 
 ## AI boost search privacy
 
