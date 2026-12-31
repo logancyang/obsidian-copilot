@@ -165,7 +165,7 @@ function PlusFeatureRow({ id, control }: PlusFeatureRowProps) {
           control ? "tw-w-full sm:tw-w-[340px]" : "tw-flex-1"
         )}
       >
-        <div id={titleId} className="tw-text-sm tw-font-medium tw-leading-none">
+        <div id={titleId} className="tw-text-sm tw-font-medium tw-leading-4">
           {title}
         </div>
         <div className="tw-text-xs tw-text-muted">
@@ -199,7 +199,7 @@ function PlusFeatureRow({ id, control }: PlusFeatureRowProps) {
           onClick={control.onClick}
         >
           {control.label}
-          <ChevronRight className="tw-size-4" />
+          <ChevronRight className="tw-size-3.5" />
         </Button>
       )}
     </div>
