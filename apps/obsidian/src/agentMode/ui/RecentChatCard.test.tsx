@@ -740,20 +740,34 @@ describe("RecentChatCard", () => {
       }
     );
 
-    it("names a chat Copilot's AI flagged with a hover tooltip on its status icon, which stays beside the hover buttons, while a chat waiting on a request keeps its plain status (https://github.com/Brevilabs/obsidian-copilot-private/issues/1187)", () => {
-      const { rerender } = renderCard({ status: "waiting", waitingDecidedByAi: true });
+    it("names a chat Copilot flagged with a hover tooltip on its status icon, which stays beside the hover buttons, while a chat waiting on a request keeps its plain status (https://github.com/Brevilabs/obsidian-copilot-private/issues/1187)", () => {
+      const { rerender } = renderCard({ status: "waiting", waitingDetectedByAi: true });
 
-      const icon = screen.getByRole("img", { name: "Copilot's AI decided this chat needs you" });
+      const icon = screen.getByRole("img", { name: "Copilot detects this chat needs you" });
       expect(icon.getAttribute("title")).toBeNull();
       expect(screen.queryByText("Waiting for you")).toBeNull();
       expect(headerLine().lastElementChild!.className).not.toContain("group-hover:tw-hidden");
 
-      rerender({ status: "waiting", waitingDecidedByAi: false });
-      expect(
-        screen.queryByRole("img", { name: "Copilot's AI decided this chat needs you" })
-      ).toBeNull();
+      rerender({ status: "waiting", waitingDetectedByAi: false });
+      expect(screen.queryByRole("img", { name: "Copilot detects this chat needs you" })).toBeNull();
       expect(screen.getByText("Waiting for you")).toBeTruthy();
       expect(headerLine().lastElementChild!.className).toContain("group-hover:tw-hidden");
+    });
+
+    it("links the flag's popover to the AI chat status guide, and neither clicking the guide nor right-clicking the popover acts on the chat (https://github.com/Brevilabs/obsidian-copilot-private/issues/1187)", async () => {
+      const { onOpen } = renderCard({ status: "waiting", waitingDetectedByAi: true });
+
+      fireEvent.pointerMove(
+        screen.getByRole("img", { name: "Copilot detects this chat needs you" }),
+        { pointerType: "mouse" }
+      );
+      const guide = await screen.findByRole("link", { name: "How it works ↗" });
+      expect(guide.getAttribute("href")).toBe("https://docs.obsidiancopilot.com/ai-chat-status/");
+
+      fireEvent.click(guide);
+      fireEvent.contextMenu(guide);
+      expect(onOpen).not.toHaveBeenCalled();
+      expect(screen.queryByRole("menu")).toBeNull();
     });
 
     it("shows the time instead of a status icon and dims the title and reply on a read card, while the title keeps its weight (https://github.com/Brevilabs/obsidian-copilot-private/issues/1060)", () => {

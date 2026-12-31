@@ -205,7 +205,7 @@ export const WaitingOnYouAfterReading: StoryObj<RecentChatCardProps> = {
     onMarkRead: undefined,
     onMarkDone: () => {},
     status: "waiting",
-    waitingDecidedByAi: true,
+    waitingDetectedByAi: true,
     item: chat({
       title: "Launch budget",
       attention: "waiting",
