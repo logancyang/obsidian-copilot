@@ -14,7 +14,7 @@ The Plus tab in Copilot settings: the license card, then every Copilot Plus feat
 - plus-tab-mobile: on mobile, the tools section says "Agent tools are available on desktop." in place of its rows.
 - plus-tab-basic-link: on `Basic`, an active license card offers `See your Plus features` and the free card `See everything Plus adds`. Both open the Plus tab.
 - plus-update-dialog: once after updating, on the Copilot home, a user with an active license whose saved settings came from a version with the built-in web skills sees "Your Plus tools now work in every agent" and "Premium web search, YouTube and X are no longer skills. Their settings have moved to the Plus tab." It lists `Premium web search`, `YouTube` and `X`, each with "Now on", "On" or "Off, as you set it", with `Got it` and `Change them in Plus settings`, which opens the Plus tab. With an inactive key it waits until the license is active again. With no key, it is dropped once the Copilot home shows, so entering a key later opens only the welcome dialog. Fresh installs never see it.
-- plus-welcome: after `Apply` with a valid key, "Welcome to Copilot Plus" lists what the plan includes: premium models, Copilot Teammates and Connectors when the plan has them, premium web search, YouTube, X and OpenArtifacts in every agent, AI boost search when the plan has it, and flagged chats. It says "Everything is on. Each one has its own switch on the Plus tab."; from `Basic`, `the Plus tab` opens it. It then asks whether to use Copilot Plus Flash as the default model, with `Apply later` and `Apply now`.
+- plus-welcome: after `Apply` with a valid key, "Welcome to Copilot Plus" always lists the same five items, whatever the key includes: premium models, Copilot Teammates, Connectors, premium web search, YouTube, X and OpenArtifacts in every agent, and AI boost search with flagged chats. It says "Everything is on. Each one has its own switch on the Plus tab."; from `Basic`, `the Plus tab` opens it, and from the Plus tab the line ends "on this tab". It then asks "Use Copilot Plus Flash as your default model?" with "New chats start with it. You can pick another model in any chat.", `Apply later` and `Apply now`.
 
 ## How to get to it
 
@@ -38,7 +38,7 @@ The Plus tab in Copilot settings: the license card, then every Copilot Plus feat
 - Boost notes: without Miyo, the `AI boost search` row says "Needs Miyo, which isn't set up."; `Set up Miyo` opens the Miyo tab.
 - Basic link: on `Basic`, choose `See your Plus features`. The Plus tab opens.
 - Update dialog: in a vault whose saved settings come from a version with the built-in web skills, with one of them turned off for every agent, update Copilot with a Plus license. The dialog lists that tool as "Off, as you set it" and `Premium web search` as "Now on". Reload: it does not show again. In the same kind of vault with no key, open the Copilot home, then enter a key: only the welcome dialog shows.
-- Welcome: on a free vault, enter a valid key and choose `Apply`. The welcome dialog lists the plan's features and asks about Copilot Plus Flash.
+- Welcome: on a free vault, enter a valid key on `Basic` and choose `Apply`. The welcome dialog lists all five items and asks about Copilot Plus Flash. Choose `the Plus tab`: the dialog closes and the Plus tab opens.
 
 ## Gotchas
 

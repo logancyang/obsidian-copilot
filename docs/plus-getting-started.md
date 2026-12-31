@@ -14,7 +14,7 @@ In a few minutes you'll be asking Copilot about your notes with **Copilot Plus F
 
 ![The Copilot license field and Apply button on the Basic tab](https://images.brevilabs.com/newsletters/copilot-docs/plus-getting-started/enter-license-121d9d1d.png)
 
-3. The welcome dialog lists what your plan includes. Click **Apply now** to make Copilot Plus Flash your default model.
+3. In **Welcome to Copilot Plus**, click **Apply now** to make Copilot Plus Flash your default model.
 
 ![The Welcome to Copilot dialog offering copilot-plus-flash as the default model](https://images.brevilabs.com/newsletters/copilot-docs/plus-getting-started/apply-plus-flash-68a56cf2.png)
 
