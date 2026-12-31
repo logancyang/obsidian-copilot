@@ -4,6 +4,8 @@ An agent often ends its reply with a question, then can't continue until you ans
 
 AI chat status spots these chats. Copilot marks them with a sparkles icon and keeps them with the chats that need you, even after you've read the reply. It requires Plus and is on by default.
 
+![A chat marked with the sparkles icon, whose last reply asks whether to email Priya the new numbers](https://images.brevilabs.com/newsletters/copilot-docs/ai-chat-status/marked-chat-a5ce3875.png)
+
 ## Why Copilot marked a chat
 
 When an agent finishes, Copilot reads the end of its reply and marks the chat if the agent is waiting for you to:
