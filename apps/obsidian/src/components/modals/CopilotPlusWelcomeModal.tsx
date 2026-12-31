@@ -25,7 +25,10 @@ const PLAN_ITEMS: readonly PlanItem[] = Object.freeze([
     name: "Premium web search, YouTube, X and OpenArtifacts",
     detail: ", in every agent, Codex included",
   },
-  { name: "AI boost search", detail: ", and chats flagged when they wait on you" },
+  {
+    name: "AI boost search and AI chat status",
+    detail: ", to find the right notes and the chats that need you",
+  },
 ]);
 
 export function CopilotPlusWelcomeModalContent({

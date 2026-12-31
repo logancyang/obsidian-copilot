@@ -14,7 +14,7 @@ const EVERY_PLAN_ITEM = [
   "Copilot Teammates, an AI team that takes on tasks with you",
   "Connectors, to Notion, Linear, Jira and 30+ more apps",
   "Premium web search, YouTube, X and OpenArtifacts, in every agent, Codex included",
-  "AI boost search, and chats flagged when they wait on you",
+  "AI boost search and AI chat status, to find the right notes and the chats that need you",
 ];
 
 function renderContent(overrides: Partial<CopilotPlusWelcomeModalContentProps> = {}) {
