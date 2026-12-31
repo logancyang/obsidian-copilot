@@ -131,11 +131,7 @@ export interface PlusFeaturesProps {
   controls: Readonly<Record<PlusFeatureId, PlusFeatureControl>>;
 }
 
-const PLANS_URL = createProductUrl(
-  PRODUCT_URLS.COPILOT_PRICING,
-  "plus_settings",
-  "plus_tab_footer"
-);
+const PLANS_URL = createProductUrl(PRODUCT_URLS.COPILOT_PRICING, "plus_settings");
 
 interface PlusFeatureRowProps {
   id: PlusFeatureId;

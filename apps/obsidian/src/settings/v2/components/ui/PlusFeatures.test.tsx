@@ -183,7 +183,6 @@ describe("PlusFeatures", () => {
         );
         expect(plans.origin + plans.pathname).toBe("https://www.obsidiancopilot.com/pricing");
         expect(plans.searchParams.get("utm_medium")).toBe("plus_settings");
-        expect(plans.searchParams.get("utm_content")).toBe("plus_tab_footer");
       }
     );
 
