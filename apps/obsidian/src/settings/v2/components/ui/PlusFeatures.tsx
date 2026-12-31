@@ -126,7 +126,7 @@ export type PlusFeatureControl =
 
 export interface PlusFeatureNote {
   text: string;
-  action?: { label: string; onClick: () => void };
+  action: { label: string; onClick: () => void };
 }
 
 export interface CustomServices {
@@ -162,11 +162,7 @@ export function customServicesLine(searchProvider: string | null, supadata: bool
   return `Custom services are on${keys.length > 0 ? `: ${keys.join(" and ")}` : ""}. Reading a page isn't available with custom services, and ${listJoin(viaBrevilabs)} still ${viaBrevilabs.length > 1 ? "go" : "goes"} through Brevilabs.`;
 }
 
-const PLANS_URL = createProductUrl(
-  PRODUCT_URLS.COPILOT_PRICING,
-  "plus_settings",
-  "plus_tab_footer"
-);
+const PLANS_URL = createProductUrl(PRODUCT_URLS.COPILOT_PRICING, "plus_settings");
 
 interface PlusFeatureRowProps {
   id: PlusFeatureId;
@@ -201,7 +197,7 @@ function PlusFeatureRow({ id, control, note }: PlusFeatureRowProps) {
           control ? "tw-w-full sm:tw-w-[340px]" : "tw-flex-1"
         )}
       >
-        <div id={titleId} className="tw-text-sm tw-font-medium tw-leading-none">
+        <div id={titleId} className="tw-text-sm tw-font-medium tw-leading-4">
           {title}
         </div>
         <div className="tw-text-xs tw-text-muted">
@@ -219,23 +215,19 @@ function PlusFeatureRow({ id, control, note }: PlusFeatureRowProps) {
         </div>
         {note && (
           <div className="tw-text-xs tw-text-muted">
-            {note.text}
-            {note.action && (
-              <>
-                {" "}
-                <TextButton
-                  className="tw-relative tw-z-[1] tw-inline tw-text-xs tw-no-underline"
-                  onClick={note.action.onClick}
-                >
-                  {note.action.label}
-                </TextButton>
-              </>
-            )}
+            {note.text}{" "}
+            <TextButton
+              className="tw-relative tw-z-[1] tw-inline tw-text-xs tw-no-underline"
+              onClick={note.action.onClick}
+            >
+              {note.action.label}
+            </TextButton>
           </div>
         )}
       </div>
       {control?.kind === "switch" && (
         <SettingSwitch
+          aria-labelledby={titleId}
           checked={control.checked}
           disabled={control.disabled}
           onCheckedChange={control.onCheckedChange}
@@ -250,7 +242,7 @@ function PlusFeatureRow({ id, control, note }: PlusFeatureRowProps) {
           onClick={control.onClick}
         >
           {control.label}
-          <ChevronRight className="tw-size-4" />
+          <ChevronRight className="tw-size-3.5" />
         </Button>
       )}
     </div>
