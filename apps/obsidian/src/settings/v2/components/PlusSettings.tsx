@@ -1,11 +1,11 @@
 import { createProductUrl, PRODUCT_URLS } from "@/lib/productLinks";
 import { CopilotPlusWelcomeModal } from "@/components/modals/CopilotPlusWelcomeModal";
 import { useApp } from "@/context";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/password-input";
 import { checkIsPaidUser, navigateToPlusPage, useIsPaidUser, useLicenseState } from "@/plusUtils";
 import { updateSetting, useSettingsValue } from "@/settings/model";
+import { PlusLicenseCard } from "@/settings/v2/components/ui/PlusLicenseCard";
 import { PlusUpsell } from "@/settings/v2/components/ui/PlusUpsell";
 import { ExternalLink, Loader2 } from "lucide-react";
 import React, { useState } from "react";
@@ -73,42 +73,16 @@ export function PlusSettings() {
   }
 
   return (
-    <section className="tw-flex tw-flex-col tw-gap-4 tw-rounded-xl tw-border tw-border-solid tw-border-border tw-p-4 tw-shadow-sm tw-bg-interactive-accent/10">
-      <div className="tw-flex tw-items-center tw-justify-between tw-gap-2 tw-text-lg tw-font-semibold">
-        <span>Copilot license</span>
-        {!isChecking && (
-          <Badge className="tw-rounded-full tw-bg-success tw-capitalize tw-text-success">
-            {license.plan === LIFETIME_PLAN ? "Lifetime" : (license.plan ?? "Active")}
-          </Badge>
-        )}
-      </div>
-      <div className="tw-flex tw-flex-col tw-gap-2 tw-text-sm tw-text-muted">
-        <div>
-          <a
-            href={createProductUrl(PRODUCT_URLS.COPILOT_PRICING, "settings")}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="tw-font-semibold tw-text-accent"
-          >
-            Copilot paid plans
-          </a>{" "}
-          add <strong className="tw-font-semibold tw-text-normal">premium chat models</strong> and{" "}
-          <strong className="tw-font-semibold tw-text-normal">advanced web search</strong> to your
-          Copilot agentic experience. Pair it with{" "}
-          <a
-            href={createProductUrl(PRODUCT_URLS.MIYO, "license_settings")}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="tw-font-semibold tw-text-accent"
-          >
-            Miyo
-          </a>{" "}
-          and turn your vault into a centralized workspace for all your AI tools across devices.
-        </div>
-      </div>
-
-      {keyField}
-
+    <PlusLicenseCard
+      planLabel={
+        isChecking
+          ? undefined
+          : license.plan === LIFETIME_PLAN
+            ? "Lifetime"
+            : (license.plan ?? "Active")
+      }
+      keyField={keyField}
+    >
       {isPaidUser && usageData && (
         <div className="tw-flex tw-items-center tw-justify-between tw-gap-4 tw-border-t tw-border-border tw-pt-4 tw-text-sm">
           <div className="tw-flex tw-items-center tw-gap-3 tw-text-muted">
@@ -142,6 +116,6 @@ export function PlusSettings() {
           </Button>
         </div>
       )}
-    </section>
+    </PlusLicenseCard>
   );
 }

@@ -1,0 +1,52 @@
+import { Badge } from "@/components/ui/badge";
+import { createProductUrl, PRODUCT_URLS } from "@/lib/productLinks";
+import React from "react";
+
+export interface PlusLicenseCardProps {
+  planLabel?: string;
+  keyField: React.ReactNode;
+  children?: React.ReactNode;
+}
+
+export function PlusLicenseCard({ planLabel, keyField, children }: PlusLicenseCardProps) {
+  return (
+    <section className="tw-flex tw-flex-col tw-gap-4 tw-rounded-xl tw-border tw-border-solid tw-border-border tw-p-4 tw-shadow-sm tw-bg-interactive-accent/10">
+      <div className="tw-flex tw-items-center tw-justify-between tw-gap-2 tw-text-lg tw-font-semibold">
+        <span>Copilot license</span>
+        {planLabel && (
+          <Badge className="tw-rounded-full tw-bg-success tw-capitalize tw-text-success">
+            {planLabel}
+          </Badge>
+        )}
+      </div>
+      <div className="tw-flex tw-flex-col tw-gap-2 tw-text-sm tw-text-muted">
+        <div>
+          <a
+            href={createProductUrl(PRODUCT_URLS.COPILOT_PRICING, "settings")}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="tw-font-semibold tw-text-accent"
+          >
+            Copilot paid plans
+          </a>{" "}
+          add <strong className="tw-font-semibold tw-text-normal">premium chat models</strong> and{" "}
+          <strong className="tw-font-semibold tw-text-normal">advanced web search</strong> to your
+          Copilot agentic experience. Pair it with{" "}
+          <a
+            href={createProductUrl(PRODUCT_URLS.MIYO, "license_settings")}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="tw-font-semibold tw-text-accent"
+          >
+            Miyo
+          </a>{" "}
+          and turn your vault into a centralized workspace for all your AI tools across devices.
+        </div>
+      </div>
+
+      {keyField}
+
+      {children}
+    </section>
+  );
+}
