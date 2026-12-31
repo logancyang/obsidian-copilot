@@ -2,7 +2,6 @@ import { usePlugin } from "@/contexts/PluginContext";
 import { useTab } from "@/contexts/TabContext";
 import { hasSelfHostSearchKey } from "@/LLMProviders/selfHostServices";
 import { shouldUseMiyo } from "@/miyo/miyoRuntimePolicy";
-import { BOOST_KEY } from "@/miyo/searchBoost/access";
 import {
   useIsEntitlementVerificationPending,
   useIsSelfHostModeValid,
@@ -37,8 +36,6 @@ export const PlusTab: React.FC = () => {
   const license = useLicenseState().status;
   const pending = useIsEntitlementVerificationPending();
   const customServicesOn = useIsSelfHostModeValid();
-  const closeSettings = () =>
-    (plugin.app as unknown as { setting: { close: () => void } }).setting.close();
 
   const toggle = (setting: PlusSwitchSetting): PlusFeatureControl => ({
     kind: "switch",
@@ -54,26 +51,15 @@ export const PlusTab: React.FC = () => {
   });
   const { openNewTeammate } = plugin;
 
-  // The Plus switch only allows AI boost; it still needs Miyo and each device's own yes, so the row says which is missing.
+  // The Plus switch only allows AI boost; it still needs Miyo, so the row says when Miyo is missing.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1194
-  let boostNote: PlusFeatureNote | undefined;
-  if (settings.aiBoostSearch && !shouldUseMiyo(settings)) {
-    boostNote = {
-      text: "Needs Miyo, which isn't set up.",
-      action: { label: "Set up Miyo", onClick: () => setSelectedTab("miyo") },
-    };
-  } else if (settings.aiBoostSearch && plugin.app.loadLocalStorage(BOOST_KEY) !== true) {
-    boostNote = {
-      text: "Off on this device until you say yes in Copilot search.",
-      action: {
-        label: "Open Copilot search",
-        onClick: () => {
-          closeSettings();
-          void plugin.openCopilotSearch("notes");
-        },
-      },
-    };
-  }
+  const boostNote: PlusFeatureNote | undefined =
+    settings.aiBoostSearch && !shouldUseMiyo(settings)
+      ? {
+          text: "Needs Miyo, which isn't set up.",
+          action: { label: "Set up Miyo", onClick: () => setSelectedTab("miyo") },
+        }
+      : undefined;
 
   return (
     <PlusFeatures
@@ -91,7 +77,7 @@ export const PlusTab: React.FC = () => {
         copilotTeammates: action(
           "Create a teammate",
           () => {
-            closeSettings();
+            (plugin.app as unknown as { setting: { close: () => void } }).setting.close();
             void openNewTeammate?.();
           },
           // Teammates load only with desktop agent chats; elsewhere the button would close settings and open nothing.

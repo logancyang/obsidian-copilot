@@ -126,7 +126,7 @@ export type PlusFeatureControl =
 
 export interface PlusFeatureNote {
   text: string;
-  action?: { label: string; onClick: () => void };
+  action: { label: string; onClick: () => void };
 }
 
 export interface CustomServices {
@@ -215,18 +215,13 @@ function PlusFeatureRow({ id, control, note }: PlusFeatureRowProps) {
         </div>
         {note && (
           <div className="tw-text-xs tw-text-muted">
-            {note.text}
-            {note.action && (
-              <>
-                {" "}
-                <TextButton
-                  className="tw-relative tw-z-[1] tw-inline tw-text-xs tw-no-underline"
-                  onClick={note.action.onClick}
-                >
-                  {note.action.label}
-                </TextButton>
-              </>
-            )}
+            {note.text}{" "}
+            <TextButton
+              className="tw-relative tw-z-[1] tw-inline tw-text-xs tw-no-underline"
+              onClick={note.action.onClick}
+            >
+              {note.action.label}
+            </TextButton>
           </div>
         )}
       </div>

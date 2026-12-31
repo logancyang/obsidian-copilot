@@ -8,19 +8,13 @@ const ISSUE_1194 = "https://github.com/Brevilabs/obsidian-copilot-private/issues
 
 const closeSettings = jest.fn<void, []>();
 const openNewTeammate = jest.fn<Promise<void>, []>().mockResolvedValue(undefined);
-const openCopilotSearch = jest.fn<Promise<void>, unknown[]>().mockResolvedValue(undefined);
-let mockBoostConsent: unknown = null;
-const mockApp = {
-  setting: { close: () => closeSettings() },
-  loadLocalStorage: (key: string) => (key === "copilot-search-ai-boost" ? mockBoostConsent : null),
-};
+const mockApp = { setting: { close: () => closeSettings() } };
 let mockCanOpenNewTeammate = true;
 jest.mock("@/contexts/PluginContext", () => ({
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real hook
   usePlugin: () => ({
     app: mockApp,
     openNewTeammate: mockCanOpenNewTeammate ? () => openNewTeammate() : undefined,
-    openCopilotSearch: (...a: unknown[]) => openCopilotSearch(...a),
   }),
 }));
 
@@ -76,7 +70,6 @@ describe("PlusTab", () => {
     mockPending = false;
     mockDesktop = true;
     mockCanOpenNewTeammate = true;
-    mockBoostConsent = true;
     mockCustomServicesOn = false;
     setSettings({ ...DEFAULT_SETTINGS, enableMiyo: true });
   });
@@ -186,25 +179,11 @@ describe("PlusTab", () => {
       expect(screen.getByRole("status").textContent).toBe("miyo");
     });
 
-    it(`says AI boost search is off on this device until it says yes, with a link to Copilot search (${ISSUE_1194})`, () => {
-      mockBoostConsent = null;
-      renderTab();
-
-      const row = rowOf("AI boost search");
-      expect(
-        within(row).getByText("Off on this device until you say yes in Copilot search.")
-      ).not.toBeNull();
-      fireEvent.click(within(row).getByRole("button", { name: "Open Copilot search" }));
-      expect(closeSettings).toHaveBeenCalledTimes(1);
-      expect(openCopilotSearch).toHaveBeenCalledWith("notes");
-    });
-
-    it("adds no AI boost note once Miyo is set up and this device said yes, or while the switch is off", () => {
+    it(`adds no AI boost note once Miyo is set up, before this device has said yes, or while the switch is off (${ISSUE_1194})`, () => {
       const { unmount } = renderTab();
       expect(within(rowOf("AI boost search")).queryByRole("button")).toBeNull();
       unmount();
 
-      mockBoostConsent = null;
       setSettings({ ...DEFAULT_SETTINGS, enableMiyo: false, aiBoostSearch: false });
       renderTab();
       expect(within(rowOf("AI boost search")).queryByRole("button")).toBeNull();
