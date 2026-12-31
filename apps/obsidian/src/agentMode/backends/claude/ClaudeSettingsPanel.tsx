@@ -2,7 +2,7 @@ import { EnvOverridesSetting } from "@/agentMode/backends/shared/EnvOverridesSet
 import { ClaudeAutoMemorySetting } from "@/agentMode/backends/claude/ui/ClaudeAutoMemorySetting";
 import { ClaudeAutoModePermissionSetting } from "@/agentMode/backends/claude/ui/ClaudeAutoModePermissionSetting";
 import { SettingItem } from "@/components/ui/setting-item";
-import type { App, PluginManifest } from "obsidian";
+import type { App } from "obsidian";
 import { useSettingsValue } from "@/settings/model";
 import { openWithSystemDefault } from "@/utils/openWithSystemDefault";
 import { getVaultBase } from "@/utils/vaultPath";
@@ -15,7 +15,6 @@ import {
 
 interface Props {
   app: App;
-  manifest: PluginManifest;
 }
 
 export const ClaudeSettingsPanel: React.FC<Props> = ({ app }) => {

@@ -174,21 +174,6 @@ describe("model", () => {
       );
     });
 
-    it("keeps the teammate of the last chat started and drops a value that is not a name (https://github.com/Brevilabs/obsidian-copilot-private/issues/588)", () => {
-      const base = { byok: {}, activeBackend: "opencode", backends: {} };
-      const kept = sanitizeSettings({
-        ...DEFAULT_SETTINGS,
-        agentMode: { ...base, lastTeammate: "coco" },
-      } as unknown as CopilotSettings);
-      const dropped = sanitizeSettings({
-        ...DEFAULT_SETTINGS,
-        agentMode: { ...base, lastTeammate: 7 },
-      } as unknown as CopilotSettings);
-
-      expect(kept.agentMode.lastTeammate).toBe("coco");
-      expect(dropped.agentMode).not.toHaveProperty("lastTeammate");
-    });
-
     it("keeps the project of the last chat started from the Copilot home and drops a value that is not a project id (https://github.com/Brevilabs/obsidian-copilot-private/issues/1137)", () => {
       const base = { byok: {}, activeBackend: "opencode", backends: {} };
       const kept = sanitizeSettings({
@@ -212,7 +197,7 @@ describe("model", () => {
       } as unknown as CopilotSettings);
       const before = sanitizeSettings({
         ...DEFAULT_SETTINGS,
-        agentMode: { ...base, lastTeammate: "coco" },
+        agentMode: base,
       } as unknown as CopilotSettings);
       const dropped = sanitizeSettings({
         ...DEFAULT_SETTINGS,
