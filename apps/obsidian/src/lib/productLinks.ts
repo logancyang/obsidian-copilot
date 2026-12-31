@@ -32,14 +32,9 @@ export type ProductUtmMedium =
   | "openartifacts_access"
   | "plus_settings";
 
-export function createProductUrl(
-  destination: ProductUrl,
-  medium: ProductUtmMedium,
-  content?: string
-): string {
+export function createProductUrl(destination: ProductUrl, medium: ProductUtmMedium): string {
   const url = new URL(destination);
   url.searchParams.set("utm_source", "obsidian_copilot");
   url.searchParams.set("utm_medium", medium);
-  if (content) url.searchParams.set("utm_content", content);
   return url.toString();
 }
