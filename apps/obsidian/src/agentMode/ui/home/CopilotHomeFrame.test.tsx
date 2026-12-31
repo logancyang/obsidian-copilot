@@ -3,10 +3,11 @@ import {
   CopilotHomeGreeting,
   CopilotHomeLayout,
 } from "@/agentMode/ui/home/CopilotHomeFrame";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
+const ISSUE_1198 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1198";
 
 describe("CopilotHomeFrame", () => {
   describe("CopilotHomeFrame()", () => {
@@ -57,6 +58,14 @@ describe("CopilotHomeFrame", () => {
         expect(greeting.classList.contains(name)).toBe(true);
       }
       expect(greeting.classList.contains("tw-text-center")).toBe(false);
+    });
+
+    it(`names the picked project in the question, cut off on one line when long with the whole question on hover (${ISSUE_1198})`, () => {
+      render(<CopilotHomeGreeting projectName="Fall launch" />);
+
+      const greeting = screen.getByText("What's next for Fall launch?");
+      expect(greeting.className).toContain("tw-truncate");
+      expect(greeting.title).toBe("What's next for Fall launch?");
     });
   });
 
@@ -130,6 +139,164 @@ describe("CopilotHomeFrame", () => {
       expect(column.nextElementSibling).toBeNull();
       expect(column.className).toEqual(expect.stringContaining("tw-flex-1"));
       expect(column.className).toEqual(expect.stringContaining("tw-min-h-0"));
+    });
+
+    describe("when the picked project changes", () => {
+      const FALL_LAUNCH = { id: "fall", name: "Fall launch" };
+      const KITCHEN = { id: "kitchen", name: "Kitchen" };
+      const originalAnimate = Element.prototype.animate;
+      let started: {
+        element: Element;
+        keyframes: Keyframe[];
+        cancel: jest.Mock;
+        finish: () => void;
+      }[];
+      let columnTop: number;
+
+      const home = (
+        project: typeof FALL_LAUNCH | undefined,
+        chats: string,
+        centered = true
+      ): React.ReactElement => (
+        <CopilotHomeLayout
+          centered={centered}
+          project={project}
+          input={<input aria-label="Message" />}
+          below={<div>{chats}</div>}
+        />
+      );
+      const column = () => screen.getByLabelText("Message").parentElement!.parentElement!;
+      const moves = () => started.filter(({ keyframes }) => "transform" in keyframes[0]);
+      const fadesIn = () =>
+        started.filter(({ keyframes }) => keyframes.length === 2 && keyframes[1].opacity === 1);
+      const fadesOut = () => started.filter(({ keyframes }) => keyframes.length === 1);
+
+      beforeEach(() => {
+        started = [];
+        columnTop = 300;
+        Element.prototype.animate = function (keyframes) {
+          let finish = () => {};
+          const finished = new Promise<void>((resolve) => (finish = resolve));
+          const cancel = jest.fn();
+          started.push({ element: this, keyframes: keyframes as Keyframe[], cancel, finish });
+          return { cancel, finished } as unknown as Animation;
+        };
+        jest.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+          this: Element
+        ) {
+          const taller = this.textContent?.includes("Launch plan");
+          return { top: taller ? columnTop - 100 : columnTop } as DOMRect;
+        });
+      });
+      afterEach(() => {
+        Element.prototype.animate = originalAnimate;
+        jest.restoreAllMocks();
+      });
+
+      it(`glides the column from where it was to its new place, instead of jumping there (${ISSUE_1198})`, () => {
+        const { rerender } = render(home(undefined, "Reading list"));
+
+        rerender(home(FALL_LAUNCH, "Launch plan"));
+
+        expect(moves()).toHaveLength(1);
+        expect(moves()[0].element).toBe(column());
+        expect(moves()[0].keyframes).toEqual([
+          { transform: "translateY(100px)" },
+          { transform: "translateY(0)" },
+        ]);
+      });
+
+      it(`fades the old greeting and chats out where they were, out of reach of the keyboard and screen readers, then removes them, and fades the new ones in (${ISSUE_1198})`, async () => {
+        const { rerender } = render(home(undefined, "Reading list"));
+
+        rerender(home(FALL_LAUNCH, "Launch plan"));
+
+        expect(fadesOut().map(({ element }) => element.textContent)).toEqual([
+          "What can I do for you?",
+          "Reading list",
+        ]);
+        for (const { element } of fadesOut()) {
+          expect(element.hasAttribute("inert")).toBe(true);
+          expect((element as HTMLElement).style.position).toBe("absolute");
+        }
+        expect(fadesIn().map(({ element }) => element.textContent)).toEqual([
+          "What's next for Fall launch?",
+          "Launch plan",
+        ]);
+
+        await act(async () => fadesOut().forEach(({ finish }) => finish()));
+
+        expect(screen.queryByText("What can I do for you?")).toBeNull();
+        expect(screen.queryByText("Reading list")).toBeNull();
+      });
+
+      it(`keeps the input and its draft in place in the page, so typing goes on through the motion (${ISSUE_1198})`, () => {
+        const { rerender } = render(home(undefined, "Reading list"));
+        const input = screen.getByLabelText<HTMLInputElement>("Message");
+        input.value = "Plan the";
+        input.focus();
+
+        rerender(home(FALL_LAUNCH, "Launch plan"));
+
+        expect(screen.getByLabelText("Message")).toBe(input);
+        expect(document.activeElement).toBe(input);
+        expect(input.value).toBe("Plan the");
+      });
+
+      it(`goes on from what is on screen when another project is picked before the motion ends (${ISSUE_1198})`, () => {
+        const { rerender } = render(home(undefined, "Reading list"));
+        rerender(home(FALL_LAUNCH, "Launch plan"));
+        columnTop = 340;
+        moves()[0].cancel.mockImplementation(() => (columnTop = 300));
+
+        rerender(home(KITCHEN, "Paint colors"));
+
+        expect(moves()[0].cancel).toHaveBeenCalled();
+        expect(moves()[1].keyframes[0]).toEqual({ transform: "translateY(-60px)" });
+      });
+
+      it(`ends every motion when All chats or Archive opens before it is over, so that page shows in place with no trace of the home (${ISSUE_1198})`, () => {
+        const { rerender } = render(home(undefined, "Reading list"));
+        rerender(home(FALL_LAUNCH, "Launch plan"));
+
+        rerender(home(undefined, "Every chat", false));
+
+        for (const { cancel } of [...moves(), ...fadesIn()]) expect(cancel).toHaveBeenCalled();
+        expect(screen.queryByText("What can I do for you?")).toBeNull();
+        expect(screen.queryByText("Reading list")).toBeNull();
+      });
+
+      it(`changes at once when the user prefers reduced motion (${ISSUE_1198})`, () => {
+        const matchMedia = window.matchMedia;
+        Object.defineProperty(window, "matchMedia", {
+          configurable: true,
+          value: () => ({
+            matches: true,
+            addEventListener: () => {},
+            removeEventListener: () => {},
+          }),
+        });
+        try {
+          const { rerender } = render(home(undefined, "Reading list"));
+
+          rerender(home(FALL_LAUNCH, "Launch plan"));
+
+          expect(started).toEqual([]);
+          expect(screen.queryByText("Reading list")).toBeNull();
+        } finally {
+          Object.defineProperty(window, "matchMedia", { configurable: true, value: matchMedia });
+        }
+      });
+
+      it(`stays still when the home opens, when chats change in the same project, and on the way to All chats and back (${ISSUE_1198})`, () => {
+        const { rerender } = render(home(FALL_LAUNCH, "Draft"));
+
+        rerender(home(FALL_LAUNCH, "Launch plan"));
+        rerender(home(undefined, "Every chat", false));
+        rerender(home(FALL_LAUNCH, "Launch plan"));
+
+        expect(started).toEqual([]);
+      });
     });
   });
 });
