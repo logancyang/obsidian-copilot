@@ -43,7 +43,6 @@ Check the **AI boost search** row under **Settings → Copilot → Plus**:
 
 - **Needs Miyo, which isn't set up.** Click **Set up Miyo**.
 - **Off on this device until you say yes in Copilot search.** Click **Open Copilot search**, then **Turn on AI boost**.
-- **Not in your current plan.** Your plan doesn't include AI boost search.
 
 ## AI boost search privacy
 

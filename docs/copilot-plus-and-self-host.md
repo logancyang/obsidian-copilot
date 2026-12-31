@@ -44,7 +44,7 @@ Plus includes everything in Free, and adds:
 - [OpenArtifacts](openartifacts.md) to share agent work with anyone.
 - [Flag chats waiting on you](waiting-on-you.md), which keeps a chat in view while its reply waits on your answer.
 
-**Settings → Copilot → Plus** lists them all. AI boost search, premium web search, YouTube, X, OpenArtifacts and Flag chats waiting on you are on by default, each with its own switch.
+**Settings → Copilot → Plus** lists them all. AI boost search, premium web search, YouTube, X, OpenArtifacts and Flag chats waiting on you are on by default, each with its own switch. Without Plus, the tab shows each feature with a link to its guide, and **See plans** at the bottom.
 
 Plus is for people who want Copilot to provide both the models and the services around them.
 
