@@ -16,7 +16,7 @@ Type `/` in Copilot Chat and choose the skill, or describe the task and let the 
 
 An agent you haven't [set up](agents.md) shows as off.
 
-![The Skills settings, with one personal skill and the built-in skills turned on for OpenCode and Claude](https://images.brevilabs.com/newsletters/copilot-docs/skills/choose-agents-39b26a9e.png)
+![The Skills settings, with one personal skill and the built-in skills turned on for OpenCode and Claude](https://images.brevilabs.com/newsletters/copilot-docs/skills/choose-agents-84366a18.png)
 
 ## Built-in skills
 
