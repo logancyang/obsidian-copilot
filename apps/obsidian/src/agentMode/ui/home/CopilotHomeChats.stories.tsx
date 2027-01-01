@@ -196,6 +196,7 @@ function HomeStory({
     onOpen: () => {},
     onOpenFile: () => {},
     onMarkRead: () => {},
+    onMarkDone: () => {},
     onFocusLost: () => {},
     oneLine,
   };
@@ -264,6 +265,26 @@ export const NothingNeedsYou: Story = {
 
 export const TwoNeedYou: Story = {
   args: { items: [LISBON, READING, WEEKLY, GROCERY, EMBEDS, ROUTE], waiting: [LISBON.id] },
+};
+
+export const ReadChatWaitingOnYou: Story = {
+  args: {
+    items: [
+      READING,
+      {
+        ...WEEKLY,
+        attention: "waiting",
+        reply: {
+          kind: "reply",
+          text: "The draft is ready. Should I move the five unfinished tasks to Monday?",
+          images: [],
+        },
+      },
+      GROCERY,
+      EMBEDS,
+      ROUTE,
+    ],
+  },
 };
 
 export const PinnedChat: Story = {

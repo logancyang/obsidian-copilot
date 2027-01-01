@@ -16,7 +16,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { ChatIconWithAttention } from "@/components/chat-components/ChatIconWithAttention";
-import type { ChatChangedFile, ChatReply } from "@/agentMode/session/types";
+import type { ChatAttention, ChatChangedFile, ChatReply } from "@/agentMode/session/types";
 import { logError } from "@/logger";
 import { useSettingsValue } from "@/settings/model";
 import { sortByStrategy } from "@/utils/recentUsageManager";
@@ -43,6 +43,7 @@ export interface ChatHistoryItem {
   lastMessage?: ChatReply;
   reply?: ChatReply;
   changedFiles?: readonly ChatChangedFile[];
+  attention?: ChatAttention;
 }
 
 type ChatHistoryIconResolver = (

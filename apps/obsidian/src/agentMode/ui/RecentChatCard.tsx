@@ -31,6 +31,7 @@ export interface RecentChatCardTeammate {
 export interface RecentChatCardProps {
   item: ChatHistoryItem;
   status: SessionStatus;
+  waitingDetectedByAi?: boolean;
   current?: boolean;
   teammate?: RecentChatCardTeammate;
   projectName?: string;
@@ -38,6 +39,7 @@ export interface RecentChatCardProps {
   onOpen: (id: string) => void;
   onOpenFile: (path: string) => void;
   onMarkRead?: (id: string) => void;
+  onMarkDone?: (id: string) => void;
   onArchive: (id: string) => void;
   onFocusLost?: () => void;
   actions: RecentChatActions;
@@ -429,6 +431,7 @@ const ROOM_FOR_ACTIONS: Record<2 | 3, { open: string; atRest: string }> = {
 export const RecentChatCard = memo(function RecentChatCard({
   item,
   status,
+  waitingDetectedByAi,
   current,
   teammate,
   projectName,
@@ -436,6 +439,7 @@ export const RecentChatCard = memo(function RecentChatCard({
   onOpen,
   onOpenFile,
   onMarkRead,
+  onMarkDone,
   onArchive,
   onFocusLost,
   actions,
@@ -471,7 +475,10 @@ export const RecentChatCard = memo(function RecentChatCard({
   };
   // The header line gives the hover buttons their own width, so they never sit over its text.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1134
-  const roomForActions = ROOM_FOR_ACTIONS[onMarkRead ? 3 : 2][menuOpen ? "open" : "atRest"];
+  const mark = onMarkDone
+    ? { label: "Mark as done", run: onMarkDone }
+    : onMarkRead && { label: "Mark as read", run: onMarkRead };
+  const roomForActions = ROOM_FOR_ACTIONS[mark ? 3 : 2][menuOpen ? "open" : "atRest"];
   const hiddenWithActions = menuOpen
     ? "tw-hidden"
     : "group-focus-within:tw-hidden group-hover:tw-hidden";
@@ -536,10 +543,20 @@ export const RecentChatCard = memo(function RecentChatCard({
           pinned={isPinned(item)}
         />
         <span className={cn("tw-flex tw-min-w-0 tw-flex-col tw-gap-0.5", oneLine && "tw-flex-1")}>
-          <span className={cn("tw-flex tw-min-w-0 tw-items-center tw-gap-1.5", roomForActions)}>
+          <span
+            className={cn(
+              "tw-flex tw-min-w-0 tw-items-center tw-gap-1.5",
+              !waitingDetectedByAi && roomForActions
+            )}
+          >
             {/* A project badge with no room beside the title wraps onto the clipped second line, so the title keeps the room.
                 https://github.com/Brevilabs/obsidian-copilot-private/issues/1134 */}
-            <span className="tw-flex tw-h-5 tw-min-w-0 tw-flex-1 tw-flex-wrap tw-items-center tw-gap-x-1.5 tw-gap-y-3 tw-overflow-hidden">
+            <span
+              className={cn(
+                "tw-flex tw-h-5 tw-min-w-0 tw-flex-1 tw-flex-wrap tw-items-center tw-gap-x-1.5 tw-gap-y-3 tw-overflow-hidden",
+                waitingDetectedByAi && roomForActions
+              )}
+            >
               <span
                 className={cn(
                   "tw-min-w-0 tw-max-w-full tw-flex-none tw-truncate tw-text-ui-medium tw-font-semibold tw-leading-5",
@@ -557,11 +574,13 @@ export const RecentChatCard = memo(function RecentChatCard({
             <span
               className={cn(
                 "tw-ml-auto tw-flex tw-shrink-0 tw-whitespace-nowrap tw-text-ui-smaller tw-leading-[1.4] tw-text-muted",
-                hiddenWithActions
+                // Pointing at this icon is how the user asks why Copilot flagged the chat, so the buttons open to its left and it never moves from under the pointer.
+                // https://github.com/Brevilabs/obsidian-copilot-private/issues/1187
+                !waitingDetectedByAi && hiddenWithActions
               )}
             >
               {status !== "idle" ? (
-                <SessionStatusIcon status={status} />
+                <SessionStatusIcon status={status} detectedByAi={waitingDetectedByAi} />
               ) : (
                 formatCompactRelativeTime(chatLastMessageAt(item))
               )}
@@ -573,20 +592,21 @@ export const RecentChatCard = memo(function RecentChatCard({
       </button>
       <div
         className={cn(
-          "tw-absolute tw-right-2 tw-top-2 tw-flex tw-items-center tw-gap-1.5",
+          "tw-absolute tw-top-2 tw-flex tw-items-center tw-gap-1.5",
+          waitingDetectedByAi ? "tw-right-7" : "tw-right-2",
           oneLine && "tw-inset-y-0",
           !menuOpen && HOME_ROW_ACTIONS_AT_REST_CLASS
         )}
       >
-        {onMarkRead && (
+        {mark && (
           <RowActionButton
-            label="Mark as read"
+            label={mark.label}
             className={HOME_ROW_BUTTON_CLASS}
             onClick={() => {
               // Mark as read drops its own button even when the card stays listed, so focus moves to the card first.
               // https://github.com/Brevilabs/obsidian-copilot-private/issues/1060
               openRef.current?.focus();
-              onMarkRead(item.id);
+              mark.run(item.id);
             }}
           >
             <Check className="tw-size-3.5" />

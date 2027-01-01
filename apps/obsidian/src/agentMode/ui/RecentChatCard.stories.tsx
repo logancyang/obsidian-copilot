@@ -199,6 +199,26 @@ export const WaitingForApproval: StoryObj<RecentChatCardProps> = {
   args: { projectName: "Travel", onMarkRead: undefined, item: LISBON_WAITING, status: "waiting" },
 };
 
+export const WaitingOnYouAfterReading: StoryObj<RecentChatCardProps> = {
+  args: {
+    projectName: "Work",
+    onMarkRead: undefined,
+    onMarkDone: () => {},
+    status: "waiting",
+    waitingDetectedByAi: true,
+    item: chat({
+      title: "Launch budget",
+      attention: "waiting",
+      lastReplyAt: Date.now() - 40 * MINUTE,
+      reply: {
+        kind: "reply",
+        text: "The budget is $8k, with the video under two minutes. Should I email Priya the new numbers?",
+        images: [],
+      },
+    }),
+  },
+};
+
 export const FailedReply: StoryObj<RecentChatCardProps> = {
   args: { item: EMBEDS_FAILED },
 };

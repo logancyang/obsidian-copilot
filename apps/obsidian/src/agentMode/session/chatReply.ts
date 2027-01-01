@@ -81,9 +81,7 @@ export function summarizeTurnEnd(
     case "error":
       return { kind: "failed", text: cut(session.getLastTurnError() ?? ""), images: NO_IMAGES };
     default: {
-      const reply = session.store
-        .getDisplayMessages()
-        .findLast((message) => message.sender !== USER_SENDER);
+      const reply = lastReply(session.store.getDisplayMessages());
       return reply ? preview(closingText(reply), reply.message, resolveImage) : EMPTY_PREVIEW;
     }
   }
@@ -109,6 +107,15 @@ function titleWithVaultPath(
   return reported && inVault && reported !== inVault
     ? title.replace(/\\/g, "/").replace(reported, inVault)
     : title;
+}
+
+function lastReply(messages: readonly AgentChatMessage[]): AgentChatMessage | undefined {
+  return messages.findLast((message) => message.sender !== USER_SENDER);
+}
+
+export function lastReplyClosingText(messages: readonly AgentChatMessage[]): string {
+  const reply = lastReply(messages);
+  return reply ? closingText(reply) : "";
 }
 
 function closingText(reply: AgentChatMessage): string {

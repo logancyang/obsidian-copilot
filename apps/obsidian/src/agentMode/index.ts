@@ -115,6 +115,7 @@ import { ProjectPicker } from "@/projects/ui/ProjectPicker";
 import { useProjectNamesById } from "@/projects/state";
 import { FEEDBACK_OFFER_EXTENSION } from "@/agentMode/session/feedback/feedbackOffer";
 import { SIGN_IN_OFFER_EXTENSION } from "@/agentMode/session/signInOffer";
+import { isWaitingOnYouEnabled, judgeWaitingOnYou } from "@/agentMode/session/waitingOnYou";
 import { runsRelaySkillScript } from "@/builtinSkills/builtinSkills";
 import {
   createDefaultAskUserQuestionPrompter,
@@ -498,6 +499,10 @@ export function createAgentSessionManager(
     ],
     copilotMcpServer,
     teammateAccess,
+    judgeWaitingOnYou: async (replyText) =>
+      isWaitingOnYouEnabled(getSettings())
+        ? judgeWaitingOnYou(plugin.brevilabsClient, replyText)
+        : null,
     resolveAgent: async (slug) => {
       const vaultBase = getVaultBase(app);
       return vaultBase ? loadAgentSessionPrompt(customAgents, slug, vaultBase) : null;

@@ -3,11 +3,14 @@ import {
   chatLastMessageAt,
   groupHomeChats,
   homeChatStatus,
+  isUnread,
+  isWaitingOnYou,
   needsYou,
   type LiveChatIds,
 } from "@/agentMode/ui/home/homeChatGroups";
 
 const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
+const ISSUE_1187 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1187";
 
 function chat(id: string, overrides: Partial<ChatHistoryItem> = {}): ChatHistoryItem {
   return {
@@ -50,12 +53,54 @@ describe("homeChatGroups", () => {
     it("reads a read chat that is neither running nor waiting as idle", () => {
       expect(homeChatStatus(chat("a"), live())).toBe("idle");
     });
+
+    it(`reads a read chat whose last reply waits on the user as waiting, and one marked done as idle (${ISSUE_1187})`, () => {
+      expect(homeChatStatus(chat("a", { attention: "waiting" }), live())).toBe("waiting");
+      expect(homeChatStatus(chat("a", { attention: "done" }), live())).toBe("idle");
+    });
+
+    it(`reads a running chat as running even when its last reply waited on the user (${ISSUE_1187})`, () => {
+      const item = chat("a", { attention: "waiting" });
+
+      expect(homeChatStatus(item, live({ running: new Set(["a"]) }))).toBe("running");
+    });
+  });
+
+  describe("isUnread()", () => {
+    it(`says a chat with an unread reply, a flag on its live chat, or an unseen request is unread (${ISSUE_1187})`, () => {
+      expect(isUnread(chat("a", { unread: true }), live())).toBe(true);
+      expect(isUnread(chat("a", { needsAttention: true }), live())).toBe(true);
+      expect(isUnread(chat("a"), live({ attention: new Set(["a"]) }))).toBe(true);
+    });
+
+    it(`says a read chat is not unread, even when its last reply waits on the user (${ISSUE_1187})`, () => {
+      expect(isUnread(chat("a"), live())).toBe(false);
+      expect(isUnread(chat("a", { attention: "waiting" }), live())).toBe(false);
+    });
+  });
+
+  describe("isWaitingOnYou()", () => {
+    it(`says a chat whose last reply waits on the user is waiting on them (${ISSUE_1187})`, () => {
+      expect(isWaitingOnYou(chat("a", { attention: "waiting" }), live())).toBe(true);
+    });
+
+    it(`says a chat marked done, running again, or held by an open request is not (${ISSUE_1187})`, () => {
+      const waiting = chat("a", { attention: "waiting" });
+
+      expect(isWaitingOnYou(chat("a", { attention: "done" }), live())).toBe(false);
+      expect(isWaitingOnYou(waiting, live({ running: new Set(["a"]) }))).toBe(false);
+      expect(isWaitingOnYou(waiting, live({ waiting: new Set(["a"]) }))).toBe(false);
+    });
   });
 
   describe("needsYou()", () => {
     it("says a chat waiting on the user or holding an unread reply needs them", () => {
       expect(needsYou(chat("a"), live({ waiting: new Set(["a"]) }))).toBe(true);
       expect(needsYou(chat("a", { unread: true }), live())).toBe(true);
+    });
+
+    it(`says a read chat whose last reply waits on the user still needs them (${ISSUE_1187})`, () => {
+      expect(needsYou(chat("a", { attention: "waiting" }), live())).toBe(true);
     });
 
     it("says a running chat or a read idle chat does not need the user", () => {

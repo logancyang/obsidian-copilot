@@ -1,6 +1,7 @@
 import { logWarn } from "@/logger";
 import type {
   BackendId,
+  ChatAttention,
   ChatChangedFile,
   ChatReply,
   ChatReplyKind,
@@ -24,6 +25,7 @@ export interface AgentSessionIndexEntry {
   unread?: true;
   reply?: ChatReply;
   changedFiles?: readonly ChatChangedFile[];
+  attention?: ChatAttention;
 }
 
 export interface AskedConversation {
@@ -66,6 +68,7 @@ const NO_IMAGES: readonly string[] = Object.freeze([]);
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1064
 const MAX_CHANGED_FILES = 50;
 const CHANGED_FILE_STATUSES: ReadonlySet<unknown> = new Set(["created", "modified"]);
+const ATTENTION_STATES: ReadonlySet<unknown> = new Set(["waiting", "done"]);
 
 function entryKey(backendId: string, sessionId: string): string {
   return `${backendId}:${sessionId}`;
@@ -102,6 +105,7 @@ function sanitizeEntry(raw: unknown): AgentSessionIndexEntry | null {
     lastMessage: sanitizeReply(r.lastMessage),
     reply: sanitizeReply(r.reply),
     changedFiles: sanitizeChangedFiles(r.changedFiles),
+    attention: ATTENTION_STATES.has(r.attention) ? (r.attention as ChatAttention) : undefined,
   };
 }
 
@@ -252,6 +256,7 @@ export class AgentSessionIndex {
       lastMessage: entry.lastMessage ?? existing?.lastMessage,
       reply: entry.reply ?? existing?.reply,
       changedFiles: existing?.changedFiles,
+      attention: existing?.attention,
     });
     this.scheduleSave();
   }
@@ -273,6 +278,7 @@ export class AgentSessionIndex {
       lastReplyAtMs: atMs,
       unread: unread ? true : undefined,
       reply,
+      attention: undefined,
       changedFiles: unread
         ? addReplyFiles((existing.unread && existing.changedFiles) || [], replyFiles)
         : undefined,
@@ -303,6 +309,35 @@ export class AgentSessionIndex {
     const existing = this.entries.get(key);
     if (!existing?.unread) return false;
     this.entries.set(key, { ...existing, unread: undefined, changedFiles: undefined });
+    this.scheduleSave();
+    return true;
+  }
+
+  async markDone(backendId: BackendId, sessionId: string): Promise<boolean> {
+    await this.ensureLoaded();
+    const key = entryKey(backendId, sessionId);
+    const existing = this.entries.get(key);
+    if (!existing || (existing.attention === "done" && !existing.unread)) return false;
+    this.entries.set(key, {
+      ...existing,
+      attention: "done",
+      unread: undefined,
+      changedFiles: undefined,
+    });
+    this.scheduleSave();
+    return true;
+  }
+
+  async setAttention(
+    backendId: BackendId,
+    sessionId: string,
+    attention: ChatAttention | undefined
+  ): Promise<boolean> {
+    await this.ensureLoaded();
+    const key = entryKey(backendId, sessionId);
+    const existing = this.entries.get(key);
+    if (!existing || existing.attention === attention) return false;
+    this.entries.set(key, { ...existing, attention });
     this.scheduleSave();
     return true;
   }

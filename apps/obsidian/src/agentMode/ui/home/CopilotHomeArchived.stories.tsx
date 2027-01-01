@@ -162,6 +162,7 @@ function ArchivedStory({
                   onOpen={() => {}}
                   onOpenFile={() => {}}
                   onMarkRead={() => {}}
+                  onMarkDone={() => {}}
                   onFocusLost={() => {}}
                   oneLine={halfHeight}
                 />

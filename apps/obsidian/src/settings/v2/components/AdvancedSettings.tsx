@@ -1,4 +1,5 @@
 import { DebuggingSupportSection } from "@/settings/v2/components/DebuggingSupportSection";
+import { FlagChatsWaitingOnYouSetting } from "@/settings/v2/components/FlagChatsWaitingOnYouSetting";
 import { SettingItem } from "@/components/ui/setting-item";
 import { SettingSection } from "@/components/ui/setting-section";
 import { usePlugin } from "@/contexts/PluginContext";
@@ -83,6 +84,11 @@ export const AdvancedSettings: React.FC = () => {
           description="Show a tab for each chat you open in Copilot Chat, so you can return to it in one click. Closing a tab never stops or deletes its chat."
           checked={settings.enableTabManagement}
           onCheckedChange={(checked) => updateSetting("enableTabManagement", checked)}
+        />
+        <FlagChatsWaitingOnYouSetting
+          checked={settings.isPaidUser === true && settings.flagChatsWaitingOnYou}
+          disabled={!settings.isPaidUser}
+          onCheckedChange={(checked) => updateSetting("flagChatsWaitingOnYou", checked)}
         />
       </SettingSection>
 
