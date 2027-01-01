@@ -276,7 +276,7 @@ export const TabContent: React.FC<TabContentProps> = ({
       id={`tabpanel-${id}`}
       aria-labelledby={`tab-${id}`}
       className={cn(
-        variant === "page" ? "tw-mt-4 tw-rounded-lg tw-bg-secondary tw-p-4" : "tw-mt-3",
+        variant === "page" ? "tw-mt-4" : "tw-mt-3",
         "tw-transition-all tw-duration-200 tw-ease-in-out",
         isSelected ? "tw-translate-y-0 tw-opacity-100" : "tw-translate-y-2 tw-opacity-0"
       )}

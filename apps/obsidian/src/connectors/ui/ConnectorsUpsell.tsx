@@ -3,6 +3,7 @@ import { ConnectorLogo } from "@/connectors/ui/ConnectorLogo";
 import { TextButton } from "@/components/ui/button";
 import { NO_OBSIDIAN_TOOLTIP } from "@/connectors/ui/ConnectorRow";
 import { Button } from "@/components/ui/button";
+import { SettingSectionHeading } from "@/components/ui/setting-section";
 import { cn } from "@/lib/utils";
 import { ExternalLink, Lock } from "lucide-react";
 import React, { useId, useState } from "react";
@@ -54,9 +55,9 @@ export function ConnectorsUpsell({
         </div>
       </section>
       <section className="tw-flex tw-flex-col tw-gap-3 tw-@container/upsell-services">
-        <div role="heading" aria-level={3} className="tw-text-sm tw-font-semibold tw-text-muted">
+        <SettingSectionHeading role="heading" aria-level={3}>
           {CONNECTOR_CATALOG.length} connectors available
-        </div>
+        </SettingSectionHeading>
         <ul
           className={cn(
             "tw-m-0 tw-grid tw-list-none tw-grid-cols-1 tw-gap-2 tw-p-0 @md/upsell-services:tw-grid-cols-2",

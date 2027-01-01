@@ -40,7 +40,7 @@ export function ProviderVerificationProgress({ pending }: ProviderVerificationPr
   return (
     <div
       role="status"
-      className="tw-pointer-events-none tw-absolute tw-right-0 tw-top-0 tw-flex -tw-translate-y-1/2 tw-items-center tw-gap-1.5 tw-rounded-full tw-bg-primary tw-px-2 tw-py-1 tw-text-xs tw-text-muted tw-shadow-sm"
+      className="tw-pointer-events-none tw-absolute tw-right-0 tw-top-0 tw-flex -tw-translate-y-full tw-items-center tw-gap-1.5 tw-rounded-full tw-bg-primary tw-px-2 tw-py-1 tw-text-xs tw-text-muted tw-shadow-sm"
     >
       <Loader2 className="tw-size-3 tw-animate-spin" aria-hidden="true" />
       Verifying providers…
