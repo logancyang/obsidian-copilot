@@ -67,7 +67,7 @@ const renderTab = () =>
     </TabProvider>
   );
 
-const rowOf = (title: string) => screen.getByText(title).closest<HTMLElement>(".tw-py-4")!;
+const rowOf = (title: string) => screen.getByText(title).parentElement!.parentElement!;
 
 const SWITCHES = [
   ["Premium web search", "premiumWebSearch"],

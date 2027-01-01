@@ -1,5 +1,4 @@
 import { SettingItem } from "@/components/ui/setting-item";
-import { SettingSection } from "@/components/ui/setting-section";
 import React from "react";
 
 interface ModelOption {
@@ -20,7 +19,8 @@ export const QuickChatModelSettings: React.FC<QuickChatModelSettingsProps> = ({
   onDefaultModelChange,
   children,
 }) => (
-  <SettingSection>
+  <>
+    <div className="tw-py-2.5">{children}</div>
     <SettingItem
       type="select"
       title="Default model"
@@ -37,6 +37,5 @@ export const QuickChatModelSettings: React.FC<QuickChatModelSettingsProps> = ({
       placeholder="Model"
       controlClassName="sm:tw-w-[220px]"
     />
-    <div className="tw-py-4">{children}</div>
-  </SettingSection>
+  </>
 );

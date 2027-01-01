@@ -10,7 +10,7 @@ An agent does the work in [Copilot Chat](agent-mode-and-tools.md). Set up one to
 
 Each agent gets its models from a different place. See [Choose a model source](llm-providers.md#choose-a-model-source).
 
-Each agent has a tab under **Settings → Copilot → Basic → Agents**. Choose a **Default agent** for new chats below the tabs, under **All agents**. In an empty chat, picking another agent's model switches that chat to that agent.
+Under **Settings → Copilot → Basic → Agents**, choose a **Default agent** for new chats. Each agent has a tab below it. In an empty chat, picking another agent's model switches that chat to that agent.
 
 ![The agent tabs, with OpenCode ready and Copilot Plus Flash as its default model](https://images.brevilabs.com/newsletters/copilot-docs/agents/agent-settings-bb8de88e.png)
 
@@ -74,7 +74,7 @@ For Claude or Codex, open **Configure** and click **Sign out** beside your accou
 
 ## Get a sound when an agent finishes
 
-**Notification**, under **All agents**, is on by default. It plays when an agent finishes, hits an error or needs your approval, and stays quiet while you're in that chat. Choose **Piano key**, **Marimba**, **Bell** or **Doorbell** under **Sound**.
+**Notification**, under **Settings → Copilot → Basic → General**, is on by default. It plays when an agent finishes, hits an error or needs your approval, and stays quiet while you're in that chat. Choose **Piano key**, **Marimba**, **Bell** or **Doorbell** under **Sound**.
 
 ## Review what you always allow
 

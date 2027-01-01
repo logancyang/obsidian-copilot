@@ -1,19 +1,15 @@
 import React from "react";
 import { cn } from "@/lib/utils";
 
-// Obsidian has no border reset, so a divider shows only with a style, and the style needs every other side at 0. https://github.com/Brevilabs/obsidian-copilot-private/issues/1200
-export const SETTING_DIVIDERS_CLASS = cn(
-  "tw-divide-x-0 tw-divide-y tw-divide-solid tw-divide-border"
-);
-
 export const SETTING_LIST_CLASS = cn(
-  "tw-m-0 tw-list-none tw-overflow-hidden tw-rounded-xl tw-border tw-border-solid tw-border-border tw-bg-primary tw-p-0 tw-shadow-sm",
-  SETTING_DIVIDERS_CLASS
+  "tw-m-0 tw-list-none tw-overflow-hidden tw-rounded-xl tw-border tw-border-solid tw-border-border tw-bg-primary tw-px-0 tw-py-1.5 tw-shadow-sm"
 );
 
 export const SETTING_LIST_ROW_CLASS = cn(
-  "tw-flex tw-flex-wrap tw-items-center tw-gap-x-3 tw-gap-y-2 tw-py-3 tw-pl-4 tw-pr-3"
+  "tw-flex tw-flex-wrap tw-items-center tw-gap-x-3 tw-gap-y-2 tw-py-2.5 tw-pl-4 tw-pr-3"
 );
+
+export const SETTING_TEXT_INSET_CLASS = cn("tw-px-[17px]");
 
 interface SettingSectionProps {
   label?: React.ReactNode;
@@ -27,7 +23,11 @@ export function SettingSectionHeading({
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("tw-text-base tw-font-semibold tw-leading-5 tw-text-normal", className)}
+      className={cn(
+        "tw-text-base tw-font-semibold tw-leading-5 tw-text-normal",
+        SETTING_TEXT_INSET_CLASS,
+        className
+      )}
       {...props}
     />
   );
@@ -46,7 +46,14 @@ export function SettingPageHeading({ title, description, action }: SettingPageHe
         <SettingSectionHeading role="heading" aria-level={2}>
           {title}
         </SettingSectionHeading>
-        <div className="tw-text-ui-small tw-leading-[18px] tw-text-muted">{description}</div>
+        <div
+          className={cn(
+            "tw-text-ui-small tw-leading-[18px] tw-text-muted",
+            SETTING_TEXT_INSET_CLASS
+          )}
+        >
+          {description}
+        </div>
       </div>
       {action}
     </div>

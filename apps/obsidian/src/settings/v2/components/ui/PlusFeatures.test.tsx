@@ -41,7 +41,7 @@ const renderFeatures = (props: Partial<PlusFeaturesProps> = {}) =>
     />
   );
 
-const rowOf = (title: string) => screen.getByText(title).closest<HTMLElement>(".tw-py-4")!;
+const rowOf = (title: string) => screen.getByText(title).parentElement!.parentElement!;
 const guideOf = (title: string) => screen.getByRole("link", { name: `${title} Guide ↗` });
 
 describe("PlusFeatures", () => {

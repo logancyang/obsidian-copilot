@@ -12,8 +12,8 @@ for which models work where.
 
 Open **Settings → Copilot → Basic**.
 
-1. Under **All agents**, set **Default agent** to the agent you want when a new chat opens.
-2. Under **Agents**, select **OpenCode**, **Claude**, **Codex**, or **Quick Chat**.
+1. Under **Agents**, set **Default agent** to the agent you want when a new chat opens.
+2. Select the tab for **OpenCode**, **Claude**, **Codex**, or **Quick Chat**.
 3. Turn on the models you want shown in that experience's model picker.
 4. Choose **Default model**. For an agent, **Agent default** leaves the choice
    to that agent.

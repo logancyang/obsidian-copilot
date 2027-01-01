@@ -214,8 +214,7 @@ export function SettingItem(props: SettingItemProps) {
   return (
     <div
       className={cn(
-        "tw-flex tw-w-full tw-flex-col tw-items-start tw-justify-between tw-gap-4 sm:tw-min-h-[56px] sm:tw-flex-row sm:tw-flex-wrap sm:tw-items-center sm:tw-gap-x-6 sm:tw-gap-y-3",
-        description ? "tw-py-3.5" : "tw-py-2.5",
+        "tw-flex tw-w-full tw-flex-col tw-items-start tw-justify-between tw-gap-4 tw-py-2.5 sm:tw-min-h-[52px] sm:tw-flex-row sm:tw-flex-wrap sm:tw-items-center sm:tw-gap-x-6 sm:tw-gap-y-3",
         className
       )}
     >

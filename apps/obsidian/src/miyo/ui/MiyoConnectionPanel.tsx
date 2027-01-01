@@ -39,7 +39,7 @@ export function MiyoConnectionPanel({
   const statusLabel = checking ? "Checking…" : connected ? "Connected" : "Offline";
   return (
     <SettingSection>
-      <div className="tw-flex tw-flex-col tw-items-start tw-gap-3 tw-py-3.5">
+      <div className="tw-flex tw-flex-col tw-items-start tw-gap-3 tw-py-2.5">
         <span id={`${groupId}-label`} className="tw-sr-only">
           Connection
         </span>

@@ -17,7 +17,7 @@ Choosing and installing an agent, signing in, and its defaults: the `Select your
 
 ## How to get to it
 
-- Settings → Copilot → Basic: under `Agents`, a tab per agent (OpenCode, Claude, Codex) with its status, `Configure` or the fix it needs, defaults, models, and options. Claude's, OpenCode's, and Codex's tabs also offer `Edit approved rules`. `Default agent` and `Notification` are below, under `All agents`.
+- Settings → Copilot → Basic: under `Agents`, `Default agent`, then a tab per agent (OpenCode, Claude, Codex) with its status, `Configure` or the fix it needs, defaults, models, and options. Claude's, OpenCode's, and Codex's tabs also offer `Edit approved rules`. `Notification` is under `General`.
 - Copilot Chat shows `Select your agent` when the default agent cannot start and no chat is open.
 - `Install <agent>`, `Configure <agent>`, `Update`, and `Sign in` on a [status card](status-and-error-cards.md).
 

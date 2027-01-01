@@ -2,7 +2,7 @@ import { ConfirmModal } from "@/components/modals/ConfirmModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SettingItem } from "@/components/ui/setting-item";
-import { SettingSection, SettingSectionHeading } from "@/components/ui/setting-section";
+import { SettingSection } from "@/components/ui/setting-section";
 import { DEFAULT_OPEN_AREA, SEND_SHORTCUT } from "@/constants";
 import { useApp } from "@/context";
 import { openAgentsFile, writeAgentsFile } from "@/instructions/agentsFile";
@@ -15,16 +15,27 @@ import {
   copilotRootContainsNotes,
   findCopilotRootFileConflict,
 } from "@/settings/copilotRootChange";
-import { updateSetting, useSettingsValue, validateCopilotFolder } from "@/settings/model";
+import {
+  setSettings,
+  updateSetting,
+  useSettingsValue,
+  validateCopilotFolder,
+} from "@/settings/model";
 import { consumeRequestedCopilotSettingRow } from "@/settings/openSettings";
 import { QuickChatPanel } from "@/settings/v2/components/QuickChatPanel";
 import { DesktopOnlySettingsPanel } from "@/settings/v2/components/DesktopOnlySettingsPanel";
 import { CopilotFolderChangeNotice } from "@/settings/v2/components/CopilotFolderChangeNotice";
+import { AgentNotificationSoundSettings } from "@/settings/v2/components/ui/AgentNotificationSoundSettings";
 import { NoteSelectionToolbarSetting } from "@/settings/v2/components/NoteSelectionToolbarSetting";
 import { PlusSettings } from "@/settings/v2/components/PlusSettings";
 import { VaultInstructionsSetting } from "@/settings/v2/components/VaultInstructionsSetting";
 import { formatDateTime } from "@/utils";
 import { isDesktopRuntime } from "@/utils/desktopRuntime";
+import { playNotificationSound } from "@/utils/notificationSound";
+import {
+  NOTIFICATION_SOUND_OPTIONS,
+  isNotificationSoundId,
+} from "@/utils/notificationSoundCatalog";
 import { revealFolderInExplorer } from "@/utils/revealFolderInExplorer";
 import { Folder } from "lucide-react";
 import { Notice } from "obsidian";
@@ -48,10 +59,9 @@ const AgentsSection: React.FC<AgentsSectionProps> = (props) => {
     return (
       <>
         <DesktopOnlySettingsPanel message="Agent settings are available on desktop." />
-        <div className="tw-space-y-2">
-          <SettingSectionHeading>Quick Chat</SettingSectionHeading>
+        <SettingSection label="Quick Chat">
           <QuickChatPanel />
-        </div>
+        </SettingSection>
       </>
     );
   }
@@ -217,17 +227,6 @@ export const BasicSettings: React.FC<BasicSettingsProps> = ({
       </React.Suspense>
 
       <SettingSection label="General">
-        <SettingItem
-          type="select"
-          title="Open plugin in"
-          value={settings.defaultOpenArea}
-          onChange={(value) => updateSetting("defaultOpenArea", value as DEFAULT_OPEN_AREA)}
-          options={[
-            { label: "Sidebar view", value: DEFAULT_OPEN_AREA.VIEW },
-            { label: "Editor", value: DEFAULT_OPEN_AREA.EDITOR },
-          ]}
-        />
-
         <div ref={tabManagementRow}>
           <SettingItem
             type="switch"
@@ -237,17 +236,6 @@ export const BasicSettings: React.FC<BasicSettingsProps> = ({
             onCheckedChange={(checked) => updateSetting("enableTabManagement", checked)}
           />
         </div>
-
-        <SettingItem
-          type="select"
-          title="Send shortcut"
-          value={settings.defaultSendShortcut}
-          onChange={(value) => updateSetting("defaultSendShortcut", value as SEND_SHORTCUT)}
-          options={[
-            { label: "Enter", value: SEND_SHORTCUT.ENTER },
-            { label: "Shift + Enter", value: SEND_SHORTCUT.SHIFT_ENTER },
-          ]}
-        />
 
         <SettingItem
           type="switch"
@@ -267,6 +255,48 @@ export const BasicSettings: React.FC<BasicSettingsProps> = ({
           title="Autosave chats as Markdown"
           checked={settings.autosaveChat}
           onCheckedChange={(checked) => updateSetting("autosaveChat", checked)}
+        />
+
+        {isDesktopRuntime() && (
+          <AgentNotificationSoundSettings
+            enabled={settings.agentMode.notificationSound}
+            onEnabledChange={(enabled) =>
+              setSettings((cur) => ({
+                agentMode: { ...cur.agentMode, notificationSound: enabled },
+              }))
+            }
+            onSoundChange={(value) => {
+              if (!isNotificationSoundId(value)) return;
+              setSettings((cur) => ({
+                agentMode: { ...cur.agentMode, notificationSoundId: value },
+              }));
+              playNotificationSound(value);
+            }}
+            soundId={settings.agentMode.notificationSoundId}
+            soundOptions={NOTIFICATION_SOUND_OPTIONS}
+          />
+        )}
+
+        <SettingItem
+          type="select"
+          title="Open plugin in"
+          value={settings.defaultOpenArea}
+          onChange={(value) => updateSetting("defaultOpenArea", value as DEFAULT_OPEN_AREA)}
+          options={[
+            { label: "Sidebar view", value: DEFAULT_OPEN_AREA.VIEW },
+            { label: "Editor", value: DEFAULT_OPEN_AREA.EDITOR },
+          ]}
+        />
+
+        <SettingItem
+          type="select"
+          title="Send shortcut"
+          value={settings.defaultSendShortcut}
+          onChange={(value) => updateSetting("defaultSendShortcut", value as SEND_SHORTCUT)}
+          options={[
+            { label: "Enter", value: SEND_SHORTCUT.ENTER },
+            { label: "Shift + Enter", value: SEND_SHORTCUT.SHIFT_ENTER },
+          ]}
         />
 
         <SettingItem

@@ -10,12 +10,7 @@ import {
 } from "@/agentMode";
 import { Button } from "@/components/ui/button";
 import { SettingItem } from "@/components/ui/setting-item";
-import { playNotificationSound } from "@/utils/notificationSound";
-import {
-  NOTIFICATION_SOUND_OPTIONS,
-  isNotificationSoundId,
-} from "@/utils/notificationSoundCatalog";
-import { SettingSection, SettingSectionHeading } from "@/components/ui/setting-section";
+import { SettingSection } from "@/components/ui/setting-section";
 import {
   SettingTabStrip,
   TabContent,
@@ -30,7 +25,6 @@ import { Notice } from "obsidian";
 import React from "react";
 import { QuickChatPanel } from "./QuickChatPanel";
 import { ConfiguredModelEnableList } from "./ConfiguredModelEnableList";
-import { AgentNotificationSoundSettings } from "./ui/AgentNotificationSoundSettings";
 import { ApprovedRulesPage } from "./ui/ApprovedRulesPage";
 import { getVaultBase } from "@/utils/vaultPath";
 import { getScrollableParent } from "@/utils/dom/scrollableParent";
@@ -99,64 +93,47 @@ export const AgentSettings: React.FC<AgentSettingsProps> = ({
     : orderedDescriptors[0].id;
 
   return (
-    <section className="tw-space-y-5">
-      <div className="tw-flex tw-flex-col">
-        <SettingSectionHeading className="tw-mb-3">Agents</SettingSectionHeading>
-        <div ref={tabStripRef}>
-          <SettingTabStrip
-            tabs={tabs}
-            selectedId={selectedTabId}
-            onSelect={handleSelectTab}
-            variant="inline"
-          />
-        </div>
-
-        {orderedDescriptors.map((descriptor) => (
-          <TabContent
-            key={descriptor.id}
-            id={descriptor.id}
-            isSelected={selectedTabId === descriptor.id}
-            variant="inline"
-          >
-            <BackendPanel descriptor={descriptor} plugin={plugin} />
-          </TabContent>
-        ))}
-        <TabContent
-          id={QUICK_CHAT_TAB_ID}
-          isSelected={selectedTabId === QUICK_CHAT_TAB_ID}
+    <SettingSection label="Agents">
+      <SettingItem
+        type="select"
+        title="Default agent"
+        value={activeBackendValue}
+        onChange={(value) =>
+          setSettings((cur) => ({ agentMode: { ...cur.agentMode, activeBackend: value } }))
+        }
+        options={orderedDescriptors.map((d) => ({ label: d.displayName, value: d.id }))}
+        controlClassName="sm:tw-w-[220px]"
+      />
+      <div
+        ref={tabStripRef}
+        className="tw-mt-1.5 tw-border-0 tw-border-t tw-border-solid tw-border-border tw-pb-2.5 tw-pt-4"
+      >
+        <SettingTabStrip
+          tabs={tabs}
+          selectedId={selectedTabId}
+          onSelect={handleSelectTab}
           variant="inline"
-        >
-          <QuickChatPanel />
-        </TabContent>
+        />
       </div>
 
-      <SettingSection label="All agents">
-        <SettingItem
-          type="select"
-          title="Default agent"
-          value={activeBackendValue}
-          onChange={(value) =>
-            setSettings((cur) => ({ agentMode: { ...cur.agentMode, activeBackend: value } }))
-          }
-          options={orderedDescriptors.map((d) => ({ label: d.displayName, value: d.id }))}
-        />
-        <AgentNotificationSoundSettings
-          enabled={settings.agentMode.notificationSound}
-          onEnabledChange={(enabled) =>
-            setSettings((cur) => ({ agentMode: { ...cur.agentMode, notificationSound: enabled } }))
-          }
-          onSoundChange={(value) => {
-            if (!isNotificationSoundId(value)) return;
-            setSettings((cur) => ({
-              agentMode: { ...cur.agentMode, notificationSoundId: value },
-            }));
-            playNotificationSound(value);
-          }}
-          soundId={settings.agentMode.notificationSoundId}
-          soundOptions={NOTIFICATION_SOUND_OPTIONS}
-        />
-      </SettingSection>
-    </section>
+      {orderedDescriptors.map((descriptor) => (
+        <TabContent
+          key={descriptor.id}
+          id={descriptor.id}
+          isSelected={selectedTabId === descriptor.id}
+          variant="inline"
+        >
+          <BackendPanel descriptor={descriptor} plugin={plugin} />
+        </TabContent>
+      ))}
+      <TabContent
+        id={QUICK_CHAT_TAB_ID}
+        isSelected={selectedTabId === QUICK_CHAT_TAB_ID}
+        variant="inline"
+      >
+        <QuickChatPanel />
+      </TabContent>
+    </SettingSection>
   );
 };
 
@@ -187,9 +164,9 @@ const BackendPanel: React.FC<{
   const showCloudWarning = backendNeedsSelfHostWarning(descriptor, settings);
 
   return (
-    <div className="tw-space-y-3">
+    <>
       {showCloudWarning && (
-        <div className="tw-flex tw-items-start tw-gap-2 tw-rounded-lg tw-border tw-border-solid tw-px-3 tw-py-2.5 tw-text-xs tw-text-normal tw-bg-warning/10 tw-border-warning/40">
+        <div className="tw-my-2.5 tw-flex tw-items-start tw-gap-2 tw-rounded-lg tw-border tw-border-solid tw-px-3 tw-py-2.5 tw-text-xs tw-text-normal tw-bg-warning/10 tw-border-warning/40">
           <AlertTriangle className="tw-mt-0.5 tw-size-4 tw-shrink-0 tw-text-warning" />
           <div className="tw-leading-relaxed">
             <span className="tw-font-semibold">Cloud service.</span> Self-Host Mode is on, but{" "}
@@ -198,60 +175,58 @@ const BackendPanel: React.FC<{
           </div>
         </div>
       )}
-      <SettingSection>
-        <AgentBackendHeader
-          displayName={descriptor.displayName}
-          installState={installState}
-          authStatus={descriptor.auth ? auth.status : undefined}
-          signingIn={auth.signingIn}
-          signInUrl={auth.url}
-          onSignIn={auth.signIn}
-          managedInstall={managedInstall}
-          onUpdate={update}
-          resolvedPath={resolvedPath ? formatBinaryPathForDisplay(resolvedPath) : null}
-          onConfigure={() => descriptor.openInstallUI(plugin.app, plugin.manifest)}
-          destination={descriptor.dataDestination?.(settings, getVaultBase(plugin.app))}
-        />
+      <AgentBackendHeader
+        displayName={descriptor.displayName}
+        installState={installState}
+        authStatus={descriptor.auth ? auth.status : undefined}
+        signingIn={auth.signingIn}
+        signInUrl={auth.url}
+        onSignIn={auth.signIn}
+        managedInstall={managedInstall}
+        onUpdate={update}
+        resolvedPath={resolvedPath ? formatBinaryPathForDisplay(resolvedPath) : null}
+        onConfigure={() => descriptor.openInstallUI(plugin.app, plugin.manifest)}
+        destination={descriptor.dataDestination?.(settings, getVaultBase(plugin.app))}
+      />
 
-        {installState.kind === "ready" && manager && (
-          <AgentDefaultModelSetting descriptor={descriptor} manager={manager} />
-        )}
+      {installState.kind === "ready" && (
+        <div className="tw-py-2.5">
+          <ConfiguredModelEnableList descriptor={descriptor} />
+        </div>
+      )}
 
-        {installState.kind === "ready" && (
-          <div className="tw-py-4">
-            <ConfiguredModelEnableList descriptor={descriptor} />
-          </div>
-        )}
+      {installState.kind === "ready" && manager && (
+        <AgentDefaultModelSetting descriptor={descriptor} manager={manager} />
+      )}
 
-        {Panel && <Panel app={plugin.app} />}
+      {Panel && <Panel app={plugin.app} />}
 
-        {/* Only agents whose backend can read and remove its saved rules offer the page.
+      {/* Only agents whose backend can read and remove its saved rules offer the page.
             https://github.com/Brevilabs/obsidian-copilot-private/issues/865 */}
-        {approvedRules && (
-          <SettingItem
-            type="custom"
-            title="Approved rules"
-            description={`Actions ${descriptor.displayName} may take without asking.`}
+      {approvedRules && (
+        <SettingItem
+          type="custom"
+          title="Approved rules"
+          description={`Actions ${descriptor.displayName} may take without asking.`}
+        >
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={() =>
+              subPage.open(
+                <ApprovedRulesPage
+                  agentName={descriptor.displayName}
+                  store={approvedRules}
+                  app={plugin.app}
+                  onBack={subPage.close}
+                />
+              )
+            }
           >
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={() =>
-                subPage.open(
-                  <ApprovedRulesPage
-                    agentName={descriptor.displayName}
-                    store={approvedRules}
-                    app={plugin.app}
-                    onBack={subPage.close}
-                  />
-                )
-              }
-            >
-              Edit approved rules
-            </Button>
-          </SettingItem>
-        )}
-      </SettingSection>
-    </div>
+            Edit approved rules
+          </Button>
+        </SettingItem>
+      )}
+    </>
   );
 };
