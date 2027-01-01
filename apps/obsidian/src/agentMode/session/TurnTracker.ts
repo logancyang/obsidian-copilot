@@ -376,6 +376,12 @@ export class TurnTracker {
     const errorText = formatPromptFailure(err);
     this.deps.store.markMessageError(placeholderId, errorText, Date.now() - this.replyStartedAtMs);
     this.placeholderId = null;
+    // A subagent launched before the turn failed still answers later, and that answer belongs below its own question. https://github.com/logancyang/obsidian-copilot/issues/4904
+    this.settledStream = {
+      placeholderId,
+      messageIds: this.currentMessageIds,
+      turnStartedAtMs: this.replyStartedAtMs,
+    };
     this.currentMessageIds = new Set();
     this.lastTurnError = errorText;
     this.deps.onTurnFailed(errorText, err);

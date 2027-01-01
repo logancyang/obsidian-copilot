@@ -1225,6 +1225,18 @@ describe("TurnTracker", () => {
         expect(tracker.resolveContentTarget("next-answer")).toBe(nextReply);
       });
 
+      it("https://github.com/logancyang/obsidian-copilot/issues/4904 routes a message that starts after a turn failed to the failed reply, not the one before it", async () => {
+        const { tracker } = setup();
+        const { outcome } = runningTurn(tracker, "p1", "t1");
+        tracker.endTurn({ turnId: "t1", stopReason: "end_turn" });
+        await outcome;
+        const { replyId: failedReply } = runningTurn(tracker, "p2", "t2");
+        tracker.endTurn({ turnId: "t2", stopReason: "end_turn", error: new Error("rate limited") });
+
+        expect(tracker.resolveContentTarget("subagent-answer")).toBe(failedReply);
+        expect(tracker.resolveToolTarget(undefined)).toBe(failedReply);
+      });
+
       it("https://github.com/logancyang/obsidian-copilot/issues/4904 drops a message that starts after the user stopped the turn", async () => {
         const { tracker } = setup();
         const { turnSend } = runningTurn(tracker, "p1", "t1");
