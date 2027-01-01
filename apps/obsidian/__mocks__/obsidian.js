@@ -179,6 +179,7 @@ module.exports = {
       return handler;
     }
   },
+  TextFileView: class TextFileView {},
   ItemView: class ItemView {
     constructor(leaf) {
       this.leaf = leaf;
