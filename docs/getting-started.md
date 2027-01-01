@@ -50,7 +50,7 @@ Add your API key or your local model on the **BYOK** tab. Copilot turns on its m
 
 Never run a local model before? Follow the full guide for [Ollama](ollama.md) or [LM Studio](lm-studio.md).
 
-1. Start Ollama or LM Studio, download a model there and raise its context length to 64K.
+1. Start Ollama or LM Studio, download a model there and raise its context length to 256K, or 64K on a smaller computer.
 2. Open **Settings → Copilot → BYOK** and click **Add a provider**.
 3. Under **Self-host**, choose **Ollama** or **LM Studio**. Copilot fills in the **Base URL**, and you don't need an API key.
 4. Tick the models you want, then click **Save**.

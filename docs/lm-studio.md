@@ -11,31 +11,31 @@ Comfortable with a terminal? [Ollama](ollama.md) works too.
 
 ![The LM Studio download page, with Download LM Studio below LM Studio Bionic](https://images.brevilabs.com/newsletters/copilot-docs/lm-studio/download-d90a7faa.png)
 
-## 2. Raise the context length
-
-The context length is how much text the model can read at once. LM Studio starts at 8,192 tokens, which is too short for Copilot's first message.
-
-1. Click the gear in the bottom left and open **Model Defaults**.
-2. Under **Default Context Length**, set **Custom value** to **65536**.
-
-![Model Defaults in LM Studio with a custom context length of 65536](https://images.brevilabs.com/newsletters/copilot-docs/lm-studio/context-length-d869ecdb.png)
-
-LM Studio warns that a longer context takes more memory. If the model doesn't load, try **32768**.
-
-## 3. Download a model
+## 2. Download a model
 
 1. Open **Model Search** and choose **Qwen4 35B A3B**. On a smaller computer, pick from the table below.
 2. Check that it says **Full GPU Offload Possible**, then click **Download**.
 
 ![Qwen4 35B A3B in LM Studio's Model Search, with its Download button](https://images.brevilabs.com/newsletters/copilot-docs/lm-studio/model-search-e2be2add.png)
 
-| Your computer                               | Model         | Download    |
-| ------------------------------------------- | ------------- | ----------- |
-| Mac with 48 GB, or 48 GB of graphics memory | Qwen4 35B A3B | 32 to 37 GB |
-| Mac with 32 GB, or 24 GB of graphics memory | Qwen3.8 27B   | 16 to 18 GB |
-| Mac with 16 GB, or 12 GB of graphics memory | Qwen3.5 9B    | 6 to 7 GB   |
+| Your computer                               | Model         | Download    | Context length |
+| ------------------------------------------- | ------------- | ----------- | -------------- |
+| Mac with 48 GB, or 48 GB of graphics memory | Qwen4 35B A3B | 32 to 37 GB | 262144         |
+| Mac with 32 GB, or 24 GB of graphics memory | Qwen3.8 27B   | 16 to 18 GB | 65536          |
+| Mac with 16 GB, or 12 GB of graphics memory | Qwen3.5 9B    | 6 to 7 GB   | 65536          |
 
 To choose another model, look for the hammer icon, which means **Tool Use**. Copilot's agent needs tools to read and edit your notes.
+
+## 3. Raise the context length
+
+The context length is how much text the model can read at once. LM Studio starts at 8,192 tokens, which is too short for Copilot's first message.
+
+1. Click the gear in the bottom left and open **Model Defaults**.
+2. Under **Default Context Length**, set **Custom value** to the number for your model in the table above: **262144** for Qwen 4, **65536** for the smaller models.
+
+![Model Defaults in LM Studio with a custom context length of 262144](https://images.brevilabs.com/newsletters/copilot-docs/lm-studio/context-length-330b7504.png)
+
+LM Studio warns that a longer context takes more memory. If the model doesn't load, try half the number.
 
 ## 4. Start the server
 
@@ -77,7 +77,7 @@ The first reply is the slowest.
 
 ### "The number of tokens to keep from the initial prompt is greater than the context length"
 
-The model was loaded with a short context. Repeat [step 2](#2-raise-the-context-length). Then open **Model Server**, click **Eject** beside the model and load it again.
+The model was loaded with a short context. Repeat [step 3](#3-raise-the-context-length). Then open **Model Server**, click **Eject** beside the model and load it again.
 
 ### Replies are very slow
 

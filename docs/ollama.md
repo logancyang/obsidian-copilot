@@ -16,11 +16,11 @@ Prefer LM Studio? Follow [Run Copilot on a local model with LM Studio](lm-studio
 
 Use Qwen 4 35B A3B if your computer can run it. It is a large model, but only a small part of it works on each word, so it answers quickly. On a smaller computer, pick the next one down.
 
-| Your computer                               | Model           | Download |
-| ------------------------------------------- | --------------- | -------- |
-| Mac with 48 GB, or 48 GB of graphics memory | `qwen4:35b-a3b` | 37 GB    |
-| Mac with 32 GB, or 24 GB of graphics memory | `qwen3.8:27b`   | 18 GB    |
-| Mac with 16 GB, or 12 GB of graphics memory | `qwen3.5:9b`    | 7 GB     |
+| Your computer                               | Model           | Download | Context length |
+| ------------------------------------------- | --------------- | -------- | -------------- |
+| Mac with 48 GB, or 48 GB of graphics memory | `qwen4:35b-a3b` | 37 GB    | 256k           |
+| Mac with 32 GB, or 24 GB of graphics memory | `qwen3.8:27b`   | 18 GB    | 64k            |
+| Mac with 16 GB, or 12 GB of graphics memory | `qwen3.5:9b`    | 7 GB     | 64k            |
 
 Open a terminal (**Terminal** on a Mac, **PowerShell** on Windows) and download it. For Qwen 4:
 
@@ -37,9 +37,18 @@ To choose another model, look for the **tools** tag on [ollama.com](https://olla
 The context length is how much text the model can read at once. Ollama often starts at 4K, which is too short for Copilot's first message. Ollama cuts the message without an error, and the model answers as if you had asked nothing.
 
 1. In Ollama, open **Settings**.
-2. Move **Context length** to **64k**. If it is already higher, leave it. If replies become slow, try **32k**.
+2. Move **Context length** to the value for your model in the table above: **256k** for Qwen 4, **64k** for the smaller models.
 
-![The Context length slider in Ollama's Settings, from 4k to 256k](https://images.brevilabs.com/newsletters/copilot-docs/ollama/context-length-c5853eb7.png)
+![The Context length slider in Ollama's Settings, set to 256k](https://images.brevilabs.com/newsletters/copilot-docs/ollama/context-length-c5853eb7.png)
+
+On Linux, Ollama has no Settings window. Run `sudo systemctl edit ollama.service`, add these lines and save:
+
+```ini
+[Service]
+Environment="OLLAMA_CONTEXT_LENGTH=262144"
+```
+
+Use `65536` for a smaller model. Then run `sudo systemctl daemon-reload` and `sudo systemctl restart ollama`.
 
 ## 4. Set up OpenCode
 
@@ -55,7 +64,7 @@ OpenCode is the agent that works in your vault with your local model. If you don
 3. Leave **API key** empty and keep the **Base URL**. Click **Test** and check for **Verified**.
 4. Tick your model, then click **Save**.
 
-![Configure Ollama showing Verified, with the Qwen 4 model ticked](https://images.brevilabs.com/newsletters/copilot-docs/ollama/configure-ollama-e5be75ac.png)
+![Configure Ollama showing Verified, with the Qwen 4 model ticked](https://images.brevilabs.com/newsletters/copilot-docs/ollama/configure-ollama-b5ff9504.png)
 
 5. Open **Basic → Agents → OpenCode** and choose your model under **Default model**.
 
@@ -79,7 +88,7 @@ The context length is too short. Right after a reply, run:
 ollama ps
 ```
 
-**CONTEXT** should be 32768 or higher. If it is lower, repeat [step 3](#3-raise-the-context-length).
+**CONTEXT** should be 262144, or 65536 for a smaller model. If it is lower, repeat [step 3](#3-raise-the-context-length).
 
 ### Replies are very slow
 
@@ -93,9 +102,9 @@ Check that Ollama is running and that `ollama list` shows your model. Then open 
 
 If the chat shows **OpenCode settings changed**, click **Reload**.
 
-### A long chat loses track
+### A long chat becomes slow
 
-Start a new chat for each task. A local model usually holds less of a chat than a cloud model.
+Start a new chat for each task. The longer a chat is, the longer your computer takes to read it.
 
 ## Related
 

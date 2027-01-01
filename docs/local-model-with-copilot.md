@@ -11,7 +11,7 @@ Qwen 4 35B A3B is a good fit for local use: it is a large model, but only a smal
 - A Mac with 48 GB of memory, or a computer with 48 GB of graphics memory
 - 37 GB of free disk space
 
-On a smaller computer, choose a model from the [Ollama guide](ollama.md#2-download-a-model) and use its name in the request below.
+On a smaller computer, choose a model from the [Ollama guide](ollama.md#2-download-a-model) and use its name and context length in the request below.
 
 ## 2. Ask Copilot to set it up
 
@@ -20,16 +20,16 @@ Click **Open Copilot Chat** in the left ribbon and start a new chat. Check that 
 ```text
 Set up Qwen 4 on this computer with Ollama, so I can use it in Obsidian Copilot. Use as few commands as you can.
 
-1. Check my memory and free disk space in one command. qwen4:35b-a3b is a 37 GB download and uses about 26 GB of memory while it runs. If it won't fit, stop and tell me.
+1. Check my memory and free disk space in one command. qwen4:35b-a3b is a 37 GB download and uses up to 33 GB of memory while it runs. If it won't fit, stop and tell me.
 2. Install Ollama if it's missing, and make sure it's running.
 3. Download qwen4:35b-a3b.
-4. Make a copy named qwen4:35b-a3b-64k with a 64K context window (num_ctx 65536).
+4. Make a copy named qwen4:35b-a3b-256k with a 256K context window (num_ctx 262144). It takes no extra disk space.
 5. Send the copy a test message and tell me if it works. I'll connect it to Copilot myself.
 
 Don't change my notes or delete any models.
 ```
 
-![The setup request in Copilot Chat, with copilot-plus-flash under the message box](https://images.brevilabs.com/newsletters/copilot-docs/local-model-with-copilot/request-78edfd7e.png)
+![The setup request in Copilot Chat, with copilot-plus-flash under the message box](https://images.brevilabs.com/newsletters/copilot-docs/local-model-with-copilot/request-fe8e5172.png)
 
 ## 3. Approve the commands
 
@@ -40,21 +40,23 @@ Don't change my notes or delete any models.
 
 If Copilot shows no progress for a few minutes, click **Stop** and send your message again.
 
-![Copilot reporting that qwen4:35b-a3b-64k works](https://images.brevilabs.com/newsletters/copilot-docs/local-model-with-copilot/ready-4b2aaf97.png)
+![Copilot reporting that qwen4:35b-a3b-256k works](https://images.brevilabs.com/newsletters/copilot-docs/local-model-with-copilot/ready-bfed98bd.png)
 
 ## 4. Connect the model
 
+If you use Codex or Claude, [set up OpenCode](getting-started.md#2-set-up-opencode) first. It is the agent that runs local models.
+
 1. Open **Settings → Copilot → BYOK** and click **Add a provider**. Under **Self-host**, choose **Ollama**.
 2. Leave **API key** empty and keep the **Base URL**. Click **Test** and check for **Verified**.
-3. Tick **qwen4:35b-a3b-64k**, then click **Save**.
+3. Tick **qwen4:35b-a3b-256k**, then click **Save**.
 
-![Configure Ollama showing Verified, with qwen4:35b-a3b-64k ticked](https://images.brevilabs.com/newsletters/copilot-docs/local-model-with-copilot/configure-ollama-89876958.png)
+![Configure Ollama showing Verified, with qwen4:35b-a3b-256k ticked](https://images.brevilabs.com/newsletters/copilot-docs/local-model-with-copilot/configure-ollama-c7b6f7a3.png)
 
 ## 5. Try it
 
-Open a note and start a new chat. Click the model name under the message box, choose **Ollama/qwen4:35b-a3b-64k** and ask a question about the note.
+Open a note and start a new chat. Click the model name under the message box, choose **Ollama/qwen4:35b-a3b-256k** and ask a question about the note.
 
-![The model list in Copilot Chat, with Qwen 4 under OpenCode](https://images.brevilabs.com/newsletters/copilot-docs/local-model-with-copilot/pick-model-0fee2986.png)
+![The model list in Copilot Chat, with Qwen 4 under OpenCode](https://images.brevilabs.com/newsletters/copilot-docs/local-model-with-copilot/pick-model-d9dacc38.png)
 
 To start every new chat with Qwen 4, choose it in **Settings → Copilot → Basic → Agents → OpenCode → Default model**.
 
