@@ -1,5 +1,5 @@
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, TextButton } from "@/components/ui/button";
 import { createProductUrl, PRODUCT_URLS } from "@/lib/productLinks";
 import { ExternalLink } from "lucide-react";
 import React, { useState } from "react";
@@ -8,6 +8,7 @@ export interface PlusUpsellProps {
   hasInactiveKey: boolean;
   isCheckingKey: boolean;
   onSeePlans: () => void;
+  onSeeFeatures?: () => void;
   keyField: React.ReactNode;
 }
 
@@ -15,6 +16,7 @@ export function PlusUpsell({
   hasInactiveKey,
   isCheckingKey,
   onSeePlans,
+  onSeeFeatures,
   keyField,
 }: PlusUpsellProps) {
   const [isEnteringKey, setIsEnteringKey] = useState(false);
@@ -52,9 +54,16 @@ export function PlusUpsell({
         </a>
         , our free desktop app, to find notes by meaning.
       </div>
-      <Button className="tw-self-start" onClick={onSeePlans}>
-        Upgrade to Plus <ExternalLink className="tw-size-4" />
-      </Button>
+      <div className="tw-flex tw-flex-wrap tw-items-center tw-gap-4">
+        <Button onClick={onSeePlans}>
+          Upgrade to Plus <ExternalLink className="tw-size-4" />
+        </Button>
+        {onSeeFeatures && (
+          <TextButton className="tw-text-sm tw-no-underline" onClick={onSeeFeatures}>
+            See everything Plus adds
+          </TextButton>
+        )}
+      </div>
       <div className="tw-flex tw-flex-col tw-gap-2 tw-border-0 tw-border-t tw-border-solid tw-border-border tw-pt-3">
         {isEnteringKey || hasInactiveKey ? (
           keyField

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 import { PlusLicenseCard } from "./PlusLicenseCard";
 
@@ -23,6 +23,18 @@ describe("PlusLicenseCard", () => {
 
       expect(screen.queryByText("plus")).toBeNull();
       expect(screen.getByText("Copilot license")).toBeTruthy();
+    });
+
+    it("links to the Plus features when it can open the Plus tab — https://github.com/Brevilabs/obsidian-copilot-private/issues/1194", () => {
+      const onSeeFeatures = jest.fn();
+      const { rerender } = render(<PlusLicenseCard planLabel="plus" keyField="key field" />);
+      expect(screen.queryByRole("button", { name: "See your Plus features" })).toBeNull();
+
+      rerender(
+        <PlusLicenseCard planLabel="plus" keyField="key field" onSeeFeatures={onSeeFeatures} />
+      );
+      fireEvent.click(screen.getByRole("button", { name: "See your Plus features" }));
+      expect(onSeeFeatures).toHaveBeenCalledTimes(1);
     });
   });
 });

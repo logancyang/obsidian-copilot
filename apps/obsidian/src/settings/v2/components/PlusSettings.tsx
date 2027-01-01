@@ -17,7 +17,11 @@ function getPlusUsageMock(): { currentPct: number; weeklyPct: number } | null {
 
 const LIFETIME_PLAN = "believer";
 
-export function PlusSettings() {
+interface PlusSettingsProps {
+  onSeeFeatures?: () => void;
+}
+
+export function PlusSettings({ onSeeFeatures }: PlusSettingsProps) {
   const app = useApp();
   const settings = useSettingsValue();
   const [error, setError] = useState<string | null>(null);
@@ -67,6 +71,7 @@ export function PlusSettings() {
         hasInactiveKey={license.status === "inactive"}
         isCheckingKey={isChecking}
         onSeePlans={() => navigateToPlusPage("settings")}
+        onSeeFeatures={onSeeFeatures}
         keyField={keyField}
       />
     );
@@ -82,6 +87,7 @@ export function PlusSettings() {
             : (license.plan ?? "Active")
       }
       keyField={keyField}
+      onSeeFeatures={onSeeFeatures}
     >
       {isPaidUser && usageData && (
         <div className="tw-flex tw-items-center tw-justify-between tw-gap-4 tw-border-t tw-border-border tw-pt-4 tw-text-sm">

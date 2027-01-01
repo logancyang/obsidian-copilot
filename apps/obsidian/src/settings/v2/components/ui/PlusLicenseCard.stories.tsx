@@ -22,6 +22,8 @@ export default meta;
 
 export const OnPlusTab: StoryObj<PlusLicenseCardProps> = {};
 
+export const OnBasicTab: StoryObj<PlusLicenseCardProps> = { args: { onSeeFeatures: () => {} } };
+
 export const Lifetime: StoryObj<PlusLicenseCardProps> = { args: { planLabel: "Lifetime" } };
 
 export const Checking: StoryObj<PlusLicenseCardProps> = { args: { planLabel: undefined } };

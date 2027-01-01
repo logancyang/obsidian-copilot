@@ -8,7 +8,7 @@ jest.mock("@/settings/v2/components/BasicSettings", () => {
   const { useSettingsSubPage } = jest.requireActual<typeof import("@/settings/v2/SettingsSubPage")>(
     "@/settings/v2/SettingsSubPage"
   );
-  const MockBasicSettings = () => {
+  const MockBasicSettings = ({ onSeePlusFeatures }: { onSeePlusFeatures: () => void }) => {
     const { open, close } = useSettingsSubPage();
     const [agentTab, setAgentTab] = useState("OpenCode");
     return (
@@ -28,11 +28,15 @@ jest.mock("@/settings/v2/components/BasicSettings", () => {
         >
           Edit approved rules
         </button>
+        <button type="button" onClick={onSeePlusFeatures}>
+          See your Plus features
+        </button>
       </div>
     );
   };
   return { BasicSettings: MockBasicSettings };
 });
+jest.mock("@/settings/v2/PlusTab", () => ({ PlusTab: () => <div>Plus tab content</div> }));
 jest.mock("@/miyo/settings/MiyoSettings", () => ({
   MiyoSettings: () => <div>Miyo settings content</div>,
 }));
@@ -115,6 +119,7 @@ describe("SettingsMainV2", () => {
 
       expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
         "Basic",
+        "Plus",
         "BYOK",
         "Miyo",
         "Skills",
@@ -123,6 +128,15 @@ describe("SettingsMainV2", () => {
         "Self-Host",
         "Advanced",
       ]);
+    });
+
+    it("opens the Plus tab from the Basic tab's Plus features link (https://github.com/Brevilabs/obsidian-copilot-private/issues/1194)", () => {
+      render(<SettingsMainV2 plugin={plugin} />);
+
+      fireEvent.click(screen.getByRole("button", { name: "See your Plus features" }));
+
+      expect(screen.getByRole("tab", { name: "Plus" }).getAttribute("aria-selected")).toBe("true");
+      expect(screen.getByText("Plus tab content")).not.toBeNull();
     });
 
     it("marks the Skills tab while a skill failed to load for https://github.com/Brevilabs/obsidian-copilot-private/issues/166", () => {

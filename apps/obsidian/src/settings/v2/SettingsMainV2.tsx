@@ -24,6 +24,8 @@ import React from "react";
 import { isDesktopRuntime } from "@/utils/desktopRuntime";
 import { AdvancedSettings } from "./components/AdvancedSettings";
 import { BasicSettings } from "./components/BasicSettings";
+import { PlusTab } from "./PlusTab";
+import { CopilotBrandIcon } from "@/components/ui/CopilotBrandIcon";
 import { DesktopOnlySettingsPanel } from "./components/DesktopOnlySettingsPanel";
 import { MiyoSettings } from "@/miyo/settings/MiyoSettings";
 import { SelfHostSettings } from "./components/SelfHostSettings";
@@ -44,8 +46,14 @@ const SkillsSettingsPanel: React.FC = () => {
   );
 };
 
+const BasicTab: React.FC = () => {
+  const { setSelectedTab } = useTab();
+  return <BasicSettings onSeePlusFeatures={() => setSelectedTab("plus")} />;
+};
+
 const icons: Record<CopilotSettingsTabId, JSX.Element> = {
   basic: <Cog className="tw-size-5" />,
+  plus: <CopilotBrandIcon className="tw-size-5" />,
   byok: <Cpu className="tw-size-5" />,
   miyo: <MiyoLogo className="tw-size-5" />,
   selfhost: <ShieldCheck className="tw-size-5" />,
@@ -56,7 +64,8 @@ const icons: Record<CopilotSettingsTabId, JSX.Element> = {
 };
 
 const components: Record<CopilotSettingsTabId, React.FC> = {
-  basic: () => <BasicSettings />,
+  basic: BasicTab,
+  plus: PlusTab,
   byok: () => <ByokPanel />,
   miyo: () => <MiyoSettings />,
   selfhost: () => <SelfHostSettings />,
@@ -68,6 +77,7 @@ const components: Record<CopilotSettingsTabId, React.FC> = {
 
 const TAB_LABELS: Record<CopilotSettingsTabId, string> = {
   basic: "Basic",
+  plus: "Plus",
   byok: "BYOK",
   miyo: "Miyo",
   selfhost: "Self-Host",

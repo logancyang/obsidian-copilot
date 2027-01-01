@@ -29,7 +29,8 @@ export type ProductUtmMedium =
   | "skill_no_license"
   | "skill_license_invalid"
   | "openartifacts_private_sharing"
-  | "openartifacts_access";
+  | "openartifacts_access"
+  | "plus_settings";
 
 export function createProductUrl(destination: ProductUrl, medium: ProductUtmMedium): string {
   const url = new URL(destination);

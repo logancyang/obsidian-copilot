@@ -115,6 +115,10 @@ export function isEntitlementVerificationPending(): boolean {
   return entitlementToken !== "" && verified.token !== entitlementToken;
 }
 
+export function useIsEntitlementVerificationPending(): boolean {
+  return React.useSyncExternalStore(subscribeToEntitlementChange, isEntitlementVerificationPending);
+}
+
 export function useIsPaidUser(): boolean | undefined {
   return useSettingsValue().isPaidUser;
 }

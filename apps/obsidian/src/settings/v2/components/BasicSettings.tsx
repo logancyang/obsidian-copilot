@@ -57,7 +57,11 @@ const AgentsSection: React.FC = () => {
   );
 };
 
-export const BasicSettings: React.FC = () => {
+interface BasicSettingsProps {
+  onSeePlusFeatures?: () => void;
+}
+
+export const BasicSettings: React.FC<BasicSettingsProps> = ({ onSeePlusFeatures }) => {
   const app = useApp();
   const settings = useSettingsValue();
   const [isChecking, setIsChecking] = useState(false);
@@ -192,7 +196,7 @@ export const BasicSettings: React.FC = () => {
 
   return (
     <div className="tw-space-y-4">
-      <PlusSettings />
+      <PlusSettings onSeeFeatures={onSeePlusFeatures} />
 
       <AgentsSection />
 
