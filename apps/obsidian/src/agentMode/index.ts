@@ -160,6 +160,7 @@ export type { ModelEnableGroup } from "@/components/ui/ModelEnableList";
 export { PlanPreviewView } from "./ui/PlanPreviewView";
 export { NoteQuotes } from "@/noteQuotes/NoteQuotes";
 export { openReportIssueModal } from "./ui/ReportIssueModal";
+export { CopilotPlusUsageReader } from "./backends/shared/copilotPlusUsage";
 export { closeRestoredTurnDiffs, registerTurnDiffCommands, TurnDiffView } from "./ui/TurnDiffView";
 export {
   backendDisplayOrder,

@@ -9,6 +9,10 @@ interface PasswordInputProps {
   placeholder?: string;
   disabled?: boolean;
   className?: string;
+  inputClassName?: string;
+  label?: string;
+  invalid?: boolean;
+  autoFocus?: boolean;
 }
 
 export function PasswordInput({
@@ -17,6 +21,10 @@ export function PasswordInput({
   placeholder,
   disabled,
   className,
+  inputClassName,
+  label,
+  invalid,
+  autoFocus,
 }: PasswordInputProps) {
   const [showPassword, setShowPassword] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -33,7 +41,10 @@ export function PasswordInput({
         onChange={(e) => onChange?.(e.target.value)}
         placeholder={placeholder}
         disabled={disabled}
-        className={cn("tw-w-full !tw-pr-7")}
+        label={label}
+        aria-invalid={invalid || undefined}
+        autoFocus={autoFocus}
+        className={cn("tw-w-full !tw-pr-7", invalid && "!tw-border-error", inputClassName)}
       />
       <div
         onClick={() => !disabled && setShowPassword(!showPassword)}

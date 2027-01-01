@@ -1,29 +1,51 @@
-import { Button } from "@/components/ui/button";
-import { PasswordInput } from "@/components/ui/password-input";
 import type { Meta, StoryObj } from "@/lib/story";
 import React from "react";
+import { LicenseKeyField } from "./LicenseKeyField";
 import { PlusUpsell, type PlusUpsellProps } from "./PlusUpsell";
+
+const keyField = { value: "", isChecking: false, isRejected: false };
+const ignore = () => {};
 
 const meta = {
   title: "Settings/Plus Upsell",
   component: PlusUpsell,
   parameters: { gallery: { host: "settings-tab", layout: "padded" } },
-  args: {
-    hasInactiveKey: false,
-    isCheckingKey: false,
-    onSeePlans: () => {},
-    keyField: (
-      <div className="tw-flex tw-items-center tw-gap-2">
-        <PasswordInput className="tw-w-full" placeholder="Enter your license key" />
-        <Button>Apply</Button>
-      </div>
-    ),
-  },
+  args: { onSeePlans: ignore, onEnterKey: ignore, onSeeFeatures: ignore },
 } satisfies Meta<PlusUpsellProps>;
 export default meta;
 
-export const Free: StoryObj<PlusUpsellProps> = {};
+export const OnBasicTab: StoryObj<PlusUpsellProps> = {};
 
-export const InactiveKey: StoryObj<PlusUpsellProps> = { args: { hasInactiveKey: true } };
+export const OnPlusTab: StoryObj<PlusUpsellProps> = { args: { onSeeFeatures: undefined } };
 
-export const OnBasicTab: StoryObj<PlusUpsellProps> = { args: { onSeeFeatures: () => {} } };
+export const EnteringKey: StoryObj<PlusUpsellProps> = {
+  args: { keyField: <LicenseKeyField {...keyField} onChange={ignore} onApply={ignore} /> },
+};
+
+export const CheckingKey: StoryObj<PlusUpsellProps> = {
+  args: {
+    keyField: (
+      <LicenseKeyField
+        {...keyField}
+        value="plus-license-key-0000"
+        isChecking
+        onChange={ignore}
+        onApply={ignore}
+      />
+    ),
+  },
+};
+
+export const RejectedKey: StoryObj<PlusUpsellProps> = {
+  args: {
+    keyField: (
+      <LicenseKeyField
+        {...keyField}
+        value="wrong-key"
+        isRejected
+        onChange={ignore}
+        onApply={ignore}
+      />
+    ),
+  },
+};

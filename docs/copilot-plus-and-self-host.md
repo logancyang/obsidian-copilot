@@ -108,9 +108,16 @@ The [privacy policy](https://www.obsidiancopilot.com/en/privacy) describes how C
 ## Add or change a license
 
 1. Open **Settings → Copilot → Basic**.
-2. In the **Copilot Plus** box, select **Enter a key** and paste your license key. If a key is already active, the box is called **Copilot license** and shows the key field.
+2. In the **Copilot Plus** box, select **Enter license key** and paste your key.
 3. Select **Apply**.
 4. Choose which [premium models](premium-models.md#add-or-hide-models) to show.
+
+Once a key works, your license moves to **Settings → Copilot → Plus**. The top of the tab shows your plan and how much of your five-hour and weekly limits you have used.
+
+- **Manage plan** opens the [Copilot dashboard](https://www.obsidiancopilot.com/en/dashboard).
+- **Remove** takes the key off this device and turns Plus features off. To change keys, remove the current one, then enter the new one.
+
+If a key stops working, **Basic** and **Plus** show it as **Inactive**. Select **Enter another key** or **Renew plan**. Your Plus switches keep their settings until a key works again.
 
 Use the [Copilot dashboard](https://www.obsidiancopilot.com/en/dashboard) for current plan, allowance, and credit details. Removing a Copilot license does not remove your BYOK providers or vendor subscriptions.
 

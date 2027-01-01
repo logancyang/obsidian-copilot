@@ -66,4 +66,16 @@ export function TextButton({ className, ...props }: ButtonProps): React.ReactEle
   );
 }
 
+export function QuietButton({ className, ...props }: ButtonProps): React.ReactElement {
+  return (
+    <TextButton
+      className={cn(
+        "tw-py-1.5 tw-text-ui-small tw-text-muted tw-no-underline hover:tw-text-normal hover:tw-no-underline",
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
 export { Button, buttonVariants };

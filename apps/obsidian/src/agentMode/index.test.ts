@@ -46,6 +46,7 @@ jest.mock("@/projects/ui/ProjectInfoPopover", () => ({}));
 jest.mock("@/projects/ui/ProjectFilesView", () => ({}));
 jest.mock("@/logger", () => ({ logError: jest.fn() }));
 jest.mock("@/miyo/MiyoClient", () => ({ MiyoClient: jest.fn() }));
+jest.mock("./backends/shared/copilotPlusUsage", () => ({ CopilotPlusUsageReader: jest.fn() }));
 jest.mock("@/utils", () => ({ err2String: jest.fn() }));
 jest.mock("@/modelManagement", () => ({
   BackendConfigRegistry: jest.requireActual("@/modelManagement/backends/BackendConfigRegistry")

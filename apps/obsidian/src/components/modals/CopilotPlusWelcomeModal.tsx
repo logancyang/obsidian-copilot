@@ -52,7 +52,7 @@ export function CopilotPlusWelcomeModalContent({
         </ul>
       </div>
       <p className="tw-m-0 tw-text-ui-small tw-text-muted">
-        Configure them on{" "}
+        Manage each setting in{" "}
         {onOpenPlusTab ? (
           <TextButton
             className="tw-text-ui-small"

@@ -1,19 +1,17 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
-import { PlusUpsell } from "./PlusUpsell";
+import { PlusUpsell, type PlusUpsellProps } from "./PlusUpsell";
+
+const ISSUE_1200 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1200";
+
+const renderUpsell = (props: Partial<PlusUpsellProps> = {}) =>
+  render(<PlusUpsell onSeePlans={jest.fn()} onEnterKey={jest.fn()} {...props} />);
 
 describe("PlusUpsell", () => {
   describe("PlusUpsell()", () => {
     it("pitches Plus and opens the plans from its button", () => {
       const onSeePlans = jest.fn();
-      render(
-        <PlusUpsell
-          hasInactiveKey={false}
-          isCheckingKey={false}
-          onSeePlans={onSeePlans}
-          keyField="key field"
-        />
-      );
+      renderUpsell({ onSeePlans });
 
       expect(screen.getByText("Current plan: Free")).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: "Upgrade to Plus" }));
@@ -21,14 +19,7 @@ describe("PlusUpsell", () => {
     });
 
     it("links OpenArtifacts and Miyo to their sites", () => {
-      render(
-        <PlusUpsell
-          hasInactiveKey={false}
-          isCheckingKey={false}
-          onSeePlans={jest.fn()}
-          keyField="key field"
-        />
-      );
+      renderUpsell();
 
       expect(screen.getByRole("link", { name: "OpenArtifacts" }).getAttribute("href")).toBe(
         "https://openartifacts.ai/?utm_source=obsidian_copilot&utm_medium=license_settings"
@@ -38,61 +29,27 @@ describe("PlusUpsell", () => {
       );
     });
 
-    it("keeps the key field out of a free user's way until they ask for it", () => {
-      render(
-        <PlusUpsell
-          hasInactiveKey={false}
-          isCheckingKey={false}
-          onSeePlans={jest.fn()}
-          keyField="key field"
-        />
-      );
+    it(`asks for the key field from Enter license key, and shows it in place of the other actions (${ISSUE_1200})`, () => {
+      const onEnterKey = jest.fn();
+      const { unmount } = renderUpsell({ onEnterKey });
+      fireEvent.click(screen.getByRole("button", { name: "Enter license key" }));
+      expect(onEnterKey).toHaveBeenCalledTimes(1);
+      unmount();
 
-      expect(screen.queryByText("key field")).toBeNull();
-      fireEvent.click(screen.getByRole("button", { name: "Enter a key" }));
+      renderUpsell({ keyField: "key field" });
       expect(screen.getByText("key field")).toBeTruthy();
+      expect(screen.queryAllByRole("button")).toHaveLength(0);
     });
 
-    it("shows the key field right away when the stored key grants nothing", () => {
-      render(
-        <PlusUpsell
-          hasInactiveKey
-          isCheckingKey={false}
-          onSeePlans={jest.fn()}
-          keyField="key field"
-        />
-      );
-
-      expect(screen.getByText("Inactive")).toBeTruthy();
-      expect(screen.getByText("key field")).toBeTruthy();
-    });
-    it("links to everything Plus adds beside the upgrade button when it can open the Plus tab — https://github.com/Brevilabs/obsidian-copilot-private/issues/1194", () => {
+    it("leads to the Plus tab only where it can open it — https://github.com/Brevilabs/obsidian-copilot-private/issues/1194", () => {
       const onSeeFeatures = jest.fn();
-      render(
-        <PlusUpsell
-          hasInactiveKey={false}
-          isCheckingKey={false}
-          onSeePlans={jest.fn()}
-          onSeeFeatures={onSeeFeatures}
-          keyField="key field"
-        />
-      );
-
-      fireEvent.click(screen.getByRole("button", { name: "See everything Plus adds" }));
+      const { container, unmount } = renderUpsell({ onSeeFeatures });
+      expect(container.textContent).toContain("Explore how it empowers you on the Plus tab.");
+      fireEvent.click(screen.getByRole("button", { name: "on the Plus tab" }));
       expect(onSeeFeatures).toHaveBeenCalledTimes(1);
-    });
+      unmount();
 
-    it("offers no Plus tab link where it has nowhere to go", () => {
-      render(
-        <PlusUpsell
-          hasInactiveKey={false}
-          isCheckingKey={false}
-          onSeePlans={jest.fn()}
-          keyField="key field"
-        />
-      );
-
-      expect(screen.queryByRole("button", { name: "See everything Plus adds" })).toBeNull();
+      expect(renderUpsell().container.textContent).not.toContain("Explore how it empowers you");
     });
   });
 });

@@ -230,17 +230,17 @@ export function PlusFeatures({
   controls,
   notes,
 }: PlusFeaturesProps) {
-  const licensed = license === "active";
+  const hasLicense = license !== "none";
   const rows = (features: readonly PlusFeatureId[]) =>
     features.map((id) => (
       <PlusFeatureRow
         key={id}
         id={id}
-        control={licensed ? controls[id] : undefined}
-        note={licensed ? notes?.[id] : undefined}
+        control={hasLicense ? controls[id] : undefined}
+        note={hasLicense ? notes?.[id] : undefined}
       />
     ));
-  const toolsHeading = "Tools Copilot can use";
+  const toolsHeading = "Extra tools for Copilot Chat";
   return (
     <div className="tw-space-y-4">
       {licenseCard}
@@ -253,16 +253,14 @@ export function PlusFeatures({
         <SettingSection label={toolsHeading}>{rows(TOOL_FEATURES)}</SettingSection>
       )}
       <SettingSection label="Powered by Copilot AI">{rows(CHAT_FEATURES)}</SettingSection>
-      <SettingSection label={licensed ? "Also in your plan" : "Also in Plus"}>
+      <SettingSection label={hasLicense ? "Also in your plan" : "Also in Plus"}>
         {rows(PLAN_FEATURES)}
       </SettingSection>
-      {/* Free and expired users get one plans line instead of a lock tag on every row. https://github.com/Brevilabs/obsidian-copilot-private/issues/1194 */}
-      {!licensed && (
+      {/* Free users get one plans line instead of a lock tag on every row. https://github.com/Brevilabs/obsidian-copilot-private/issues/1194 */}
+      {!hasLicense && (
         <div className="tw-flex tw-items-center tw-gap-2 tw-px-2 tw-text-ui-small tw-text-muted">
           <Lock className="tw-size-3.5 tw-flex-none" />
-          {license === "inactive"
-            ? "Renew Copilot Plus to turn these back on. Your choices are kept."
-            : "Everything on this tab comes with Copilot Plus."}
+          Everything on this tab comes with Copilot Plus.
           <a
             href={PLANS_URL}
             target="_blank"
