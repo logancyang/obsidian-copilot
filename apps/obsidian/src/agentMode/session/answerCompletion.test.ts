@@ -87,6 +87,26 @@ describe("answerCompletion", () => {
         expect(answer()).toBe("Launched a helper.\n\nREPORT: it says hello.");
       });
 
+      it("ends the answer with its last task when the agent reports tasks in turns it never marks, keeping the answer's turn text https://github.com/logancyang/obsidian-copilot/issues/4904", () => {
+        const { feed, answer } = track();
+        const unmarkedEnd = (taskId: string) =>
+          event({ sessionUpdate: "task_ended", taskId, status: "completed", unmarkedReport: true });
+
+        const ends = feed(
+          turnStarted("t1"),
+          text("Launched two helpers."),
+          taskStarted("task-1"),
+          taskStarted("task-2"),
+          turnEnded("t1"),
+          unmarkedEnd("task-1"),
+          unmarkedEnd("task-2")
+        );
+
+        expect(ends.slice(0, -1).every((end) => end === null)).toBe(true);
+        expect(ends.at(-1)).toEqual({ error: undefined });
+        expect(answer()).toBe("Launched two helpers.");
+      });
+
       it("ends an answer waiting on a background task with the disconnect error when the agent exits (https://github.com/Brevilabs/obsidian-copilot-private/issues/175)", () => {
         const { feed, answer } = track();
         const exited = new Error("Claude exited");

@@ -4776,6 +4776,9 @@ describe("AgentSession", () => {
         ).toBe(true);
         expect(
           makeSession(mock, { getDescriptor: () => OpencodeBackendDescriptor }).canStopTasks()
+        ).toBe(true);
+        expect(
+          makeSession(mock, { getDescriptor: () => CodexBackendDescriptor }).canStopTasks()
         ).toBe(false);
       });
     });

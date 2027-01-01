@@ -43,6 +43,7 @@ import type {
 import { PERMISSION_OPTION_KINDS } from "@/agentMode/session/types";
 import { resolveToolName } from "@/agentMode/session/toolName";
 import { translateBackendState } from "@/agentMode/session/translateBackendState";
+import { OPENCODE_CHILD_SESSION_META } from "./opencodeChildTasks";
 
 function modeStateFromAcp(state: SessionModeState | null | undefined): RawModeState | null {
   if (!state) return null;
@@ -441,8 +442,11 @@ export function acpPermissionRequestToPrompt(
   presentPermissionOption?: (option: PermissionOption, metadata: unknown) => PermissionOption
 ): PermissionPrompt {
   const call = req.toolCall;
+  // A subagent's request waits in its task, which OpenCode names by the child session that asks. https://github.com/logancyang/obsidian-copilot/issues/4904
+  const child = call._meta?.[OPENCODE_CHILD_SESSION_META] as { id?: unknown } | undefined;
   return {
     sessionId: sessionIdFromAcp(req.sessionId),
+    ...(typeof child?.id === "string" ? { requester: { taskId: child.id } } : {}),
     toolCall: {
       toolCallId: call.toolCallId,
       title: call.title ?? "Tool call",

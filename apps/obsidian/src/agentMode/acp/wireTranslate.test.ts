@@ -686,6 +686,18 @@ const testAcpPermissionRequestToPrompt = () => {
       },
     ]);
   });
+
+  it("asks on behalf of the main agent when the request names no child session", () => {
+    expect(acpPermissionRequestToPrompt(permissionRequest(undefined)).requester).toBeUndefined();
+  });
+
+  it("asks on behalf of the subagent task named by the requesting child session https://github.com/logancyang/obsidian-copilot/issues/4904", () => {
+    const request = permissionRequest(undefined);
+    request.toolCall._meta = {
+      "opencode/child-session": { id: "child-1", parentID: SESSION_ID, depth: 1 },
+    };
+    expect(acpPermissionRequestToPrompt(request).requester).toEqual({ taskId: "child-1" });
+  });
 };
 
 describe("wireTranslate", () => {
