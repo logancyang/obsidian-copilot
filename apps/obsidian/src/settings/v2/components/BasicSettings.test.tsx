@@ -1,8 +1,9 @@
 import { DEFAULT_SETTINGS } from "@/constants";
 import { settingsAtom, settingsStore } from "@/settings/model";
+import { openCopilotSettings } from "@/settings/openSettings";
 import { BasicSettings } from "@/settings/v2/components/BasicSettings";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { Notice } from "obsidian";
+import { Notice, type App } from "obsidian";
 import React from "react";
 
 jest.mock("@/settings/v2/components/PlusSettings", () => ({
@@ -18,7 +19,7 @@ jest.mock("@/settings/v2/components/AgentSettings", () => ({
 }));
 
 jest.mock("@/settings/v2/components/QuickChatPanel", () => ({
-  QuickChatPanel: () => <div>Quick Chat models</div>,
+  QuickChatPanel: () => <div>Quick Chat panel</div>,
 }));
 
 const isDesktopRuntime = jest.fn<boolean, []>().mockReturnValue(true);
@@ -74,6 +75,19 @@ jest.mock("@/components/modals/ConfirmModal", () => ({
   },
 }));
 
+const rowOf = (title: string) =>
+  within(screen.getByText(title, { selector: "div" }).parentElement!.parentElement!);
+
+const applyFolder = () =>
+  fireEvent.click(rowOf("Copilot folder location").getByRole("button", { name: "Apply" }));
+
+const applyTemplate = (template: string) => {
+  fireEvent.change(screen.getByRole("textbox", { name: "Chat note name template" }), {
+    target: { value: template },
+  });
+  fireEvent.click(rowOf("Chat note name template").getByRole("button", { name: "Apply" }));
+};
+
 describe("BasicSettings", () => {
   describe("BasicSettings()", () => {
     beforeEach(() => {
@@ -104,51 +118,78 @@ describe("BasicSettings", () => {
       ).toBeTruthy();
     });
 
+    it("scrolls once to Enable tab management when settings open at it, after the agents above it show (https://github.com/Brevilabs/obsidian-copilot-private/issues/1200)", async () => {
+      const scrolledTo: { text: string | null; agentsShown: boolean }[] = [];
+      HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+        scrolledTo.push({
+          text: this.textContent,
+          agentsShown: screen.queryByTestId("agents-section") !== null,
+        });
+      };
+      const settingsApp = { setting: { open: jest.fn(), openTabById: jest.fn() } };
+      openCopilotSettings(settingsApp as unknown as App, window, "basic", "enableTabManagement");
+
+      const { unmount } = render(<BasicSettings />);
+      await screen.findByTestId("agents-section");
+      const expected = [
+        { text: "Enable tab managementShow a tab for each open chat.", agentsShown: true },
+      ];
+      await waitFor(() => expect(scrolledTo).toEqual(expected));
+
+      unmount();
+      render(<BasicSettings />);
+      await screen.findByTestId("agents-section");
+      expect(scrolledTo).toEqual(expected);
+    });
+
     it("shows Quick Chat settings beside the desktop agent notice on mobile (https://github.com/Brevilabs/obsidian-copilot-private/issues/373)", async () => {
       isDesktopRuntime.mockReturnValue(false);
       render(<BasicSettings />);
       expect(screen.getByText("Agent settings are available on desktop.")).not.toBeNull();
       expect(screen.queryByTestId("agents-section")).toBeNull();
-      expect(screen.getByText("Quick Chat models")).not.toBeNull();
+      expect(screen.getByText("Quick Chat")).not.toBeNull();
+      expect(screen.getByText("Quick Chat panel")).not.toBeNull();
       expect(screen.getByText("General")).not.toBeNull();
     });
 
-    it("hides the filename template behind a collapsed Advanced disclosure", () => {
+    it("saves a chat note name template that has the date, time and topic", () => {
       render(<BasicSettings />);
-      expect(screen.getByRole("button", { name: "Advanced" })).not.toBeNull();
-      expect(screen.queryByText("Chat note name template")).toBeNull();
-
-      fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
-      expect(screen.getByText("Chat note name template")).not.toBeNull();
+      applyTemplate("{$topic} {$date} {$time}");
+      expect(settingsStore.get(settingsAtom).defaultConversationNoteName).toBe(
+        "{$topic} {$date} {$time}"
+      );
     });
 
-    it("keeps the template reachable when autosave is off", () => {
-      settingsStore.set(settingsAtom, {
-        ...DEFAULT_SETTINGS,
-        copilotFolder: "copilot",
-        autosaveChat: false,
-      });
+    it("keeps the saved chat note name template when a required part is missing", () => {
       render(<BasicSettings />);
+      applyTemplate("{$topic}");
+      expect(settingsStore.get(settingsAtom).defaultConversationNoteName).toBe(
+        DEFAULT_SETTINGS.defaultConversationNoteName
+      );
+      expect(Notice).toHaveBeenCalledWith(expect.stringContaining("{$date}, {$time}"), 4000);
+    });
 
-      fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
-      expect(screen.getByText("Chat note name template")).not.toBeNull();
+    it("turns on tab management from its switch under General, which starts off (https://github.com/Brevilabs/obsidian-copilot-private/issues/1162)", () => {
+      render(<BasicSettings />);
+      expect(settingsStore.get(settingsAtom).enableTabManagement).toBe(false);
+
+      fireEvent.click(rowOf("Enable tab management").getByRole("switch"));
+
+      expect(settingsStore.get(settingsAtom).enableTabManagement).toBe(true);
     });
 
     it("turns off active-note auto-attach from its switch (https://github.com/logancyang/obsidian-copilot/issues/3663)", () => {
       render(<BasicSettings />);
 
-      const row = screen.getByText("Auto-attach active note").parentElement!.parentElement!;
-      fireEvent.click(within(row).getByRole("switch"));
+      fireEvent.click(rowOf("Auto-attach active note").getByRole("switch"));
 
       expect(settingsStore.get(settingsAtom).autoAttachActiveNote).toBe(false);
     });
 
-    it("turns off the note selection toolbar from its switch, saying selecting text then no longer shows Add to chat (https://github.com/Brevilabs/obsidian-copilot-private/issues/1105)", () => {
+    it("turns off the note selection toolbar from its switch (https://github.com/Brevilabs/obsidian-copilot-private/issues/1105)", () => {
       render(<BasicSettings />);
 
-      const row = screen.getByText("Note selection toolbar").parentElement!.parentElement!;
-      expect(within(row).getByText(/selecting text no longer shows it/)).not.toBeNull();
-      fireEvent.click(within(row).getByRole("switch"));
+      fireEvent.click(rowOf("Note selection toolbar").getByRole("switch"));
 
       expect(settingsStore.get(settingsAtom).noteSelectionToolbar).toBe(false);
     });
@@ -161,7 +202,7 @@ describe("BasicSettings", () => {
     it("rejects an invalid root on Apply without opening the confirm modal", () => {
       render(<BasicSettings />);
       fireEvent.change(screen.getByLabelText("Copilot folder"), { target: { value: "../escape" } });
-      fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+      applyFolder();
       expect(Notice).toHaveBeenCalledTimes(1);
       expect(modalCtor).not.toHaveBeenCalled();
       expect(applyCopilotRootChange).not.toHaveBeenCalled();
@@ -172,7 +213,7 @@ describe("BasicSettings", () => {
       fireEvent.change(screen.getByLabelText("Copilot folder"), {
         target: { value: ".vault-config/plugins" },
       });
-      fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+      applyFolder();
 
       expect(Notice).toHaveBeenCalledTimes(1);
       expect(modalCtor).not.toHaveBeenCalled();
@@ -183,7 +224,7 @@ describe("BasicSettings", () => {
       findCopilotRootFileConflict.mockReturnValue("ai.txt");
       render(<BasicSettings />);
       fireEvent.change(screen.getByLabelText("Copilot folder"), { target: { value: "ai.txt" } });
-      fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+      applyFolder();
       expect(Notice).toHaveBeenCalledTimes(1);
       expect(modalCtor).not.toHaveBeenCalled();
       expect(applyCopilotRootChange).not.toHaveBeenCalled();
@@ -193,7 +234,7 @@ describe("BasicSettings", () => {
       copilotRootContainsNotes.mockReturnValue(true);
       render(<BasicSettings />);
       fireEvent.change(screen.getByLabelText("Copilot folder"), { target: { value: "existing" } });
-      fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+      applyFolder();
 
       expect(modalCtor).toHaveBeenCalledTimes(1);
       expect(capturedConfirmButtonText).toBe("Use folder");
@@ -212,7 +253,7 @@ describe("BasicSettings", () => {
       copilotRootContainsNotes.mockReturnValue(true);
       render(<BasicSettings />);
       fireEvent.change(screen.getByLabelText("Copilot folder"), { target: { value: "old-root" } });
-      fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+      applyFolder();
 
       expect(copilotRootContainsNotes).toHaveBeenCalledWith(expect.anything(), "old-root");
       expect(modalCtor).toHaveBeenCalledTimes(1);
@@ -222,7 +263,7 @@ describe("BasicSettings", () => {
     it("opens the confirm modal for a valid new root and applies the change on confirm", () => {
       render(<BasicSettings />);
       fireEvent.change(screen.getByLabelText("Copilot folder"), { target: { value: "ai" } });
-      fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+      applyFolder();
       expect(modalCtor).toHaveBeenCalledTimes(1);
       expect(capturedConfirmButtonText).toBe("Change folder");
       expect(applyCopilotRootChange).not.toHaveBeenCalled();
@@ -233,7 +274,7 @@ describe("BasicSettings", () => {
 
     it("does nothing when Apply is pressed with the current root unchanged", () => {
       render(<BasicSettings />);
-      fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+      applyFolder();
       expect(modalCtor).not.toHaveBeenCalled();
       expect(applyCopilotRootChange).not.toHaveBeenCalled();
     });
@@ -246,7 +287,7 @@ describe("BasicSettings", () => {
 
     it("lands a pending edit before opening the file, so the open cannot race the save", async () => {
       render(<BasicSettings />);
-      const editor = await screen.findByRole("textbox", { name: "Custom vault instructions" });
+      const editor = await screen.findByRole("textbox", { name: "Custom instructions" });
       fireEvent.change(editor, { target: { value: "Always cite." } });
 
       fireEvent.click(screen.getByRole("button", { name: /Open AGENTS.md/ }));
@@ -262,7 +303,7 @@ describe("BasicSettings", () => {
       readAgentsFile.mockResolvedValue("Cite every source.");
       render(<BasicSettings />);
       const editor = await screen.findByRole<HTMLTextAreaElement>("textbox", {
-        name: "Custom vault instructions",
+        name: "Custom instructions",
       });
       expect(editor.value).toBe("Cite every source.");
       expect(readAgentsFile).toHaveBeenCalledWith(expect.anything(), "");
@@ -272,7 +313,7 @@ describe("BasicSettings", () => {
       jest.useFakeTimers();
       try {
         render(<BasicSettings />);
-        const editor = await screen.findByRole("textbox", { name: "Custom vault instructions" });
+        const editor = await screen.findByRole("textbox", { name: "Custom instructions" });
         fireEvent.change(editor, { target: { value: "Always cite." } });
 
         expect(writeAgentsFile).not.toHaveBeenCalled();
@@ -297,7 +338,7 @@ describe("BasicSettings", () => {
             })
         );
         render(<BasicSettings />);
-        const editor = await screen.findByRole("textbox", { name: "Custom vault instructions" });
+        const editor = await screen.findByRole("textbox", { name: "Custom instructions" });
 
         fireEvent.change(editor, { target: { value: "First" } });
         await act(async () => {
@@ -327,7 +368,7 @@ describe("BasicSettings", () => {
       jest.useFakeTimers();
       try {
         const { unmount } = render(<BasicSettings />);
-        const editor = await screen.findByRole("textbox", { name: "Custom vault instructions" });
+        const editor = await screen.findByRole("textbox", { name: "Custom instructions" });
         fireEvent.change(editor, { target: { value: "Half a thou" } });
         unmount();
         await act(async () => {

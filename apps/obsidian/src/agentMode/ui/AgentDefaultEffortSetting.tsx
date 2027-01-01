@@ -27,6 +27,7 @@ export function AgentDefaultEffortSetting({
       value={supported ? (value ?? "") : ""}
       onChange={(nextValue) => onChange(nextValue === "" ? null : nextValue)}
       options={selectOptions}
+      controlClassName="sm:tw-w-[220px]"
       disabled={!supported}
     />
   );

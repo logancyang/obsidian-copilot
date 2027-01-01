@@ -45,7 +45,7 @@ export const ClaudeSettingsPanel: React.FC<Props> = ({ app }) => {
       <SettingItem
         type="switch"
         title="Show extended thinking"
-        description="Show the model's reasoning as it works. Uses more tokens."
+        description="Uses more tokens."
         checked={Boolean(settings.agentMode?.backends?.claude?.enableThinking)}
         onCheckedChange={(checked) => updateClaudeFields({ enableThinking: checked })}
       />
@@ -55,7 +55,7 @@ export const ClaudeSettingsPanel: React.FC<Props> = ({ app }) => {
         title="Claude in Chrome"
         description={
           <>
-            Let Claude use your Chrome browser. Requires the{" "}
+            Requires the{" "}
             <a
               href="https://claude.com/chrome"
               target="_blank"
@@ -79,10 +79,9 @@ export const ClaudeSettingsPanel: React.FC<Props> = ({ app }) => {
       />
 
       <EnvOverridesSetting
-        backendDisplayName="Claude"
         value={settings.agentMode?.backends?.claude?.envOverrides}
         onChange={(next) => updateClaudeFields({ envOverrides: next })}
-        hintExamples={["CLAUDE_CONFIG_DIR", "HTTPS_PROXY"]}
+        nameExample="CLAUDE_CONFIG_DIR"
       />
     </>
   );

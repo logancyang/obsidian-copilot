@@ -15,7 +15,7 @@ import {
   NOTIFICATION_SOUND_OPTIONS,
   isNotificationSoundId,
 } from "@/utils/notificationSoundCatalog";
-import { SettingSection } from "@/components/ui/setting-section";
+import { SettingSection, SettingSectionHeading } from "@/components/ui/setting-section";
 import {
   SettingTabStrip,
   TabContent,
@@ -99,36 +99,9 @@ export const AgentSettings: React.FC<AgentSettingsProps> = ({
     : orderedDescriptors[0].id;
 
   return (
-    <section className="tw-space-y-4">
-      <SettingSection label="Agents">
-        <SettingItem
-          type="select"
-          title="Default agent"
-          description="The agent new chats start with. Picking another agent's model in a chat also changes this."
-          value={activeBackendValue}
-          onChange={(value) =>
-            setSettings((cur) => ({ agentMode: { ...cur.agentMode, activeBackend: value } }))
-          }
-          options={orderedDescriptors.map((d) => ({ label: d.displayName, value: d.id }))}
-        />
-        <AgentNotificationSoundSettings
-          enabled={settings.agentMode.notificationSound}
-          onEnabledChange={(enabled) =>
-            setSettings((cur) => ({ agentMode: { ...cur.agentMode, notificationSound: enabled } }))
-          }
-          onSoundChange={(value) => {
-            if (!isNotificationSoundId(value)) return;
-            setSettings((cur) => ({
-              agentMode: { ...cur.agentMode, notificationSoundId: value },
-            }));
-            playNotificationSound(value);
-          }}
-          soundId={settings.agentMode.notificationSoundId}
-          soundOptions={NOTIFICATION_SOUND_OPTIONS}
-        />
-      </SettingSection>
-
+    <section className="tw-space-y-5">
       <div className="tw-flex tw-flex-col">
+        <SettingSectionHeading className="tw-mb-3">Agents</SettingSectionHeading>
         <div ref={tabStripRef}>
           <SettingTabStrip
             tabs={tabs}
@@ -156,6 +129,33 @@ export const AgentSettings: React.FC<AgentSettingsProps> = ({
           <QuickChatPanel />
         </TabContent>
       </div>
+
+      <SettingSection label="All agents">
+        <SettingItem
+          type="select"
+          title="Default agent"
+          value={activeBackendValue}
+          onChange={(value) =>
+            setSettings((cur) => ({ agentMode: { ...cur.agentMode, activeBackend: value } }))
+          }
+          options={orderedDescriptors.map((d) => ({ label: d.displayName, value: d.id }))}
+        />
+        <AgentNotificationSoundSettings
+          enabled={settings.agentMode.notificationSound}
+          onEnabledChange={(enabled) =>
+            setSettings((cur) => ({ agentMode: { ...cur.agentMode, notificationSound: enabled } }))
+          }
+          onSoundChange={(value) => {
+            if (!isNotificationSoundId(value)) return;
+            setSettings((cur) => ({
+              agentMode: { ...cur.agentMode, notificationSoundId: value },
+            }));
+            playNotificationSound(value);
+          }}
+          soundId={settings.agentMode.notificationSoundId}
+          soundOptions={NOTIFICATION_SOUND_OPTIONS}
+        />
+      </SettingSection>
     </section>
   );
 };
@@ -231,7 +231,7 @@ const BackendPanel: React.FC<{
           <SettingItem
             type="custom"
             title="Approved rules"
-            description={`Actions ${descriptor.displayName} may take without asking, saved when you chose an “always” option.`}
+            description={`Actions ${descriptor.displayName} may take without asking.`}
           >
             <Button
               variant="secondary"

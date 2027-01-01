@@ -34,7 +34,7 @@ enable a model; a license is still required to use it.
 
 Licensed models can appear in both places:
 
-- **Basic → Agents → Quick Chat** for regular Copilot chat on desktop, or **Basic → Quick Chat models** on mobile.
+- **Basic → Agents → Quick Chat** for regular Copilot chat on desktop, or **Basic → Quick Chat** on mobile.
 - **Basic → Agents → OpenCode** for Copilot Chat.
 
 They do not appear under Claude or Codex, because those agents use their own
@@ -75,7 +75,7 @@ models, you can enter a model ID yourself.
 New chat models are enabled for Quick Chat and OpenCode by default. You can
 curate each list independently:
 
-- **Basic → Agents → Quick Chat** controls **Quick Chat models** and its
+- **Basic → Agents → Quick Chat** controls the models Quick Chat can use and its
   **Default model**.
 - **Basic → Agents → OpenCode** controls the models OpenCode can use and its
   **Default model**.

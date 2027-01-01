@@ -2,7 +2,10 @@ import type { CopilotSettingsTabId } from "@/settings/settingsTabs";
 import { callMethod, isRecord, readProperty } from "@/utils/obsidianInternals";
 import type { App } from "obsidian";
 
+export type CopilotSettingRow = "enableTabManagement";
+
 let requestedCopilotSettingsTab: CopilotSettingsTabId | null = null;
+let requestedCopilotSettingRow: CopilotSettingRow | null = null;
 
 interface ObsidianSettingsController {
   open: () => void;
@@ -12,10 +15,12 @@ interface ObsidianSettingsController {
 export function openCopilotSettings(
   app: App,
   ownerWindow: Window,
-  tab: CopilotSettingsTabId
+  tab: CopilotSettingsTabId,
+  row: CopilotSettingRow | null = null
 ): void {
   const settings = (app as unknown as { setting: ObsidianSettingsController }).setting;
   requestedCopilotSettingsTab = tab;
+  requestedCopilotSettingRow = row;
   settings.open();
   // Opening settings consumes the request immediately when Copilot is already
   // selected. Otherwise hand off after the modal opens so Copilot renders only
@@ -46,4 +51,10 @@ export function consumeRequestedCopilotSettingsTab(): CopilotSettingsTabId {
   const requestedTab = requestedCopilotSettingsTab ?? "basic";
   requestedCopilotSettingsTab = null;
   return requestedTab;
+}
+
+export function consumeRequestedCopilotSettingRow(): CopilotSettingRow | null {
+  const requestedRow = requestedCopilotSettingRow;
+  requestedCopilotSettingRow = null;
+  return requestedRow;
 }

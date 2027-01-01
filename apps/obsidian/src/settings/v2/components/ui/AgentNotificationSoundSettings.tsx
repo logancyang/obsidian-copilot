@@ -25,7 +25,7 @@ export const AgentNotificationSoundSettings: React.FC<AgentNotificationSoundSett
     <SettingItem
       type="switch"
       title="Notification"
-      description="Plays a short sound when an agent finishes a turn."
+      description="Play a sound when an agent finishes."
       checked={enabled}
       onCheckedChange={onEnabledChange}
     />
@@ -33,7 +33,6 @@ export const AgentNotificationSoundSettings: React.FC<AgentNotificationSoundSett
       <SettingItem
         type="select"
         title="Sound"
-        description="Choose which sound to play."
         value={soundId}
         onChange={onSoundChange}
         options={[...soundOptions]}

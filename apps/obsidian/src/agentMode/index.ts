@@ -185,7 +185,7 @@ function useOneTimeDialog(): ReturnType<CopilotHomeFeatures["useOneTimeDialog"]>
     oneTimeDialogShownThisLoad.add(app);
     updateSetting("chatTabsOnboardingSeen", true);
     new ChatTabsOnboardingModal(app, (ownerWindow) =>
-      openCopilotSettings(app, ownerWindow, "advanced")
+      openCopilotSettings(app, ownerWindow, "basic", "enableTabManagement")
     ).open();
   }, [app]);
   const showPlusToolsUpdate = useMemo(
