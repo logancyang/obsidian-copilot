@@ -70,5 +70,47 @@ describe("use-draggable", () => {
       expect(screen.getByTestId("position").textContent).toBe("40,-20");
       expect(screen.getByTestId("panel").dataset.dragging).toBe("false");
     });
+
+    it("clears the stranded body suppression when the restoring pointerup carries another pointerId (https://github.com/logancyang/obsidian-copilot/issues/5037)", () => {
+      render(<DraggablePanel />);
+
+      touchPointer(screen.getByTestId("handle"), "pointerdown", 100, 100, 1);
+      expect(document.body.classList.contains("tw-select-none")).toBe(true);
+
+      touchPointer(document, "pointerup", 130, 60, 2);
+      expect(document.body.classList.contains("tw-select-none")).toBe(false);
+      expect(document.body.classList.contains("tw-cursor-grabbing")).toBe(false);
+
+      expect(screen.getByTestId("panel").dataset.dragging).toBe("true");
+      touchPointer(document, "pointermove", 130, 60, 1);
+      touchPointer(document, "pointerup", 130, 60, 1);
+      expect(screen.getByTestId("panel").dataset.dragging).toBe("false");
+      expect(screen.getByTestId("position").textContent).toBe("40,-20");
+    });
+
+    it("clears the stranded body suppression when the pointer is released outside the document and any later pointer event arrives (https://github.com/logancyang/obsidian-copilot/issues/5037)", () => {
+      render(<DraggablePanel />);
+
+      touchPointer(screen.getByTestId("handle"), "pointerdown", 100, 100, 1);
+      expect(document.body.classList.contains("tw-select-none")).toBe(true);
+
+      touchPointer(document, "pointerup", 0, 0, 7);
+      expect(document.body.classList.contains("tw-select-none")).toBe(false);
+      expect(document.body.classList.contains("tw-cursor-grabbing")).toBe(false);
+    });
+
+    it("keeps the suppression across a mid-drag re-render and restores it at the matching pointerup (https://github.com/logancyang/obsidian-copilot/issues/5037)", () => {
+      const view = render(<DraggablePanel />);
+
+      touchPointer(screen.getByTestId("handle"), "pointerdown", 100, 100, 1);
+      view.rerender(<DraggablePanel />);
+      expect(document.body.classList.contains("tw-select-none")).toBe(true);
+
+      touchPointer(document, "pointermove", 130, 60, 1);
+      touchPointer(document, "pointerup", 130, 60, 1);
+      expect(document.body.classList.contains("tw-select-none")).toBe(false);
+      expect(screen.getByTestId("panel").dataset.dragging).toBe("false");
+      expect(screen.getByTestId("position").textContent).toBe("40,-20");
+    });
   });
 });

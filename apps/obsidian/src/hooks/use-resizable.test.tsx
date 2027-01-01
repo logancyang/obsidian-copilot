@@ -92,5 +92,53 @@ describe("use-resizable", () => {
       expect(onResize).toHaveBeenLastCalledWith({ width: 340, height: 260 });
       expect(screen.getByTestId("panel").dataset.resizing).toBe("false");
     });
+
+    it("clears the stranded body suppression when the restoring pointerup carries another pointerId (https://github.com/logancyang/obsidian-copilot/issues/5037)", () => {
+      const onResize = jest.fn();
+      render(<ResizablePanel onResize={onResize} />);
+
+      touchPointer(screen.getByTestId("corner"), "pointerdown", 320, 240, 1);
+      expect(document.body.classList.contains("tw-select-none")).toBe(true);
+
+      touchPointer(document, "pointerup", 360, 300, 2);
+      expect(document.body.classList.contains("tw-select-none")).toBe(false);
+      expect(document.body.classList.contains("tw-cursor-[var(--copilot-resize-cursor)]")).toBe(
+        false
+      );
+      expect(document.body.style.getPropertyValue("--copilot-resize-cursor")).toBe("");
+
+      expect(screen.getByTestId("panel").dataset.resizing).toBe("true");
+      touchPointer(document, "pointermove", 360, 300, 1);
+      touchPointer(document, "pointerup", 360, 300, 1);
+      expect(onResize).toHaveBeenLastCalledWith({ width: 340, height: 260 });
+      expect(screen.getByTestId("panel").dataset.resizing).toBe("false");
+    });
+
+    it("clears the stranded body suppression when the pointer is released outside the document and any later pointer event arrives (https://github.com/logancyang/obsidian-copilot/issues/5037)", () => {
+      const onResize = jest.fn();
+      render(<ResizablePanel onResize={onResize} />);
+
+      touchPointer(screen.getByTestId("corner"), "pointerdown", 320, 240, 1);
+      expect(document.body.classList.contains("tw-select-none")).toBe(true);
+
+      touchPointer(document, "pointerup", 0, 0, 7);
+      expect(document.body.classList.contains("tw-select-none")).toBe(false);
+      expect(document.body.style.getPropertyValue("--copilot-resize-cursor")).toBe("");
+    });
+
+    it("keeps the suppression across a mid-drag re-render and restores it at the matching pointerup (https://github.com/logancyang/obsidian-copilot/issues/5037)", () => {
+      const onResize = jest.fn();
+      const view = render(<ResizablePanel onResize={onResize} />);
+
+      touchPointer(screen.getByTestId("corner"), "pointerdown", 320, 240, 1);
+      view.rerender(<ResizablePanel onResize={onResize} />);
+      expect(document.body.classList.contains("tw-select-none")).toBe(true);
+
+      touchPointer(document, "pointermove", 360, 300, 1);
+      touchPointer(document, "pointerup", 360, 300, 1);
+      expect(document.body.classList.contains("tw-select-none")).toBe(false);
+      expect(screen.getByTestId("panel").dataset.resizing).toBe("false");
+      expect(onResize).toHaveBeenLastCalledWith({ width: 340, height: 260 });
+    });
   });
 });

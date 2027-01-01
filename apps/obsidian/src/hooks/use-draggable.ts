@@ -1,5 +1,6 @@
 import type React from "react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { bindGestureEndSweep } from "@/lib/gesture-suppression";
 
 interface Position {
   x: number;
@@ -170,6 +171,7 @@ export function useDraggable(options: UseDraggableOptions = {}) {
         ownerDocument.removeEventListener("pointermove", handlePointerMove, true);
         ownerDocument.removeEventListener("pointerup", handlePointerUp, true);
         ownerDocument.removeEventListener("pointercancel", handlePointerUp, true);
+        unbindSweep();
 
         if (rafIdRef.current != null) {
           ownerWindow.cancelAnimationFrame(rafIdRef.current);
@@ -201,6 +203,16 @@ export function useDraggable(options: UseDraggableOptions = {}) {
       ownerDocument.addEventListener("pointermove", handlePointerMove, true);
       ownerDocument.addEventListener("pointerup", handlePointerUp, true);
       ownerDocument.addEventListener("pointercancel", handlePointerUp, true);
+
+      // Gesture-end sweep (#5037): any pointerup/pointercancel clears the body
+      // suppression even when this gesture's own pointerId-guarded pointerup
+      // was missed — released outside the document, pointerId mismatch, or a
+      // swapped capturing element during a live re-render. Clear only; the
+      // drag logic above stays pointerId-guarded.
+      // https://github.com/logancyang/obsidian-copilot/issues/5037
+      const unbindSweep = bindGestureEndSweep(ownerDocument, () => {
+        body.classList.remove("tw-select-none", "tw-cursor-grabbing");
+      });
     },
     [applyPosition, dragRef, getPosition, scheduleApply, writePositionToDom]
   );

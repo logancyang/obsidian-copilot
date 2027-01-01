@@ -9,6 +9,7 @@ import { createPluginRoot } from "@/utils/react/createPluginRoot";
 import type { QuickAskHost } from "./types";
 import type { ReplaceGuard } from "@/editor/replaceGuard";
 import type { ResizeDirection } from "@/hooks/use-resizable";
+import { bindGestureEndSweep } from "@/lib/gesture-suppression";
 
 const PANEL_MARGIN = 12;
 const PANEL_OFFSET_Y = 6;
@@ -67,6 +68,7 @@ export class QuickAskOverlay {
   private resizeStartRect: DOMRect | null = null;
   private resizeStartMouse: { x: number; y: number; pointerId: number } | null = null;
   private resizeRafId: number | null = null;
+  private unbindResizeSweep: (() => void) | null = null;
 
   constructor(private readonly options: QuickAskOverlayOptions) {}
 
@@ -558,6 +560,17 @@ export class QuickAskOverlay {
     doc.addEventListener("pointermove", this.handleResizeMove, true);
     doc.addEventListener("pointerup", this.handleResizeEnd, true);
     doc.addEventListener("pointercancel", this.handleResizeEnd, true);
+
+    // Gesture-end sweep (#5037): any pointerup/pointercancel clears the body
+    // suppression and cursor state even when this gesture's own
+    // pointerId-guarded pointerup was missed — released outside the document,
+    // pointerId mismatch, or a swapped capturing element during a live
+    // re-render. Clear only; the resize logic stays pointerId-guarded.
+    // https://github.com/logancyang/obsidian-copilot/issues/5037
+    this.unbindResizeSweep = bindGestureEndSweep(doc, () => {
+      body.classList.remove("tw-select-none", "tw-cursor-[var(--copilot-resize-cursor)]");
+      body.setCssProps({ "--copilot-resize-cursor": "" });
+    });
   };
 
   private handleResizeMove = (e: PointerEvent): void => {
@@ -597,6 +610,8 @@ export class QuickAskOverlay {
       doc.removeEventListener("pointermove", this.handleResizeMove, true);
       doc.removeEventListener("pointerup", this.handleResizeEnd, true);
       doc.removeEventListener("pointercancel", this.handleResizeEnd, true);
+      this.unbindResizeSweep?.();
+      this.unbindResizeSweep = null;
       body.classList.remove("tw-select-none", "tw-cursor-[var(--copilot-resize-cursor)]");
       body.setCssProps({ "--copilot-resize-cursor": "" });
     }
