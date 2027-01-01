@@ -301,13 +301,14 @@ export const BasicSettings: React.FC<BasicSettingsProps> = ({
 
         <SettingItem
           type="custom"
+          fillWhenNarrow
           title="Chat note name template"
           description="Must include the date, time and topic."
         >
           <div className="tw-flex tw-min-w-0 tw-items-center tw-gap-2">
             <Input
               type="text"
-              className="tw-w-full tw-min-w-0 sm:tw-w-[210px]"
+              className="tw-w-full tw-min-w-0 @lg/settings:tw-w-[210px]"
               placeholder="{$date}_{$time}__{$topic}"
               label="Chat note name template"
               value={conversationNoteName}
@@ -321,6 +322,7 @@ export const BasicSettings: React.FC<BasicSettingsProps> = ({
 
         <SettingItem
           type="custom"
+          fillWhenNarrow
           title="Copilot folder location"
           description="Where Copilot keeps chats, commands, memory, and more."
         >
@@ -336,7 +338,7 @@ export const BasicSettings: React.FC<BasicSettingsProps> = ({
                 }
               }}
               placeholder="copilot"
-              className="tw-w-full tw-min-w-0 sm:tw-w-[130px]"
+              className="tw-w-full tw-min-w-0 @lg/settings:tw-w-[130px]"
               label="Copilot folder"
             />
             <Button variant="secondary" className="tw-px-3" onClick={applyFolderChange}>

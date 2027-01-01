@@ -314,7 +314,7 @@ export const SkillsSettings: React.FC = () => {
       )}
 
       <div className="tw-flex tw-items-center tw-gap-3">
-        <div className="tw-flex-1 sm:tw-w-64 sm:tw-flex-initial">
+        <div className="tw-max-w-64 tw-flex-1">
           <SearchBar value={searchValue} onChange={setSearchValue} placeholder="Search skills…" />
         </div>
         <span className="tw-text-xs tw-text-muted">{userSkills.length} loaded</span>

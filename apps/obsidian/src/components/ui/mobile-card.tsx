@@ -75,7 +75,7 @@ export function MobileCard<T extends object>({
       ref={setNodeRef}
       style={style}
       className={cn(
-        "tw-mb-2",
+        "tw-mb-2 tw-border-solid",
         isDragging && [
           "tw-opacity-90",
           "tw-shadow-lg",
@@ -119,7 +119,9 @@ export function MobileCard<T extends object>({
               )}
 
               <div className="tw-min-w-0 tw-flex-1">
-                <div className="tw-break-words tw-font-medium tw-leading-relaxed">{title}</div>
+                <div className="tw-break-words tw-text-sm tw-font-medium tw-leading-relaxed">
+                  {title}
+                </div>
               </div>
             </div>
           </div>
