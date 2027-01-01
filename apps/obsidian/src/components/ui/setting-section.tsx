@@ -41,21 +41,22 @@ interface SettingPageHeadingProps {
 
 export function SettingPageHeading({ title, description, action }: SettingPageHeadingProps) {
   return (
-    <div className="tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-x-4 tw-gap-y-2">
+    <div className="tw-flex tw-items-center tw-justify-between tw-gap-4">
       <div className="tw-min-w-0 tw-space-y-1.5">
-        <SettingSectionHeading role="heading" aria-level={2}>
+        <SettingSectionHeading role="heading" aria-level={2} className={cn(action && "tw-pr-0")}>
           {title}
         </SettingSectionHeading>
         <div
           className={cn(
             "tw-text-ui-small tw-leading-[18px] tw-text-muted",
-            SETTING_TEXT_INSET_CLASS
+            SETTING_TEXT_INSET_CLASS,
+            action && "tw-pr-0"
           )}
         >
           {description}
         </div>
       </div>
-      {action}
+      {action && <div className="tw-shrink-0">{action}</div>}
     </div>
   );
 }

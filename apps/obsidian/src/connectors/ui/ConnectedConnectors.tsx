@@ -298,7 +298,7 @@ function ConnectorsEmptyState({
         </Button>
       </div>
       <p className="tw-m-0 tw-mt-1 tw-flex tw-items-center tw-gap-1.5 tw-text-ui-smaller tw-text-muted">
-        <Lock aria-hidden="true" className="tw-size-3" />
+        <Lock aria-hidden="true" className="tw-size-3 tw-shrink-0" />
         Logins stay in this device&apos;s keychain. Copilot never sees your password.
       </p>
     </div>

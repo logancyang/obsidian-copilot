@@ -24,36 +24,38 @@ export function LicenseStatusBar({ planLabel, usage, onRemove }: LicenseStatusBa
   return (
     <section
       className={cn(
-        "tw-flex tw-flex-wrap tw-items-center tw-gap-x-3 tw-border-0 tw-border-b tw-border-solid tw-border-border tw-pb-3",
+        "tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-x-4 tw-border-0 tw-border-b tw-border-solid tw-border-border tw-pb-3",
         SETTING_TEXT_INSET_CLASS
       )}
     >
-      <div className="tw-flex tw-items-center tw-gap-2 tw-whitespace-nowrap tw-text-sm tw-font-semibold">
-        Copilot license
-        <StatusPill tone="success" className="tw-capitalize">
-          {planLabel}
-        </StatusPill>
-      </div>
-      {usage.length > 0 && (
-        <div className="tw-whitespace-nowrap tw-text-xs tw-text-muted">
-          {usage.map(({ id, label, percent }, index) => (
-            <React.Fragment key={id}>
-              {index > 0 && " · "}
-              {label}{" "}
-              <strong
-                className={cn(
-                  "tw-font-semibold",
-                  percent >= 100 ? "tw-text-error" : "tw-text-normal"
-                )}
-              >
-                {percent}%
-              </strong>
-            </React.Fragment>
-          ))}{" "}
-          used
+      <div className="tw-flex tw-flex-1 tw-basis-48 tw-flex-wrap tw-items-center tw-gap-x-3 tw-gap-y-1">
+        <div className="tw-flex tw-items-center tw-gap-2 tw-whitespace-nowrap tw-text-sm tw-font-semibold">
+          Copilot license
+          <StatusPill tone="success" className="tw-capitalize">
+            {planLabel}
+          </StatusPill>
         </div>
-      )}
-      <div className="tw-flex tw-w-full tw-items-center tw-gap-4 sm:tw-ml-auto sm:tw-w-auto">
+        {usage.length > 0 && (
+          <div className="tw-whitespace-nowrap tw-text-xs tw-text-muted">
+            {usage.map(({ id, label, percent }, index) => (
+              <React.Fragment key={id}>
+                {index > 0 && " · "}
+                {label}{" "}
+                <strong
+                  className={cn(
+                    "tw-font-semibold",
+                    percent >= 100 ? "tw-text-error" : "tw-text-normal"
+                  )}
+                >
+                  {percent}%
+                </strong>
+              </React.Fragment>
+            ))}{" "}
+            used
+          </div>
+        )}
+      </div>
+      <div className="tw-flex tw-items-center tw-gap-4">
         <QuietButton asChild>
           <a
             href={createProductUrl(PRODUCT_URLS.COPILOT_DASHBOARD, "license_settings")}

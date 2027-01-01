@@ -21,7 +21,7 @@ export function QuickCommandModelSetting({
       onChange={onChange}
       options={options}
       placeholder="Select model"
-      controlClassName="sm:tw-w-[220px]"
+      controlClassName="@lg/settings:tw-w-[220px]"
     />
   );
 }

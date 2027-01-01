@@ -32,13 +32,14 @@ export const Rows: StoryObj<SettingItemProps> = {
       />
       <SettingItem
         type="custom"
+        fillWhenNarrow
         title="Chat note name template"
         description="Must include the date, time and topic."
       >
         <div className="tw-flex tw-min-w-0 tw-items-center tw-gap-2">
           <Input
             type="text"
-            className="tw-w-full tw-min-w-0 sm:tw-w-[210px]"
+            className="tw-w-full tw-min-w-0 @lg/settings:tw-w-[210px]"
             label="Chat note name template"
             defaultValue="{$date}_{$time}__{$topic}"
           />

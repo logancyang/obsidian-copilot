@@ -186,7 +186,7 @@ export function AgentBackendHeader(props: AgentBackendHeaderProps) {
   }
 
   return (
-    <div className="tw-flex tw-flex-col tw-gap-3 tw-py-2.5 sm:tw-flex-row sm:tw-items-center sm:tw-justify-between sm:tw-gap-6">
+    <div className="tw-flex tw-flex-col tw-gap-3 tw-py-2.5 @lg/settings:tw-flex-row @lg/settings:tw-items-center @lg/settings:tw-justify-between @lg/settings:tw-gap-6">
       <div className="tw-flex tw-min-w-0 tw-flex-1 tw-flex-col tw-gap-1.5">
         <div className="tw-flex tw-items-center tw-gap-2 tw-text-sm tw-font-medium tw-leading-4">
           {problem.tone && (
@@ -206,7 +206,7 @@ export function AgentBackendHeader(props: AgentBackendHeaderProps) {
         </div>
         {!problem.hidePath && <AgentPath path={resolvedPath} />}
       </div>
-      <div className="tw-flex tw-flex-none tw-flex-row-reverse tw-items-center tw-justify-end tw-gap-3 sm:tw-flex-row">
+      <div className="tw-flex tw-flex-none tw-flex-row-reverse tw-items-center tw-justify-end tw-gap-3 @lg/settings:tw-flex-row">
         {!problem.hideConfigure && (
           <QuietButton className="tw-h-[30px] tw-px-1" onClick={onConfigure}>
             Configure
