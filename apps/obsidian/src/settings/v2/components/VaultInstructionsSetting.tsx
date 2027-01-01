@@ -22,11 +22,7 @@ export const VaultInstructionsSetting: React.FC<VaultInstructionsSettingProps> =
           Agents follow these in every chat. Saved to AGENTS.md in your vault.
         </div>
       </div>
-      <Button
-        variant="secondary"
-        className="tw-h-[30px] tw-gap-1.5 tw-px-3 tw-text-ui-small"
-        onClick={onOpen}
-      >
+      <Button variant="secondary" size="md" onClick={onOpen}>
         <ArrowUpRight className="tw-size-3" />
         Open AGENTS.md
       </Button>

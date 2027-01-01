@@ -84,11 +84,7 @@ export const EnvOverridesSetting: React.FC<Props> = ({ value, onChange, nameExam
     <div className="tw-flex tw-flex-col tw-justify-center tw-gap-2 tw-py-2.5 sm:tw-min-h-[56px]">
       <div className="tw-flex tw-items-center tw-justify-between tw-gap-6">
         <div className="tw-text-sm tw-font-medium tw-leading-4">Environment variables</div>
-        <Button
-          variant="secondary"
-          className="tw-h-[30px] tw-gap-1.5 tw-px-3 tw-text-ui-small"
-          onClick={addRow}
-        >
+        <Button variant="secondary" size="md" onClick={addRow}>
           <Plus className="tw-size-3.5" />
           Add variable
         </Button>

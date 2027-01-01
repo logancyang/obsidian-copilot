@@ -208,13 +208,7 @@ function PlusFeatureRow({ id, control, note }: PlusFeatureRowProps) {
         />
       )}
       {control?.kind === "button" && (
-        <Button
-          variant="secondary"
-          size="sm"
-          className="tw-h-[30px] tw-gap-1.5 tw-text-ui-small"
-          disabled={control.disabled}
-          onClick={control.onClick}
-        >
+        <Button variant="secondary" size="md" disabled={control.disabled} onClick={control.onClick}>
           {control.label}
           <ChevronRight className="tw-size-3.5" />
         </Button>

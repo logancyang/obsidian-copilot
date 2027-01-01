@@ -1,6 +1,6 @@
 {
   "counts": {
-    "imports": 606,
+    "imports": 605,
     "clientAccess": 141
   },
   "imports": {
@@ -106,7 +106,6 @@
       "@/agentMode/skills/SkillManager",
       "@/agentMode/skills/builtin/reconcileBuiltinSkills",
       "@/agentMode/skills/mergeDiscovery",
-      "@/agentMode/skills/skillFormat",
       "@/agentMode/skills/skillRepairPrompt",
       "@/agentMode/skills/types",
       "@/builtinSkills/builtinSkills",

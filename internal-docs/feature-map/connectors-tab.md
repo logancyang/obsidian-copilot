@@ -4,9 +4,10 @@ The Connectors tab in Copilot settings: the services the user connected, each wi
 
 ## Sub-features
 
+- connectors-heading: the tab always starts with the `Connectors` heading and "Connect your agents to Notion, Linear, Jira and more."
 - connectors-upsell: without Plus access, the tab shows `Connectors is only available for Plus users`, `Already have Plus? Enter your license key`, and `See plans`.
 - connectors-empty: with nothing connected, `Connect the services you work in` offers `Browse connectors` and `Add custom connector`, and says logins stay in this device's keychain.
-- connectors-list: the `Connectors` heading, "Connect agents with external services.", `Browse connectors`, a row per connected service, then `Add custom connector`.
+- connectors-list: `Browse connectors` beside the heading, a row per connected service, then `Add custom connector`.
 - connectors-status: a row reads `Connected` with its tool count, such as `Connected · 14 tools`; `Needs login` with `Reconnect`; or "Couldn't reach <service> just now. Copilot tries again in your next chat." with `Try again`.
 - connectors-tool-count: the tool count opens the service's [tools page](connector-tools-page.md); a service with no tools reads `0 tools` and opens nothing.
 - connectors-login: while a login runs, its row reads "Waiting for you to log in in your browser…" with `Cancel`, and "Didn't see a browser window?" offers `Copy the login link` or `open it again`. A login that does not finish says why, such as "The login timed out. Try again when you're ready.", with `Try again`.

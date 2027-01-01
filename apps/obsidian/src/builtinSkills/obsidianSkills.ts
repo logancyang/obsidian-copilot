@@ -639,6 +639,7 @@ const LICENSE_FILE = { path: "LICENSE", content: UPSTREAM_LICENSE } as const;
 
 const OBSIDIAN_MARKDOWN: BuiltinSkill = {
   name: "obsidian-markdown",
+  summary: "Write notes with links, embeds, and callouts.",
   version: MARKDOWN_SKILL_VERSION,
   skillMd: OBSIDIAN_MARKDOWN_SKILL_MD,
   files: [
@@ -651,6 +652,7 @@ const OBSIDIAN_MARKDOWN: BuiltinSkill = {
 
 const OBSIDIAN_BASES: BuiltinSkill = {
   name: "obsidian-bases",
+  summary: "Create and edit Bases.",
   version: FORMAT_SKILL_VERSION,
   skillMd: OBSIDIAN_BASES_SKILL_MD,
   files: [
@@ -662,6 +664,7 @@ const OBSIDIAN_BASES: BuiltinSkill = {
 
 const JSON_CANVAS: BuiltinSkill = {
   name: "json-canvas",
+  summary: "Create and edit Canvas files.",
   version: FORMAT_SKILL_VERSION,
   defaultPreference: OPENCODE_ONLY,
   skillMd: JSON_CANVAS_SKILL_MD,

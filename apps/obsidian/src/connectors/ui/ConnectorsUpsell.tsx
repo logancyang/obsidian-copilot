@@ -1,5 +1,6 @@
 import { CONNECTOR_CATALOG, type ConnectorCatalogEntry } from "@/connectors/catalog";
 import { ConnectorLogo } from "@/connectors/ui/ConnectorLogo";
+import { ConnectorsPageHeading } from "@/connectors/ui/ConnectorsPageHeading";
 import { TextButton } from "@/components/ui/button";
 import { NO_OBSIDIAN_TOOLTIP } from "@/connectors/ui/ConnectorRow";
 import { Button } from "@/components/ui/button";
@@ -28,8 +29,9 @@ export function ConnectorsUpsell({
   const services = showAll ? CONNECTOR_CATALOG : PREVIEW_SERVICES;
   return (
     <div className="tw-flex tw-flex-col tw-gap-5">
+      <ConnectorsPageHeading />
       <section className="tw-flex tw-flex-col tw-gap-3 tw-rounded-lg tw-border tw-border-solid tw-border-interactive-accent tw-bg-primary tw-p-5 tw-text-sm">
-        <div role="heading" aria-level={2} className="tw-text-lg tw-font-semibold">
+        <div role="heading" aria-level={3} className="tw-text-lg tw-font-semibold">
           Connectors is only available for Plus users
         </div>
         <p className="tw-m-0">

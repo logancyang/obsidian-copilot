@@ -29,6 +29,12 @@ describe("ConnectorsUpsell", () => {
       ).toBeTruthy();
     });
 
+    it("starts with the Connectors page heading (https://github.com/Brevilabs/obsidian-copilot-private/issues/1200)", () => {
+      renderUpsell();
+
+      expect(screen.getByRole("heading", { level: 2, name: "Connectors" })).toBeTruthy();
+    });
+
     it("sends the user to the license key or the plans", () => {
       const { onEnterLicenseKey, onSeePlans } = renderUpsell();
 

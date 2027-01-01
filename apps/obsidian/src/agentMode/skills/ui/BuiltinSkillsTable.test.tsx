@@ -57,13 +57,12 @@ describe("BuiltinSkillsTable", () => {
       p.agents = [{ id: "claude", displayName: "Claude", Icon }];
       p.skills = [p.skills[0], { ...p.skills[0], name: "other" }];
       const { rerender } = render(<BuiltinSkillsTable {...p} />);
-      expect(Icon).toHaveBeenCalledTimes(2);
+      Icon.mockClear();
       fireEvent.pointerDown(screen.getByLabelText("More actions for transcript"), {
         button: 0,
         ctrlKey: false,
       });
-      expect(Icon).toHaveBeenCalledTimes(3);
-      Icon.mockClear();
+      expect(Icon).not.toHaveBeenCalled();
       rerender(
         <BuiltinSkillsTable
           {...p}
@@ -146,6 +145,14 @@ describe("BuiltinSkillsTable", () => {
         expect(p.onToggleAgent).not.toHaveBeenCalled();
       }
     );
+    it("opens a row's menu inside the settings window on the first click, so the window does not take focus back and close it (https://github.com/Brevilabs/obsidian-copilot-private/issues/1200)", () => {
+      const { container } = render(<BuiltinSkillsTable {...props()} />);
+      fireEvent.pointerDown(screen.getByLabelText("More actions for transcript"), {
+        button: 0,
+        ctrlKey: false,
+      });
+      expect(container.contains(screen.getByRole("menu"))).toBe(true);
+    });
     it(`offers read-only content without edit or delete actions for ${issue}`, () => {
       render(<BuiltinSkillsTable {...props()} />);
       expect(screen.queryByText("# Read a transcript")).toBeNull();

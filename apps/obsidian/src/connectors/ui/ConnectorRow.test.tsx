@@ -6,7 +6,6 @@ import {
   FailedLoginStatus,
   LoginButton,
   RowMenu,
-  StatusLine,
   WaitingConnectorRow,
 } from "@/connectors/ui/ConnectorRow";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -52,20 +51,6 @@ describe("ConnectorRow", () => {
       render(<ConnectorRow service={service("notion")} detail="Connected" />);
 
       expect(within(screen.getByRole("listitem")).queryByRole("button")).toBeNull();
-    });
-  });
-
-  describe("StatusLine()", () => {
-    it("colors the whole status red when it needs attention", () => {
-      render(<StatusLine tone="attention">Needs login</StatusLine>);
-
-      expect(screen.getByText("Needs login").parentElement?.className).toContain("tw-text-error");
-    });
-
-    it("keeps the status text in the row's color when it is fine", () => {
-      render(<StatusLine tone="ok">Connected</StatusLine>);
-
-      expect(screen.getByText("Connected").parentElement?.className).not.toContain("tw-text-error");
     });
   });
 
