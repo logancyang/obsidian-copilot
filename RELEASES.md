@@ -1,5 +1,66 @@
 # Release Notes
 
+# v4.2.1 - Plus Settings Tab, AI Chat Status, Project Home
+
+Everything in **Copilot Plus** now has its own settings tab and is ready as soon as your license is active. Web search, YouTube and X posts now work in Codex chats too, and Copilot keeps track of the chats still waiting for your answer.
+
+We also heard your feedback and brought two things back. Select a project on the home, and you see your previous project chats. And if you use teammates, you can still chat with Copilot, the default Copilot agent.
+
+## ⭐ Copilot Plus in one place
+
+You no longer have to hunt for what your plan includes. The new **Plus** tab in Copilot settings lists every Plus feature, with one switch for each tool and a link to its guide.
+
+![The Plus tab in Copilot settings. Premium web search, YouTube, X, OpenArtifacts, AI chat status and AI boost search are all switched on, each with a short description and a Guide link.](https://images.brevilabs.com/newsletters/copilot-releases/4.2.1/plus-tab-03229d49.png)
+
+Ask any agent to search the web, summarize a YouTube video or read an X post. It works in Claude, OpenCode and now Codex, with nothing to set up. ([#5155](https://github.com/logancyang/obsidian-copilot/pull/5155), [#5157](https://github.com/logancyang/obsidian-copilot/pull/5157), [#5159](https://github.com/logancyang/obsidian-copilot/pull/5159), [#5160](https://github.com/logancyang/obsidian-copilot/pull/5160), [#5161](https://github.com/logancyang/obsidian-copilot/pull/5161), [#5172](https://github.com/logancyang/obsidian-copilot/pull/5172), @zeroliu)
+
+![A Codex chat finds a YouTube video comparing quartz and butcher block counters with Copilot web search, reads its transcript, and lists the three main points.](https://images.brevilabs.com/newsletters/copilot-releases/4.2.1/codex-web-youtube-785a3b26.png)
+
+### AI chat status
+
+An agent asks you a question, you read it, and then you forget to answer. With Plus, Copilot now spots chats that are waiting for you and keeps them at the top of the home until you reply or mark them as done. ([#5145](https://github.com/logancyang/obsidian-copilot/pull/5145), @zeroliu)
+
+![The home says 2 need you. A chat about contractor quotes ends with "Draft his acceptance email?" and has a sparkles icon with the message "Copilot detects this chat needs you".](https://images.brevilabs.com/newsletters/copilot-releases/4.2.1/ai-chat-status-e3d38ffd.png)
+
+## ✨ Enhancements
+
+- Select a project on the Copilot home to see your previous project chats, with the project's files and settings one click away. ([#5126](https://github.com/logancyang/obsidian-copilot/pull/5126), [#5017](https://github.com/logancyang/obsidian-copilot/pull/5017), [#5165](https://github.com/logancyang/obsidian-copilot/pull/5165), [#5099](https://github.com/logancyang/obsidian-copilot/pull/5099), @zeroliu)
+  ![The home asks "What's next for Kitchen renovation?" and lists only that project's chats, with one that needs you first, chats from two weeks ago below, and the project's Archive at the end.](https://images.brevilabs.com/newsletters/copilot-releases/4.2.1/project-home-c890597c.png)
+- Chat with the default Copilot agent even when you have teammates. **Copilot** is always at the top of the teammate menu, and new chats start with it unless you have set a default teammate. ([#5153](https://github.com/logancyang/obsidian-copilot/pull/5153), @zeroliu)
+  ![The teammate menu on the home with Copilot first and selected, then Maya the travel planner and Venkat the project manager.](https://images.brevilabs.com/newsletters/copilot-releases/4.2.1/copilot-default-9ca5cb59.png)
+- Copilot settings are shorter and easier to scan. When an agent can't run, its tab says what is wrong and has the button to fix it. ([#5174](https://github.com/logancyang/obsidian-copilot/pull/5174), [#5171](https://github.com/logancyang/obsidian-copilot/pull/5171), [#5173](https://github.com/logancyang/obsidian-copilot/pull/5173), [#5175](https://github.com/logancyang/obsidian-copilot/pull/5175), [#5176](https://github.com/logancyang/obsidian-copilot/pull/5176), [#5177](https://github.com/logancyang/obsidian-copilot/pull/5177), [#5178](https://github.com/logancyang/obsidian-copilot/pull/5178), [#5179](https://github.com/logancyang/obsidian-copilot/pull/5179), [#4350](https://github.com/logancyang/obsidian-copilot/pull/4350), @zeroliu, @logancyang)
+  ![The Agents section in Copilot settings. The OpenCode tab says OpenCode isn't installed, next to an Install OpenCode button.](https://images.brevilabs.com/newsletters/copilot-releases/4.2.1/agent-settings-20b6503d.png)
+- Right-click a link in a reply to open it in your browser or copy it. Right-click an image to copy it or open it. ([#4994](https://github.com/logancyang/obsidian-copilot/pull/4994), [#4998](https://github.com/logancyang/obsidian-copilot/pull/4998), [#4999](https://github.com/logancyang/obsidian-copilot/pull/4999), @zeroliu)
+  ![A right-click menu on a video link in a chat reply, with Open in default browser and Copy link.](https://images.brevilabs.com/newsletters/copilot-releases/4.2.1/reply-link-menu-446ab239.png)
+- Typing in the chat box lags less. Obsidian does about 90% less styling work after each change, down from 49 ms to 5 ms in the vault we measured. ([#4996](https://github.com/logancyang/obsidian-copilot/pull/4996), @logancyang)
+- Agents can now see large Excalidraw drawings, so they can check their own edits. ([#5053](https://github.com/logancyang/obsidian-copilot/pull/5053), @zeroliu)
+- Images and PDFs work with more custom models in Copilot Chat. Copilot now reads what each model accepts from your server's model list. ([#5033](https://github.com/logancyang/obsidian-copilot/pull/5033), @zeroliu)
+- When a model provider stops answering an OpenCode chat, the reply shows the error while it retries, so you know why you are waiting. ([#5034](https://github.com/logancyang/obsidian-copilot/pull/5034), @zeroliu)
+
+## 🛠️ Bug Fixes
+
+- You can type in Copilot Chat on iPhone again. The chat stays visible above the keyboard in Obsidian 1.16. ([#5152](https://github.com/logancyang/obsidian-copilot/pull/5152), @zeroliu)
+- LM Studio and Ollama models you turned on for OpenCode stay on when you open Obsidian before starting their server. ([#5032](https://github.com/logancyang/obsidian-copilot/pull/5032), @zeroliu)
+- Rename a chat's note, and Copilot keeps saving to it after you reopen the chat. ([#5044](https://github.com/logancyang/obsidian-copilot/pull/5044), @zeroliu)
+- OpenCode no longer fails to edit a drawing with an `ECONNRESET` error when Obsidian is busy. ([#5031](https://github.com/logancyang/obsidian-copilot/pull/5031), @zeroliu)
+- An open image, audio, video or `.tex` file now shows above the message box before you send, so you can remove it. ([#5042](https://github.com/logancyang/obsidian-copilot/pull/5042), @zeroliu)
+- If Miyo can't add your vault, Copilot tells you why. ([#5069](https://github.com/logancyang/obsidian-copilot/pull/5069), @logancyang)
+- The Copilot home and the teammate face picker display correctly in the Velocity theme. ([#5009](https://github.com/logancyang/obsidian-copilot/pull/5009), @zeroliu)
+
+## ⚠️ Compatibility Notes
+
+- If you have Plus, this update turns on **Premium web search**, **AI chat status** and **AI boost search**, even if you had turned web search or AI boost off. AI chat status sends the end of each agent reply to Brevilabs. With Miyo connected, AI boost sends your search with excerpts from matching notes. You can turn each one off in the **Plus** tab. See [what each feature shares](https://docs.obsidiancopilot.com/copilot-plus-and-self-host/#what-each-plus-feature-shares). ([#5155](https://github.com/logancyang/obsidian-copilot/pull/5155), [#5157](https://github.com/logancyang/obsidian-copilot/pull/5157), [#5145](https://github.com/logancyang/obsidian-copilot/pull/5145), @zeroliu)
+- Web search, YouTube and X are no longer in the **Skills** tab. Each now has one switch for all agents, and YouTube or X stays off if you had turned it off for every agent. ([#5155](https://github.com/logancyang/obsidian-copilot/pull/5155), [#5161](https://github.com/logancyang/obsidian-copilot/pull/5161), @zeroliu)
+- If you use your own search provider, web searches in Claude and Codex now go to that provider instead of Copilot Plus. ([#5155](https://github.com/logancyang/obsidian-copilot/pull/5155), @zeroliu)
+- To send images or PDFs to a custom provider you already added, open **BYOK**, edit the provider and save it once. ([#5033](https://github.com/logancyang/obsidian-copilot/pull/5033), @zeroliu)
+
+## 🧰 Troubleshoot
+
+- If models are missing, navigate to Copilot settings -> Models tab and click "Refresh Built-in Models".
+- Please report any issue you see in the member channel!
+
+---
+
 # v4.2.0 - Teammates & Connectors Now in Plus; Copilot Search & a New Home
 
 [![Demo video: Obsidian Copilot 4.2.0: New Home, Teammates & Connectors for Plus Subscribers](https://images.brevilabs.com/newsletters/copilot-releases/4.2.0/github-thumbnail-3ad40361.png)](https://youtube.com/shorts/JRV1t5h2_gw)
