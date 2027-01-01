@@ -15,14 +15,14 @@ A few to try:
 - "Save this post to my Reading list note with the author and link: (link)"
 - "Which of my notes support or contradict this? (link)"
 
-![The agent's two-sentence answer about the post, after it ran Copilot's X skill](https://images.brevilabs.com/newsletters/copilot-docs/x-posts/x-answer-e7f795de.png)
+![The X post tool call above the agent's two-sentence answer about the post](https://images.brevilabs.com/newsletters/copilot-docs/x-posts/x-answer-a0e74e5f.png)
 
 In [Quick Chat](chat-interface.md), including on mobile, choose **Copilot Plus** in the mode menu before you paste the link.
 
 ## Turn X post reading on or off
 
-Open **Settings → Copilot → Skills** and find **copilot-fetch-x** under **Built-in skills**. Click an agent's icon to turn it on or off for that agent. To turn it off everywhere, click **⋮**, then **Disable skill**.
+X is on by default. To turn it off for every agent, open **Settings → Copilot → Plus** and turn off **X**.
 
 ## X post privacy
 
-Copilot sends the post's link to Brevilabs to get the post.
+Copilot sends the post's link to Brevilabs to get the post, also with [custom services](self-host.md) on.

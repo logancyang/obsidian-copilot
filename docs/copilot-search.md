@@ -76,7 +76,7 @@ With Miyo connected, Copilot combines Miyo's results with up to 50 file name mat
 
 ### Most relevant first
 
-With Plus and Miyo, [turn on AI boost search](ai-boost.md) to score each match and put the most relevant notes first.
+With Plus and Miyo, [AI boost search](ai-boost.md) scores each match and puts the most relevant notes first. It is on by default.
 
 ## Use the keyboard
 
@@ -100,7 +100,7 @@ Reopen search to see your last search text and type with refreshed results. The 
 
 With Miyo connected, **All** and **Notes** send your search text to your configured Miyo server, including when you reopen a search. That server can be on your device or remote. With AI boost off, Copilot sends no query or note content to Brevilabs for ranking.
 
-**With AI boost on**, even local Miyo searches use a separate online service for scoring. After you pause typing with at least three characters and there are matches, Copilot sends your search text, the current date and time, and details of up to 25 matching files to Brevilabs. Brevilabs uses TypeSafe AI’s Jev to score the matches. This can happen before you press **Enter** or open a file.
+**With AI boost on**, the default with Plus, even local Miyo searches use a separate online service for scoring. After you pause typing with at least three characters and there are matches, Copilot sends your search text, the current date and time, and details of up to 25 matching files to Brevilabs. Brevilabs uses TypeSafe AI’s Jev to score the matches. This can happen before you press **Enter** or open a file.
 
 | Information         | What AI boost receives                                                          |
 | ------------------- | ------------------------------------------------------------------------------- |

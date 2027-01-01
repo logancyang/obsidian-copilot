@@ -35,6 +35,10 @@ The words Copilot shows users. Each concept has one plain name; use it in UI lab
 | The Add to chat and Quick Ask buttons over note text        | Note selection toolbar                                         | tooltip, pill, popover                |
 | Notes, folders, and other items a project uses as context   | link, Linked, Link context, Unlink                             | inclusion, context source             |
 | The command-palette dialog that finds notes                 | Copilot search; Open Copilot search for the command            | Search notes with Miyo                |
+| The settings tab with every Plus feature and its switch     | Plus tab; Plus settings in a link to it                        | paid tools, Plus features page        |
+| Agents searching the web and reading pages through Copilot  | Premium web search                                             | copilot-web-search, web skill         |
+| Scoring Copilot search's note matches to put the best first | AI boost search; AI boost on its button in Copilot search      | rerank, boost mode                    |
+| A read chat kept with those that need you while it waits    | AI chat status; waiting on you                                 | attention judge, flagged session      |
 
 ## Rules
 

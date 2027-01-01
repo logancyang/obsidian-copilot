@@ -16,24 +16,23 @@ Type `/` in Copilot Chat and choose the skill, or describe the task and let the 
 
 An agent you haven't [set up](agents.md) shows as off.
 
-![The Skills settings, with one personal skill and the built-in skills turned on for OpenCode and Claude](https://images.brevilabs.com/newsletters/copilot-docs/skills/choose-agents-39b26a9e.png)
+![The Skills settings, with one personal skill and the built-in skills turned on for OpenCode and Claude](https://images.brevilabs.com/newsletters/copilot-docs/skills/choose-agents-84366a18.png)
 
 ## Built-in skills
 
 Copilot includes these skills and keeps them up to date. You can read them but not edit them.
 
-| Skill                                         | What it does                                                  | Requires | On from the start |
-| --------------------------------------------- | ------------------------------------------------------------- | -------- | ----------------- |
-| **copilot-web-search**, **copilot-web-fetch** | [Search the web and read pages](premium-web-search.md)        | Plus     | No                |
-| **copilot-youtube-transcript**                | [Read YouTube videos](youtube.md)                             | Plus     | Yes               |
-| **copilot-fetch-x**                           | [Read X posts](x-posts.md)                                    | Plus     | Yes               |
-| **obsidian-markdown**                         | Write links, callouts, embeds and properties the Obsidian way | Nothing  | Yes               |
-| **obsidian-bases**                            | Create and edit Bases                                         | Nothing  | Yes               |
-| **json-canvas**                               | Create and edit canvases                                      | Nothing  | OpenCode only     |
+| Skill                 | What it does                                                  | On from the start |
+| --------------------- | ------------------------------------------------------------- | ----------------- |
+| **obsidian-markdown** | Write links, callouts, embeds and properties the Obsidian way | Yes               |
+| **obsidian-bases**    | Create and edit Bases                                         | Yes               |
+| **json-canvas**       | Create and edit canvases                                      | OpenCode only     |
 
 To turn one off for every agent, click **⋮**, then **Disable skill**. Copilot remembers your choice after updates.
 
 Copilot replaces a built-in skill's whole folder when it updates or removes it, so keep your own files somewhere else.
+
+[Premium web search](premium-web-search.md), [YouTube](youtube.md) and [X](x-posts.md) are Plus tools, not skills. Turn them on or off under **Settings → Copilot → Plus**.
 
 ## Add your own skill
 
