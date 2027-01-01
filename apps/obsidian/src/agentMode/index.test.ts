@@ -12,6 +12,7 @@ import {
 import { AppContext } from "@/context";
 import { openCopilotSettings } from "@/settings/openSettings";
 import { ChatTabsOnboardingModal } from "@/components/modals/ChatTabsOnboardingModal";
+import { PlusToolsUpdateModal } from "@/components/modals/PlusToolsUpdateModal";
 import { renderHook } from "@testing-library/react";
 import React from "react";
 import { loadAgentSessionPrompt } from "@/agents/agentSessionPrompt";
@@ -53,6 +54,9 @@ jest.mock("@/modelManagement", () => ({
 jest.mock("@/settings/openSettings", () => ({ openCopilotSettings: jest.fn() }));
 jest.mock("@/components/modals/ChatTabsOnboardingModal", () => ({
   ChatTabsOnboardingModal: jest.fn(() => ({ open: jest.fn() })),
+}));
+jest.mock("@/components/modals/PlusToolsUpdateModal", () => ({
+  PlusToolsUpdateModal: jest.fn(() => ({ open: jest.fn() })),
 }));
 jest.mock("@/settings/model", () => ({
   getSettings: () => mockSettings,
@@ -156,7 +160,11 @@ jest.mock("@/agents/customAgentsGate", () => ({
   },
 }));
 jest.mock("@/utils/vaultPath", () => ({ getVaultBase: () => "/vault" }));
-jest.mock("@/plusUtils", () => ({ isSelfHostModeValid: () => false }));
+let mockLicenseStatus: "none" | "active" | "inactive" = "active";
+jest.mock("@/plusUtils", () => ({
+  isSelfHostModeValid: () => false,
+  useLicenseState: () => ({ status: mockLicenseStatus }),
+}));
 jest.mock("@/LLMProviders/selfHostServices", () => ({
   hasSelfHostSearchKey: jest.fn(),
   selfHostWebSearch: jest.fn(),
@@ -1086,29 +1094,43 @@ describe("agentMode", () => {
     });
   });
 
-  describe("copilotHomeFeatures.useChatTabsOnboarding()", () => {
+  describe("copilotHomeFeatures.useOneTimeDialog()", () => {
     const ISSUE_1164 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1164";
-    const app = {} as App;
-    const renderOnboarding = () =>
-      renderHook(() => copilotHomeFeatures.useChatTabsOnboarding(), {
+    const ISSUE_1195 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1195";
+    const renderDialog = (app: App) =>
+      renderHook(() => copilotHomeFeatures.useOneTimeDialog(), {
         wrapper: ({ children }) =>
           React.createElement(AppContext.Provider, { value: app }, children),
       }).result.current;
+    const noTabsOnboarding = { enableTabManagement: false, chatTabsOnboardingSeen: true };
+    const updatedPlusUser = {
+      ...noTabsOnboarding,
+      premiumWebSearch: true,
+      youtubeTranscripts: true,
+      xPosts: false,
+      plusToolsMigration: true,
+    };
 
-    it(`offers the onboarding while chat tabs are off and it was never seen, and none once tabs are on or it was seen (${ISSUE_1164})`, () => {
-      mockSettings = { ...mockSettings, enableTabManagement: false, chatTabsOnboardingSeen: false };
-      expect(renderOnboarding()).not.toBeNull();
-
-      mockSettings = { ...mockSettings, enableTabManagement: true };
-      expect(renderOnboarding()).toBeNull();
-
-      mockSettings = { ...mockSettings, enableTabManagement: false, chatTabsOnboardingSeen: true };
-      expect(renderOnboarding()).toBeNull();
+    beforeEach(() => {
+      jest.clearAllMocks();
+      mockLicenseStatus = "active";
     });
 
-    it(`marks the onboarding seen as it opens the dialog, whose tabs link opens Copilot settings on Advanced (${ISSUE_1164})`, () => {
+    it(`offers the chat tabs onboarding while chat tabs are off and it was never seen, and none once tabs are on or it was seen (${ISSUE_1164})`, () => {
       mockSettings = { ...mockSettings, enableTabManagement: false, chatTabsOnboardingSeen: false };
-      renderOnboarding()!();
+      expect(renderDialog({} as App)).not.toBeNull();
+
+      mockSettings = { ...mockSettings, enableTabManagement: true };
+      expect(renderDialog({} as App)).toBeNull();
+
+      mockSettings = { ...mockSettings, ...noTabsOnboarding };
+      expect(renderDialog({} as App)).toBeNull();
+    });
+
+    it(`marks the chat tabs onboarding seen as it opens the dialog, whose tabs link opens Copilot settings on Advanced (${ISSUE_1164})`, () => {
+      const app = {} as App;
+      mockSettings = { ...mockSettings, enableTabManagement: false, chatTabsOnboardingSeen: false };
+      renderDialog(app)!();
 
       expect(mockSettings.chatTabsOnboardingSeen).toBe(true);
       const modal = jest.mocked(ChatTabsOnboardingModal);
@@ -1116,6 +1138,63 @@ describe("agentMode", () => {
       const turnOnTabs = modal.mock.calls[0][1];
       turnOnTabs(window);
       expect(openCopilotSettings).toHaveBeenCalledWith(app, window, "advanced");
+    });
+
+    it(`tells a licensed user the update moved their Plus tools, with each tool's switch (${ISSUE_1195})`, () => {
+      const app = {} as App;
+      mockSettings = { ...mockSettings, ...updatedPlusUser };
+      renderDialog(app)!();
+
+      const modal = jest.mocked(PlusToolsUpdateModal);
+      expect(modal).toHaveBeenCalledWith(
+        app,
+        { premiumWebSearch: true, youtubeTranscripts: true, xPosts: false },
+        expect.any(Function)
+      );
+      expect(modal.mock.results[0].value.open).toHaveBeenCalledTimes(1);
+      modal.mock.calls[0][2](window);
+      expect(openCopilotSettings).toHaveBeenCalledWith(app, window, "plus");
+    });
+
+    it(`clears the update record as the dialog opens, so it never shows again (${ISSUE_1195})`, () => {
+      mockSettings = { ...mockSettings, ...updatedPlusUser };
+      renderDialog({} as App)!();
+
+      expect(mockSettings.plusToolsMigration).toBeUndefined();
+      expect(renderDialog({} as App)).toBeNull();
+    });
+
+    it(`offers no update dialog to a fresh install, which has no update record (${ISSUE_1195})`, () => {
+      mockSettings = { ...mockSettings, ...updatedPlusUser, plusToolsMigration: undefined };
+
+      expect(renderDialog({} as App)).toBeNull();
+    });
+
+    it.each(["none", "inactive"] as const)(
+      `offers no update dialog while the license status is %s and keeps the record, which a licensed device sharing the vault still shows (${ISSUE_1195})`,
+      (status) => {
+        mockSettings = { ...mockSettings, ...updatedPlusUser };
+        mockLicenseStatus = status;
+
+        expect(renderDialog({} as App)).toBeNull();
+        expect(mockSettings.plusToolsMigration).toBe(true);
+      }
+    );
+
+    it(`shows the chat tabs onboarding first and no second one-time dialog until the next load (${ISSUE_1195})`, () => {
+      const app = {} as App;
+      mockSettings = {
+        ...mockSettings,
+        ...updatedPlusUser,
+        enableTabManagement: false,
+        chatTabsOnboardingSeen: false,
+      };
+      renderDialog(app)!();
+
+      expect(jest.mocked(ChatTabsOnboardingModal)).toHaveBeenCalledTimes(1);
+      expect(jest.mocked(PlusToolsUpdateModal)).not.toHaveBeenCalled();
+      expect(renderDialog(app)).toBeNull();
+      expect(mockSettings.plusToolsMigration).toBe(true);
     });
   });
 

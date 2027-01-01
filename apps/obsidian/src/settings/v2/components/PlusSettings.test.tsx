@@ -2,11 +2,11 @@ import { DEFAULT_SETTINGS } from "@/constants";
 import { act, render, screen } from "@testing-library/react";
 import React from "react";
 
-const updateSetting = jest.fn<void, unknown[]>();
+const setSettings = jest.fn<void, unknown[]>();
 const mockApp = {};
 let currentSettings = { ...DEFAULT_SETTINGS };
 jest.mock("@/settings/model", () => ({
-  updateSetting: (...a: unknown[]) => updateSetting(...a),
+  setSettings: (...a: unknown[]) => setSettings(...a),
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real hook; name must match the export
   useSettingsValue: () => currentSettings,
 }));
@@ -29,8 +29,12 @@ jest.mock("@/context", () => ({
   useApp: () => mockApp,
 }));
 
+const mockWelcomeOpened = jest.fn<void, unknown[]>();
 jest.mock("@/components/modals/CopilotPlusWelcomeModal", () => ({
   CopilotPlusWelcomeModal: class {
+    constructor(...args: unknown[]) {
+      mockWelcomeOpened(...args);
+    }
     open() {}
   },
 }));
@@ -141,6 +145,74 @@ describe("PlusSettings", () => {
       screen.getByRole("button", { name: "See your Plus features" }).click();
 
       expect(onSeeFeatures).toHaveBeenCalledTimes(2);
+    });
+
+    it("welcomes a key that applies, with the Plus tab link of the tab it sits on https://github.com/Brevilabs/obsidian-copilot-private/issues/1195", async () => {
+      const onSeeFeatures = jest.fn();
+      mockLicenseState = { status: "inactive" };
+      checkIsPaidUser.mockResolvedValue(true);
+      const { rerender } = render(<PlusSettings onSeeFeatures={onSeeFeatures} />);
+
+      await act(async () => {
+        screen.getByRole("button", { name: "Apply" }).click();
+      });
+      rerender(<PlusSettings />);
+      await act(async () => {
+        screen.getByRole("button", { name: "Apply" }).click();
+      });
+
+      expect(mockWelcomeOpened.mock.calls).toEqual([
+        [mockApp, onSeeFeatures],
+        [mockApp, undefined],
+      ]);
+    });
+
+    it("drops the Plus tools update record with the key it saves, before the license can turn active https://github.com/Brevilabs/obsidian-copilot-private/issues/1195", () => {
+      currentSettings = {
+        ...DEFAULT_SETTINGS,
+        plusLicenseKey: "key-123",
+        plusToolsMigration: true,
+      };
+      checkIsPaidUser.mockReturnValue(new Promise(() => {}));
+      render(<PlusSettings />);
+
+      act(() => {
+        screen.getByRole("button", { name: "Enter a key" }).click();
+      });
+      act(() => {
+        screen.getByRole("button", { name: "Apply" }).click();
+      });
+
+      expect(setSettings.mock.calls).toStrictEqual([
+        [{ plusLicenseKey: "key-123", plusToolsMigration: undefined }],
+      ]);
+      expect(setSettings.mock.invocationCallOrder[0]).toBeLessThan(
+        checkIsPaidUser.mock.invocationCallOrder[0]
+      );
+    });
+
+    it("puts the Plus tools update record back when the key fails to apply, since no welcome dialog replaces it https://github.com/Brevilabs/obsidian-copilot-private/issues/1195", async () => {
+      currentSettings = {
+        ...DEFAULT_SETTINGS,
+        plusLicenseKey: "expired-key",
+        plusToolsMigration: true,
+      };
+      checkIsPaidUser.mockResolvedValue(false);
+      render(<PlusSettings />);
+
+      act(() => {
+        screen.getByRole("button", { name: "Enter a key" }).click();
+      });
+      await act(async () => {
+        screen.getByRole("button", { name: "Apply" }).click();
+      });
+
+      expect(setSettings.mock.calls).toStrictEqual([
+        [{ plusLicenseKey: "expired-key", plusToolsMigration: undefined }],
+        [{ plusToolsMigration: true }],
+      ]);
+      expect(screen.getByText("Invalid license key")).toBeTruthy();
+      expect(mockWelcomeOpened).not.toHaveBeenCalled();
     });
   });
 });
