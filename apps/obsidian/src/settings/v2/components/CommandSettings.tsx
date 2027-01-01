@@ -456,7 +456,7 @@ export const CommandSettings: React.FC = () => {
             </div>
             <Button
               variant="default"
-              className="tw-h-[30px] tw-gap-1.5 tw-px-3 tw-text-ui-small"
+              size="md"
               onClick={() => {
                 const newCommand: CustomCommand = {
                   ...EMPTY_COMMAND,

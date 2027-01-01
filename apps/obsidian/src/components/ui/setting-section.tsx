@@ -1,6 +1,20 @@
 import React from "react";
 import { cn } from "@/lib/utils";
 
+// Obsidian has no border reset, so a divider shows only with a style, and the style needs every other side at 0. https://github.com/Brevilabs/obsidian-copilot-private/issues/1200
+export const SETTING_DIVIDERS_CLASS = cn(
+  "tw-divide-x-0 tw-divide-y tw-divide-solid tw-divide-border"
+);
+
+export const SETTING_LIST_CLASS = cn(
+  "tw-m-0 tw-list-none tw-overflow-hidden tw-rounded-xl tw-border tw-border-solid tw-border-border tw-bg-primary tw-p-0 tw-shadow-sm",
+  SETTING_DIVIDERS_CLASS
+);
+
+export const SETTING_LIST_ROW_CLASS = cn(
+  "tw-flex tw-flex-wrap tw-items-center tw-gap-x-3 tw-gap-y-2 tw-py-3 tw-pl-4 tw-pr-3"
+);
+
 interface SettingSectionProps {
   label?: React.ReactNode;
   children: React.ReactNode;
@@ -43,9 +57,7 @@ export function SettingSection({ label, children, className }: SettingSectionPro
   return (
     <div className={cn("tw-space-y-2", className)}>
       {label && <SettingSectionHeading>{label}</SettingSectionHeading>}
-      <div className="tw-overflow-hidden tw-rounded-xl tw-border tw-border-solid tw-border-border tw-bg-primary tw-shadow-sm">
-        <div className="tw-divide-y tw-divide-border [&>*]:tw-px-4">{children}</div>
-      </div>
+      <div className={cn(SETTING_LIST_CLASS, "[&>*]:tw-px-4")}>{children}</div>
     </div>
   );
 }

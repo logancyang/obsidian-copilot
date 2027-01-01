@@ -43,6 +43,7 @@ function memFs(initialFiles: Record<string, string> = {}): BuiltinSeedFs & {
 function skill(version: number): BuiltinSkill {
   return {
     name: "copilot-web-search",
+    summary: "Search the web.",
     version,
     skillMd: `---\nname: copilot-web-search\ndescription: d\nmetadata:\n  copilot-enabled-agents: claude, codex, opencode\n  copilot-builtin-version: "${version}"\n---\nbody v${version}`,
     files: [{ path: "web-search.sh", content: `// script v${version}` }],

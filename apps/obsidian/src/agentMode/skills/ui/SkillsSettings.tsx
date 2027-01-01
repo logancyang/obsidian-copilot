@@ -1,7 +1,6 @@
 import { availableBuiltinAgents } from "@/agentMode/skills/builtin/reconcileBuiltinSkills";
 import { useBackendInstallStates } from "@/agentMode/session/useBackendInstallStates";
 import { BUILTIN_SKILLS } from "@/builtinSkills/builtinSkills";
-import { parseSkillFile } from "@/agentMode/skills/skillFormat";
 import { BuiltinSkillsTable } from "./BuiltinSkillsTable";
 import { formatSkillDisplayName } from "@/agentMode/skills/mergeDiscovery";
 import {
@@ -32,7 +31,12 @@ import {
 } from "@/agentMode/skills/SkillManager";
 import { SkillRow } from "./SkillRow";
 import { type Skill } from "@/agentMode/skills/types";
-import { Input } from "@/components/ui/input";
+import { SearchBar } from "@/components/ui/SearchBar";
+import {
+  SETTING_LIST_CLASS,
+  SettingPageHeading,
+  SettingSectionHeading,
+} from "@/components/ui/setting-section";
 import { cn } from "@/lib/utils";
 import { deriveSkillsFolder } from "@/settings/copilotFolder";
 import { openWithSystemDefault } from "@/utils/openWithSystemDefault";
@@ -40,7 +44,7 @@ import { openVaultPath } from "@/utils/openVaultPath";
 import { revealFolderInExplorer } from "@/utils/revealFolderInExplorer";
 import { getVaultBase, toVaultRelative } from "@/utils/vaultPath";
 import { useSettingsValue } from "@/settings/model";
-import { AlertTriangle, Search } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { App, FileSystemAdapter, Notice, TFolder } from "obsidian";
 import { useApp } from "@/context";
 import { usePlugin } from "@/contexts/PluginContext";
@@ -54,7 +58,7 @@ const SYNC_BRANDS: ReadonlyArray<{ substr: string; brand: string }> = [
 
 const BUILTIN_ROWS = BUILTIN_SKILLS.map((skill) => ({
   name: skill.name,
-  description: parseSkillFile(skill.skillMd, skill.name).frontmatter.description,
+  description: skill.summary,
   content: skill.skillMd,
 }));
 
@@ -283,103 +287,71 @@ export const SkillsSettings: React.FC = () => {
   const syncBrand = useMemo(() => detectSyncBrand(app), [app]);
 
   return (
-    <div ref={containerRef} className="tw-space-y-4">
-      <section>
-        <div className="tw-mb-4 tw-flex tw-flex-col tw-gap-2">
-          <div className="tw-text-xl tw-font-bold">Skills</div>
-          <div className="tw-text-sm tw-text-muted">
-            Skills are saved instructions your agents can follow - things like &ldquo;review a
-            diff&rdquo; or &ldquo;write a release note&rdquo;. Skills you put under your shared
-            folder, or directly inside an agent&rsquo;s own skills folder, show up here
-            automatically.
-          </div>
+    <div ref={containerRef} className="tw-space-y-5">
+      <SettingPageHeading
+        title="Skills"
+        description={`Saved instructions your agents can follow. Add your own in ${skillsFolder}.`}
+      />
+
+      {refreshError && (
+        <div role="alert" className="tw-text-ui-smaller tw-text-error">
+          {refreshError}
         </div>
+      )}
 
-        {refreshError && (
-          <div role="alert" className="tw-text-ui-smaller tw-text-error">
-            {refreshError}
-          </div>
-        )}
+      {epermSeen && <EpermBanner onDismiss={dismissEpermBanner} />}
+      {syncBrand !== null && !syncBannerDismissed && (
+        <SyncFolderBanner brand={syncBrand} onDismiss={() => setSyncBannerDismissed(true)} />
+      )}
 
-        {(epermSeen || (syncBrand !== null && !syncBannerDismissed)) && (
-          <div className="tw-mt-3 tw-flex tw-flex-col tw-gap-2">
-            {epermSeen && <EpermBanner onDismiss={dismissEpermBanner} />}
-            {syncBrand !== null && !syncBannerDismissed && (
-              <SyncFolderBanner brand={syncBrand} onDismiss={() => setSyncBannerDismissed(true)} />
-            )}
-          </div>
-        )}
+      {loadIssues.length > 0 && (
+        <SkillLoadIssues
+          issues={loadIssues}
+          onViewDetails={() =>
+            new SkillLoadIssuesModal(app, loadIssues, () => handleFixWithAgent(loadIssues)).open()
+          }
+        />
+      )}
 
-        {loadIssues.length > 0 && (
-          <div className="tw-mt-3">
-            <SkillLoadIssues
-              issues={loadIssues}
-              onViewDetails={() =>
-                new SkillLoadIssuesModal(app, loadIssues, () =>
-                  handleFixWithAgent(loadIssues)
-                ).open()
-              }
-            />
-          </div>
-        )}
-
-        <div className="tw-mt-4 tw-flex tw-items-center tw-gap-2">
-          <div className="tw-relative tw-flex-1 sm:tw-flex-initial">
-            <Search
-              className="tw-pointer-events-none tw-absolute tw-left-2.5 tw-top-1/2 tw-size-4 tw--translate-y-1/2 tw-text-faint"
-              aria-hidden="true"
-            />
-            <Input
-              value={searchValue}
-              onChange={(e) => setSearchValue(e.target.value)}
-              placeholder="Search skills…"
-              className="!tw-w-full !tw-pl-8 sm:!tw-w-64"
-              label="Search skills"
-            />
-          </div>
-          <span className="tw-text-xs tw-text-muted">{userSkills.length} loaded</span>
+      <div className="tw-flex tw-items-center tw-gap-3">
+        <div className="tw-flex-1 sm:tw-w-64 sm:tw-flex-initial">
+          <SearchBar value={searchValue} onChange={setSearchValue} placeholder="Search skills…" />
         </div>
+        <span className="tw-text-xs tw-text-muted">{userSkills.length} loaded</span>
+      </div>
 
-        <div className="tw-mt-4" role="region" aria-labelledby={yourSkillsHeadingId}>
-          <div
-            id={yourSkillsHeadingId}
-            role="heading"
-            aria-level={3}
-            className="tw-mb-3 tw-text-left tw-text-base tw-font-semibold"
-          >
-            Your skills
-          </div>
-          {userSkills.length === 0 ? (
-            // Rejected files prove skills exist; the empty state would claim there are none. https://github.com/Brevilabs/obsidian-copilot-private/issues/166
-            rejectedSkills.length > 0 ? (
-              <AllSkillsNotLoaded />
-            ) : (
-              <EmptyPlaceholder folder={displayFolder} />
-            )
+      <section className="tw-space-y-2" aria-labelledby={yourSkillsHeadingId}>
+        <SettingSectionHeading id={yourSkillsHeadingId} role="heading" aria-level={3}>
+          Your skills
+        </SettingSectionHeading>
+        {userSkills.length === 0 ? (
+          // Rejected files prove skills exist; the empty state would claim there are none. https://github.com/Brevilabs/obsidian-copilot-private/issues/166
+          rejectedSkills.length > 0 ? (
+            <AllSkillsNotLoaded />
           ) : (
-            <div className="tw-flex tw-flex-col tw-gap-1.5">
-              {filteredSkills.length === 0 ? (
-                <div className="tw-rounded-sm tw-border tw-border-dashed tw-border-border tw-bg-primary tw-px-3 tw-py-6 tw-text-center tw-text-ui-smaller tw-text-muted">
-                  No skills match &ldquo;{searchValue}&rdquo;.
-                </div>
-              ) : (
-                filteredSkills.map((skill) => (
-                  <SkillRow
-                    key={skill.dirPath}
-                    skill={skill}
-                    agents={agents}
-                    agentDirsProjectRel={SkillManager.getInstance().getAgentDirsProjectRel()}
-                    onEditSkillMd={() => handleEditSkillMd(skill)}
-                    onEditProperties={() => handleEditProperties(skill)}
-                    onRevealInVault={() => handleRevealSkillFolder(skill.dirPath)}
-                    onDelete={() => handleAskDelete(skill)}
-                    containerRef={containerRef}
-                  />
-                ))
-              )}
-            </div>
-          )}
-        </div>
+            <EmptyPlaceholder folder={displayFolder} />
+          )
+        ) : filteredSkills.length === 0 ? (
+          <div className="tw-rounded-sm tw-border tw-border-dashed tw-border-border tw-bg-primary tw-px-3 tw-py-6 tw-text-center tw-text-ui-smaller tw-text-muted">
+            No skills match &ldquo;{searchValue}&rdquo;.
+          </div>
+        ) : (
+          <div className={SETTING_LIST_CLASS}>
+            {filteredSkills.map((skill) => (
+              <SkillRow
+                key={skill.dirPath}
+                skill={skill}
+                agents={agents}
+                agentDirsProjectRel={SkillManager.getInstance().getAgentDirsProjectRel()}
+                onEditSkillMd={() => handleEditSkillMd(skill)}
+                onEditProperties={() => handleEditProperties(skill)}
+                onRevealInVault={() => handleRevealSkillFolder(skill.dirPath)}
+                onDelete={() => handleAskDelete(skill)}
+                containerRef={containerRef}
+              />
+            ))}
+          </div>
+        )}
       </section>
       <BuiltinSkillsTable
         skills={builtinRows}

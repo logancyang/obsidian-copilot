@@ -2,6 +2,8 @@ import { Button } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { SettingItem } from "@/components/ui/setting-item";
 import {
+  SETTING_DIVIDERS_CLASS,
+  SETTING_LIST_CLASS,
   SettingPageHeading,
   SettingSection,
   SettingSectionHeading,
@@ -509,118 +511,117 @@ export const MiyoSettings: React.FC = () => {
           checking={refreshing}
         />
 
-        <div className="tw-overflow-hidden tw-rounded-xl tw-border tw-border-solid tw-border-border tw-bg-primary tw-shadow-sm">
-          <div className="tw-divide-y tw-divide-border">
-            {/* ENABLING is connection-gated, but DISABLING agent search must stay available offline: https://github.com/Brevilabs/obsidian-copilot-private/issues/471 */}
-            {onDesktop && (
-              <div
-                className={cn(
-                  "tw-px-4",
-                  !searchToggleUsable && "tw-pointer-events-none tw-opacity-45"
+        <div className={SETTING_LIST_CLASS}>
+          {/* ENABLING is connection-gated, but DISABLING agent search must stay available offline: https://github.com/Brevilabs/obsidian-copilot-private/issues/471 */}
+          {onDesktop && (
+            <div
+              className={cn(
+                "tw-px-4",
+                !searchToggleUsable && "tw-pointer-events-none tw-opacity-45"
+              )}
+              aria-disabled={!searchToggleUsable}
+            >
+              <SettingItem
+                type="switch"
+                title="Semantic search for agents"
+                description="Find notes by meaning, not just keywords."
+                checked={settings.enableMiyoSearchSkill}
+                onCheckedChange={(next) => updateSetting("enableMiyoSearchSkill", next)}
+                disabled={!searchToggleUsable}
+              />
+            </div>
+          )}
+
+          <div
+            className={cn(
+              SETTING_DIVIDERS_CLASS,
+              "[&>*]:tw-px-4",
+              !capabilitiesEnabled && "tw-pointer-events-none tw-opacity-45"
+            )}
+            aria-disabled={!capabilitiesEnabled}
+          >
+            {searchActive && (
+              <div>
+                <SettingItem type="custom" title="Search scope">
+                  <SegmentedControl
+                    label="Search scope"
+                    options={[
+                      { label: "Current vault", value: "current" },
+                      { label: "Everything in Miyo", value: "everything" },
+                    ]}
+                    value={settings.miyoSearchAll ? "everything" : "current"}
+                    onChange={(value) => updateSetting("miyoSearchAll", value === "everything")}
+                    disabled={!capabilitiesEnabled}
+                  />
+                </SettingItem>
+                {showSearchFolders && (
+                  <MiyoSearchFoldersPicker
+                    folders={shownSearchFolders?.folders ?? undefined}
+                    error={
+                      shownSearchFolders?.folders === null
+                        ? "Couldn't load your Miyo folders."
+                        : undefined
+                    }
+                    selected={settings.miyoExtraSearchFolders}
+                    onChange={(next) =>
+                      updateSetting("miyoExtraSearchFolders", normalizeMiyoFolderNames(next))
+                    }
+                  />
                 )}
-                aria-disabled={!searchToggleUsable}
-              >
-                <SettingItem
-                  type="switch"
-                  title="Semantic search for agents"
-                  description="Find notes by meaning, not just keywords."
-                  checked={settings.enableMiyoSearchSkill}
-                  onCheckedChange={(next) => updateSetting("enableMiyoSearchSkill", next)}
-                  disabled={!searchToggleUsable}
-                />
               </div>
             )}
 
-            <div
-              className={cn(
-                "tw-divide-y tw-divide-border [&>*]:tw-px-4",
-                !capabilitiesEnabled && "tw-pointer-events-none tw-opacity-45"
-              )}
-              aria-disabled={!capabilitiesEnabled}
-            >
-              {searchActive && (
-                <div>
-                  <SettingItem type="custom" title="Search scope">
-                    <SegmentedControl
-                      label="Search scope"
-                      options={[
-                        { label: "Current vault", value: "current" },
-                        { label: "Everything in Miyo", value: "everything" },
-                      ]}
-                      value={settings.miyoSearchAll ? "everything" : "current"}
-                      onChange={(value) => updateSetting("miyoSearchAll", value === "everything")}
-                      disabled={!capabilitiesEnabled}
-                    />
-                  </SettingItem>
-                  {showSearchFolders && (
-                    <MiyoSearchFoldersPicker
-                      folders={shownSearchFolders?.folders ?? undefined}
-                      error={
-                        shownSearchFolders?.folders === null
-                          ? "Couldn't load your Miyo folders."
-                          : undefined
-                      }
-                      selected={settings.miyoExtraSearchFolders}
-                      onChange={(next) =>
-                        updateSetting("miyoExtraSearchFolders", normalizeMiyoFolderNames(next))
-                      }
-                    />
-                  )}
-                </div>
-              )}
-
-              {searchActive && (
-                <SettingItem
-                  type="slider"
-                  title="Maximum results"
-                  description="Fewer uses less context."
-                  value={settings.miyoSearchMaxResults}
-                  onChange={(value) => updateSetting("miyoSearchMaxResults", value)}
-                  min={1}
-                  max={MIYO_SEARCH_NOTE_LIMIT}
-                  step={1}
-                  disabled={!capabilitiesEnabled}
-                />
-              )}
-
-              {searchActive && (
-                <SettingItem
-                  type="slider"
-                  title="Search variants"
-                  description="How many ways to rephrase each search."
-                  value={settings.miyoSearchMaxVariants}
-                  onChange={(value) => updateSetting("miyoSearchMaxVariants", value)}
-                  min={0}
-                  max={MIYO_SEARCH_MAX_VARIANTS}
-                  step={1}
-                  disabled={!capabilitiesEnabled}
-                />
-              )}
-
-              <MiyoStatusRow
-                title="Search chat"
-                description="Search your ChatGPT and Claude chats."
-                status={status.chatSync}
-                statusText={chatSyncStatusText(status.chatSync)}
-                actionLabel="Manage in Miyo"
-                remoteInstruction={
-                  connectedRemote ? "Manage chat sources on the Miyo host." : undefined
-                }
-                onAction={() => window.open(MIYO_CHATS_DEEPLINK_URL, "_blank")}
+            {searchActive && (
+              <SettingItem
+                type="slider"
+                title="Maximum results"
+                description="Fewer uses less context."
+                value={settings.miyoSearchMaxResults}
+                onChange={(value) => updateSetting("miyoSearchMaxResults", value)}
+                min={1}
+                max={MIYO_SEARCH_NOTE_LIMIT}
+                step={1}
                 disabled={!capabilitiesEnabled}
               />
-            </div>
+            )}
 
-            {/* Not connection-gated: a user must be able to turn Miyo parsing off to recover from a parse error: https://github.com/Brevilabs/obsidian-copilot-private/issues/466 */}
-            <div className="tw-px-4">
+            {searchActive && (
               <SettingItem
-                type="switch"
-                title="Miyo document processing"
-                description="Read PDF and EPUB files on your computer."
-                checked={settings.enableMiyoDocumentProcessing}
-                onCheckedChange={(next) => updateSetting("enableMiyoDocumentProcessing", next)}
+                type="slider"
+                title="Search variants"
+                description="How many ways to rephrase each search."
+                value={settings.miyoSearchMaxVariants}
+                onChange={(value) => updateSetting("miyoSearchMaxVariants", value)}
+                min={0}
+                max={MIYO_SEARCH_MAX_VARIANTS}
+                step={1}
+                disabled={!capabilitiesEnabled}
               />
-            </div>
+            )}
+
+            <MiyoStatusRow
+              title="Search chat"
+              description="Search your ChatGPT and Claude chats."
+              status={status.chatSync}
+              statusText={chatSyncStatusText(status.chatSync)}
+              actionLabel="Manage in Miyo"
+              remoteInstruction={
+                connectedRemote ? "Manage chat sources on the Miyo host." : undefined
+              }
+              onAction={() => window.open(MIYO_CHATS_DEEPLINK_URL, "_blank")}
+              disabled={!capabilitiesEnabled}
+            />
+          </div>
+
+          {/* Not connection-gated: a user must be able to turn Miyo parsing off to recover from a parse error: https://github.com/Brevilabs/obsidian-copilot-private/issues/466 */}
+          <div className="tw-px-4">
+            <SettingItem
+              type="switch"
+              title="Miyo document processing"
+              description="Read PDF and EPUB files on your computer."
+              checked={settings.enableMiyoDocumentProcessing}
+              onCheckedChange={(next) => updateSetting("enableMiyoDocumentProcessing", next)}
+            />
           </div>
         </div>
       </div>

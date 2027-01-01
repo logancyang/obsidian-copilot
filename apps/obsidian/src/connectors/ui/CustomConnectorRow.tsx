@@ -7,11 +7,10 @@ import {
   ConnectedStatus,
   ConnectorRow,
   RowMenu,
-  StatusLine,
   WaitingConnectorRow,
-  type StatusTone,
 } from "@/connectors/ui/ConnectorRow";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Pencil, Power, PowerOff, Trash2 } from "lucide-react";
 import React from "react";
 
@@ -40,29 +39,28 @@ export function CustomConnectorRow({
   if (status.kind === "logging-in") {
     return <WaitingConnectorRow service={config} waitingLogin={status} />;
   }
-  const [tone, text] = statusText(status, config.name);
   let action: React.ReactNode = null;
   if (status.kind === "needs-login") {
     action = (
-      <Button size="sm" onClick={() => onLogIn(config.id)}>
+      <Button size="md" variant="secondary" onClick={() => onLogIn(config.id)}>
         Log in
       </Button>
     );
   } else if (status.kind === "login-failed") {
     action = (
-      <Button size="sm" variant="secondary" onClick={() => onLogIn(config.id)}>
+      <Button size="md" variant="secondary" onClick={() => onLogIn(config.id)}>
         Try again
       </Button>
     );
   } else if (status.kind === "needs-key" || status.kind === "key-not-accepted") {
     action = (
-      <Button size="sm" onClick={() => onEdit(config.id)}>
+      <Button size="md" variant="secondary" onClick={() => onEdit(config.id)}>
         Add API key
       </Button>
     );
   } else if (status.kind === "couldnt-start" || status.kind === "unreachable") {
     action = (
-      <Button size="sm" variant="secondary" onClick={onTryAgain}>
+      <Button size="md" variant="secondary" onClick={onTryAgain}>
         Try again
       </Button>
     );
@@ -80,11 +78,7 @@ export function CustomConnectorRow({
             onShowTools={() => onShowTools(config.id)}
           />
         ) : (
-          <StatusLine tone={tone}>
-            {/* A remote server's error can be a whole HTTP error page.
-              https://github.com/Brevilabs/obsidian-copilot-private/issues/862 */}
-            <span className="tw-block tw-truncate">{text}</span>
-          </StatusLine>
+          <CustomStatus status={status} name={config.name} />
         )
       }
       actions={
@@ -119,33 +113,43 @@ export function CustomConnectorRow({
   );
 }
 
+type UnconnectedStatus = Exclude<CustomConnectorStatus, { kind: "logging-in" | "connected" }>;
+
+interface CustomStatusProps {
+  status: UnconnectedStatus;
+  name: string;
+}
+
+function CustomStatus({ status, name }: CustomStatusProps): React.ReactElement {
+  const [needsAttention, text] = statusText(status, name);
+  // A remote server's error can be a whole HTTP error page. https://github.com/Brevilabs/obsidian-copilot-private/issues/862
+  return (
+    <span className={cn("tw-block tw-truncate", needsAttention && "tw-text-error")}>{text}</span>
+  );
+}
+
 function statusText(
-  status: Exclude<CustomConnectorStatus, { kind: "logging-in" }>,
+  status: UnconnectedStatus,
   name: string
-): [StatusTone, string] {
+): [needsAttention: boolean, text: string] {
   switch (status.kind) {
-    case "connected":
-      return [
-        "ok",
-        `Connected · ${status.tools.length} ${status.tools.length === 1 ? "tool" : "tools"}`,
-      ];
     case "starting":
-      return ["idle", "Starting…"];
+      return [false, "Starting…"];
     case "idle":
-      return ["idle", "Starts in your next chat"];
+      return [false, "Starts in your next chat"];
     case "couldnt-start":
-      return ["attention", `Couldn't start · ${status.reason}`];
+      return [true, `Couldn't start · ${status.reason}`];
     case "unreachable":
-      return ["idle", `Couldn't reach · ${status.reason}`];
+      return [false, `Couldn't reach · ${status.reason}`];
     case "key-not-accepted":
-      return ["attention", "Key not accepted"];
+      return [true, "Key not accepted"];
     case "needs-key":
-      return ["attention", "Add API key on this device"];
+      return [true, "Add API key on this device"];
     case "needs-login":
-      return ["attention", "Needs login"];
+      return [true, "Needs login"];
     case "login-failed":
-      return ["attention", loginFailureMessage(status.reason, name)];
+      return [true, loginFailureMessage(status.reason, name)];
     case "off":
-      return ["idle", "Off on this device"];
+      return [false, "Off on this device"];
   }
 }

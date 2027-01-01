@@ -15,19 +15,17 @@ import {
   FailedLoginStatus,
   LoginButton,
   RowMenu,
-  StatusLine,
   WaitingConnectorRow,
 } from "@/connectors/ui/ConnectorRow";
 import {
   CustomConnectorRow,
   type CustomConnectorActions,
 } from "@/connectors/ui/CustomConnectorRow";
-import { Button } from "@/components/ui/button";
+import { Button, QuietButton } from "@/components/ui/button";
+import { SETTING_LIST_CLASS } from "@/components/ui/setting-section";
+import { ConnectorsPageHeading } from "@/connectors/ui/ConnectorsPageHeading";
 import { ChevronRight, Lock, Plug, Plus, RotateCw, Unplug } from "lucide-react";
 import React, { useState } from "react";
-import { cn } from "@/lib/utils";
-
-const LIST_CLASS = cn("tw-m-0 tw-flex tw-list-none tw-flex-col tw-gap-2 tw-p-0");
 
 const STATUS_ORDER: Record<ConnectionStatus, number> = {
   "needs-login": 0,
@@ -104,35 +102,32 @@ export function ConnectedConnectors({
 
   if (listed.length === 0) {
     return (
-      <>
-        {firstLogin && <ul className={LIST_CLASS}>{firstLogin}</ul>}
+      <section className="tw-flex tw-flex-col tw-gap-5">
+        <ConnectorsPageHeading />
+        {firstLogin && <ul className={SETTING_LIST_CLASS}>{firstLogin}</ul>}
         <ConnectorsEmptyState onBrowse={onBrowse} onAddCustom={onAddCustom} />
-      </>
+      </section>
     );
   }
 
   return (
-    <section className="tw-flex tw-flex-col tw-gap-4">
-      <div className="tw-flex tw-flex-wrap tw-items-start tw-justify-between tw-gap-3">
-        <div className="tw-flex tw-min-w-0 tw-flex-1 tw-basis-64 tw-flex-col tw-gap-1">
-          <div role="heading" aria-level={2} className="tw-break-words tw-text-xl tw-font-bold">
-            Connectors
-          </div>
-          <p className="tw-m-0 tw-text-sm tw-text-muted">Connect agents with external services.</p>
-        </div>
-        <Button className="tw-max-w-full" onClick={onBrowse}>
-          <Plus className="tw-size-4" />
-          <span className="tw-truncate">Browse connectors</span>
-        </Button>
-      </div>
-      <ul className={LIST_CLASS}>
+    <section className="tw-flex tw-flex-col tw-gap-5">
+      <ConnectorsPageHeading
+        action={
+          <Button size="md" onClick={onBrowse}>
+            <Plus className="tw-size-3.5" />
+            Browse connectors
+          </Button>
+        }
+      />
+      <ul className={SETTING_LIST_CLASS}>
         {firstLogin}
         {listed.map(({ row }) => row)}
       </ul>
-      <Button variant="ghost2" size="sm" className="tw-self-start" onClick={onAddCustom}>
-        <Plus className="tw-size-icon-xs" />
+      <QuietButton className="tw-gap-1.5 tw-self-start" onClick={onAddCustom}>
+        <Plus className="tw-size-3.5" />
         Add custom connector
-      </Button>
+      </QuietButton>
     </section>
   );
 }
@@ -158,7 +153,7 @@ function firstLoginRow(
       service={service}
       detail={<FailedLoginStatus service={service} failedLogin={failedLogin} />}
       actions={
-        <Button size="sm" variant="secondary" onClick={() => onConnect(service.id)}>
+        <Button size="md" variant="secondary" onClick={() => onConnect(service.id)}>
           Try again
         </Button>
       }
@@ -198,26 +193,22 @@ function ConnectedRow({
   if (failedLogin?.connectionId === connection.id) {
     detail = <FailedLoginStatus service={service} failedLogin={failedLogin} />;
     action = (
-      <LoginButton variant="secondary" blockedBy={blockedBy} onClick={reconnect}>
+      <LoginButton size="md" variant="secondary" blockedBy={blockedBy} onClick={reconnect}>
         Try again
       </LoginButton>
     );
   } else if (connection.status === "needs-login") {
-    detail = <StatusLine tone="attention">Needs login</StatusLine>;
+    detail = <span className="tw-text-error">Needs login</span>;
     action = (
-      <LoginButton blockedBy={blockedBy} onClick={reconnect}>
+      <LoginButton size="md" variant="secondary" blockedBy={blockedBy} onClick={reconnect}>
         Reconnect
       </LoginButton>
     );
   } else if (connection.status === "unreachable") {
-    detail = (
-      <StatusLine tone="idle">
-        Couldn&apos;t reach {service.name} just now. Copilot tries again in your next chat.
-      </StatusLine>
-    );
+    detail = `Couldn't reach ${service.name} just now. Copilot tries again in your next chat.`;
     action = (
       <Button
-        size="sm"
+        size="md"
         variant="secondary"
         disabled={checking}
         onClick={() => {
@@ -279,14 +270,14 @@ function ConnectorsEmptyState({
   onAddCustom,
 }: ConnectorsEmptyStateProps): React.ReactElement {
   return (
-    <section className="tw-flex tw-flex-col tw-items-center tw-gap-3 tw-px-4 tw-py-12 tw-text-center">
+    <div className="tw-flex tw-flex-col tw-items-center tw-gap-3 tw-px-4 tw-py-12 tw-text-center">
       <div
         aria-hidden="true"
         className="tw-mb-2 tw-flex tw-size-12 tw-items-center tw-justify-center tw-rounded-xl tw-bg-interactive-accent tw-text-on-accent"
       >
         <Plug className="tw-size-6" />
       </div>
-      <div role="heading" aria-level={2} className="tw-text-xl tw-font-semibold">
+      <div role="heading" aria-level={3} className="tw-text-xl tw-font-semibold">
         Connect the services you work in
       </div>
       <p className="tw-m-0 tw-max-w-md tw-text-sm tw-text-muted">
@@ -306,6 +297,6 @@ function ConnectorsEmptyState({
         <Lock aria-hidden="true" className="tw-size-3" />
         Logins stay in this device&apos;s keychain. Copilot never sees your password.
       </p>
-    </section>
+    </div>
   );
 }

@@ -50,11 +50,11 @@ Open **Settings → Copilot → Connectors**. A service that isn't **Connected**
 | **Needs login**    | Click **Reconnect** and log in again.                                    |
 | **Couldn't reach** | Copilot tries again in your next chat. Click **Try again** to check now. |
 
-You can also choose **Reconnect** from the **⋯** menu on any row.
+You can also choose **Reconnect** from the **⋮** menu on any row.
 
 ## Disconnect a service
 
-In **Settings → Copilot → Connectors**, open the service's **⋯** menu, choose **Disconnect**, and confirm.
+In **Settings → Copilot → Connectors**, open the service's **⋮** menu, choose **Disconnect**, and confirm.
 
 Disconnecting signs Copilot out of the service where the service supports it, and removes the service from every agent on all your devices. Connect it again anytime from **Browse connectors**.
 
@@ -87,7 +87,7 @@ Values in `env` and `headers` stay in this device's keychain and don't sync. Put
 | **Couldn't start**             | Check the command and the reason shown, then click **Try again**. |
 | **Couldn't reach**             | Check the URL, then click **Try again**.                          |
 
-From a custom connector's **⋯** menu:
+From a custom connector's **⋮** menu:
 
 - **Edit** opens its config with every value blank. Leave a value blank to keep the one on this device. The dialog names any value this device doesn't have yet.
 - **Turn off on this device** stops it on this device only. Your other devices keep using it.

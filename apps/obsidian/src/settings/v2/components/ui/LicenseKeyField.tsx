@@ -23,7 +23,7 @@ export function LicenseKeyField({
       <div className="tw-flex tw-items-center tw-gap-2">
         <PasswordInput
           className="tw-min-w-0 tw-flex-1"
-          inputClassName="!tw-bg-modifier-form-field md:!tw-text-sm"
+          inputClassName="md:!tw-text-sm"
           label="License key"
           placeholder="Enter your license key"
           autoFocus

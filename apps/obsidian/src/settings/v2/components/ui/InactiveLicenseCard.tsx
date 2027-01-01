@@ -29,7 +29,7 @@ export function InactiveLicenseCard({
       </div>
       {keyField ?? (
         <div className="tw-flex tw-flex-wrap tw-items-center tw-gap-x-4 tw-gap-y-1">
-          <Button className="tw-h-[30px] tw-px-3 tw-text-ui-small" onClick={onEnterKey}>
+          <Button size="md" onClick={onEnterKey}>
             Enter another key
           </Button>
           <QuietButton onClick={onRenew}>

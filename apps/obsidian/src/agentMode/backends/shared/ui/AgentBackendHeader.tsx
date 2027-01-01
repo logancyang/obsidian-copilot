@@ -14,8 +14,6 @@ import type { Destination } from "@/types/destination";
 import { openLinkInSystemBrowser } from "@/utils/electronShell";
 import { AlertTriangle, Check } from "lucide-react";
 
-const PRIMARY_BUTTON = "tw-h-[30px] tw-px-3 tw-text-ui-small";
-
 export interface AgentBackendHeaderProps {
   displayName: string;
   installState: InstallState;
@@ -51,7 +49,7 @@ function findProblem({
   onConfigure,
 }: AgentBackendHeaderProps): AgentProblem | null {
   const primaryButton = (label: string, onClick?: () => void) => (
-    <Button className={PRIMARY_BUTTON} onClick={onClick}>
+    <Button size="md" onClick={onClick}>
       {label}
     </Button>
   );
@@ -74,7 +72,7 @@ function findProblem({
       ),
       hidePath: true,
       primary: (
-        <Button className={PRIMARY_BUTTON} disabled>
+        <Button size="md" disabled>
           Updating…
         </Button>
       ),
@@ -135,7 +133,7 @@ function findProblem({
         title: `Signing in to ${displayName}…`,
         detail: "Finish signing in on the page that opened in your browser.",
         primary: signInUrl ? (
-          <Button asChild className={PRIMARY_BUTTON}>
+          <Button asChild size="md">
             <a
               href={signInUrl}
               target="_blank"
@@ -183,11 +181,7 @@ export function AgentBackendHeader(props: AgentBackendHeaderProps) {
           )}
           <AgentPath path={resolvedPath} destination={destination} />
         </div>
-        <Button
-          variant="secondary"
-          className={cn(PRIMARY_BUTTON, "tw-shrink-0")}
-          onClick={onConfigure}
-        >
+        <Button variant="secondary" className={"tw-shrink-0"} onClick={onConfigure}>
           Configure
         </Button>
       </div>

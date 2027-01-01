@@ -1,6 +1,7 @@
 import { ConfirmModal } from "@/components/modals/ConfirmModal";
 import { Button } from "@/components/ui/button";
 import { SearchBar } from "@/components/ui/SearchBar";
+import { SettingPageHeading } from "@/components/ui/setting-section";
 import { useApp } from "@/context";
 import { logError } from "@/logger";
 import {
@@ -11,7 +12,6 @@ import { configuredModelsAtom, visibleByokProvidersAtom } from "@/modelManagemen
 import { providerNeedsSelfHostWarning } from "@/modelManagement/providers/selfHostPolicy";
 import type { CatalogProvider } from "@/modelManagement/types/catalog";
 import type { VerificationResult } from "@/modelManagement/types/runtime";
-import { ProviderVerificationProgress } from "@/modelManagement/ui/components/ProviderVerificationStatus";
 import type { ConfiguredModel } from "@/modelManagement/types/persisted";
 import { useModelManagement } from "@/modelManagement/ui/ModelManagementContext";
 import {
@@ -22,7 +22,7 @@ import { AddProviderModal } from "@/modelManagement/ui/dialogs/AddProviderDialog
 import { ConfigureProviderModal } from "@/modelManagement/ui/dialogs/ConfigureProviderDialog";
 import { settingsStore, useSettingsValue } from "@/settings/model";
 import { useAtomValue } from "jotai";
-import { Plus, ShieldCheck } from "lucide-react";
+import { Loader2, Plus, ShieldCheck } from "lucide-react";
 import { Notice } from "obsidian";
 import React, { useEffect, useMemo, useState } from "react";
 
@@ -169,20 +169,27 @@ export const ByokPanel: React.FC = () => {
   };
 
   return (
-    <div className="tw-relative tw-flex tw-flex-col tw-gap-4">
-      <ProviderVerificationProgress pending={pendingChecks} />
-      <div className="tw-flex tw-items-start tw-justify-between tw-gap-4">
-        <div className="tw-flex tw-flex-col tw-gap-1">
-          <div className="tw-text-xl tw-font-bold tw-text-normal">Bring your own key</div>
-          <div className="tw-max-w-xl tw-text-sm tw-text-muted">
-            Set up your own providers and models to use in Copilot.
-          </div>
-        </div>
-        <Button className="tw-shrink-0" onClick={handleAddProvider}>
-          <Plus className="tw-size-4" />
-          Add a provider
-        </Button>
-      </div>
+    <div className="tw-flex tw-flex-col tw-gap-5">
+      <SettingPageHeading
+        title={
+          <span className="tw-inline-flex tw-items-center tw-gap-2">
+            Bring your own key
+            {pendingChecks > 0 && (
+              <span role="status" className="tw-inline-flex tw-text-faint">
+                <Loader2 aria-hidden="true" className="tw-size-3.5 tw-animate-spin" />
+                <span className="tw-sr-only">Checking providers</span>
+              </span>
+            )}
+          </span>
+        }
+        description="Use your own provider accounts and local models."
+        action={
+          <Button size="md" onClick={handleAddProvider}>
+            <Plus className="tw-size-3.5" />
+            Add a provider
+          </Button>
+        }
+      />
 
       {selfHostOn && (
         <div className="tw-flex tw-items-start tw-gap-2 tw-rounded-lg tw-border tw-border-solid tw-px-3 tw-py-2.5 tw-text-xs tw-text-normal tw-bg-interactive-accent/10 tw-border-interactive-accent/30">
@@ -197,22 +204,20 @@ export const ByokPanel: React.FC = () => {
 
       <SearchBar value={query} onChange={setQuery} placeholder="Search providers…" />
 
-      <div className="tw-flex tw-flex-col">
-        <ByokGlobalTable
-          groups={groups}
-          emptyMessage={
-            query.trim() && providers.length > 0 ? "No providers match your search." : undefined
-          }
-          onConfigure={(id) =>
-            new ConfigureProviderModal(app, {
-              state: { mode: "edit", providerId: id },
-              api,
-              onSaved: refreshVerification,
-            }).open()
-          }
-          onRemove={handleRemove}
-        />
-      </div>
+      <ByokGlobalTable
+        groups={groups}
+        emptyMessage={
+          query.trim() && providers.length > 0 ? "No providers match your search." : undefined
+        }
+        onConfigure={(id) =>
+          new ConfigureProviderModal(app, {
+            state: { mode: "edit", providerId: id },
+            api,
+            onSaved: refreshVerification,
+          }).open()
+        }
+        onRemove={handleRemove}
+      />
     </div>
   );
 };
