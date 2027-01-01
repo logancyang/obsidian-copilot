@@ -192,6 +192,15 @@ describe("copilotMcpServer", () => {
       expect(channel.readOnlyToolNames).toEqual(["send_feedback", "peek"]);
     });
 
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1181 names Copilot's own tools apart from the connected services' tools", async () => {
+      server.dispose();
+      server = createCopilotMcpServer(() => true, [lookupTool()], connectorProvider());
+
+      const channel = await server.connect("session-a", "opencode", NO_CHAT);
+
+      expect(channel.ownToolNames).toEqual(["send_feedback", lookupTool().definition.name]);
+    });
+
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/986 gives each session the prompt hints of the tools listed for it", async () => {
       server.dispose();
       server = createCopilotMcpServer(

@@ -16,7 +16,7 @@ jest.mock("@/logger", () => ({
   logError: jest.fn(),
 }));
 
-type Hook = (event: unknown) => void;
+type Hook = (event: unknown) => Promise<void> | void;
 type ToolHook = (event: Record<string, unknown>) => Promise<void> | void;
 
 interface ProviderHook {
@@ -61,11 +61,46 @@ interface McpEditor {
   update(name: string, edit: (server: Record<string, unknown>) => void): void;
 }
 
-async function setUpPlugin(plugin: LoadedPlugin, directory = "/vault") {
+interface RegisteredTool {
+  id: string;
+  name: string;
+  description: string;
+  input: Record<string, unknown>;
+  options?: { namespace?: string; codemode?: boolean };
+  execute?: (input: { query: string }, context: { sessionID: string }) => Promise<ToolOutput>;
+}
+
+interface ToolOutput {
+  content: string;
+}
+
+interface ToolEditor {
+  list(): RegisteredTool[];
+  add(tool: Omit<RegisteredTool, "id">): void;
+  update(id: string, edit: (tool: RegisteredTool) => void): void;
+}
+
+async function setUpPlugin(
+  plugin: LoadedPlugin,
+  directory = "/vault",
+  mcpTools: readonly RegisteredTool[] = [],
+  alwaysLoadedTools?: string[]
+) {
   const mcpTransforms: ((editor: McpEditor) => void)[] = [];
   const hooks = new Map<string, Hook>();
   const providerHooks: ProviderHook[] = [];
   const toolHooks = new Map<string, ToolHook>();
+  const registry = new Map<string, RegisteredTool>();
+  let editTools: (editor: ToolEditor) => void = () => {};
+  const rebuildRegistry = async () => {
+    registry.clear();
+    for (const tool of mcpTools) registry.set(tool.id, { ...tool });
+    editTools({
+      list: () => [...registry.values()],
+      add: (tool) => void registry.set(tool.name, { ...tool, id: tool.name }),
+      update: (id, edit) => edit(registry.get(id)!),
+    });
+  };
   const skills = new Map([
     ["opencode", {}],
     ["report", {}],
@@ -86,10 +121,18 @@ async function setUpPlugin(plugin: LoadedPlugin, directory = "/vault") {
       transform: async (edit: (editor: { remove: (id: string) => void }) => void) =>
         edit({ remove: (id) => void skills.delete(id) }),
     },
-    tool: { hook: async (name: string, hook: ToolHook) => void toolHooks.set(name, hook) },
+    tool: {
+      hook: async (name: string, hook: ToolHook) => void toolHooks.set(name, hook),
+      transform: async (edit: (editor: ToolEditor) => void) => {
+        editTools = edit;
+        await rebuildRegistry();
+      },
+      reload: rebuildRegistry,
+    },
     location: { directory },
+    options: { alwaysLoadedTools },
   });
-  return { hooks, providerHooks, toolHooks, skills, mcpTransforms };
+  return { hooks, providerHooks, toolHooks, skills, mcpTransforms, registry };
 }
 
 describe("opencodeCopilotPlugin", () => {
@@ -170,7 +213,9 @@ describe("opencodeCopilotPlugin", () => {
         messages: [],
       };
 
-      (await contextHook())(event);
+      await (
+        await contextHook()
+      )(event);
 
       expect(event.system).toEqual([
         copilotPrompt,
@@ -194,7 +239,9 @@ describe("opencodeCopilotPlugin", () => {
         ],
       };
 
-      (await contextHook())(event);
+      await (
+        await contextHook()
+      )(event);
 
       expect(event.messages[0].content).toEqual([userText]);
       expect(event.messages[1].content).toEqual([
@@ -217,13 +264,185 @@ describe("opencodeCopilotPlugin", () => {
       expect(providerHooks.map(({ name, providerID }) => ({ name, providerID }))).toEqual([
         { name: "context", providerID: "copilot-plus" },
       ]);
-      providerHooks[0].hook(event);
+      await providerHooks[0].hook(event);
 
       expect(event.system).toEqual([
         copilotPrompt,
         { type: "text", text: COPILOT_PLUS_STEP_FAILURE_POLICY },
       ]);
       expect(COPILOT_PLUS_STEP_FAILURE_POLICY).toContain("Write at most 200 lines per write/edit");
+    });
+
+    describe("loading tools on demand", () => {
+      const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1181";
+      const MIYO_SEARCH = "obsidian-copilot_miyo_search";
+      const CREATE_EVENT = "obsidian-copilot_calendar_create_event";
+      const SEARCH_ISSUES = "tracker_search_issues";
+
+      function mcpTool(namespace: string, name: string, description: string, schemaChars: number) {
+        return {
+          id: `${namespace}_${name}`,
+          name,
+          description,
+          options: { namespace, codemode: false },
+          input: {
+            type: "object",
+            properties: { limit: { type: "integer", description: "x".repeat(schemaChars) } },
+          },
+        };
+      }
+
+      function connectedTools(schemaChars: number): RegisteredTool[] {
+        return [
+          mcpTool("obsidian-copilot", "miyo_search", "Search notes.", schemaChars),
+          mcpTool(
+            "obsidian-copilot",
+            "calendar_create_event",
+            "Calendar: Add an event. More.",
+            schemaChars
+          ),
+          mcpTool(
+            "obsidian-copilot",
+            "calendar_delete_event",
+            "Calendar: Remove an event.",
+            schemaChars
+          ),
+          mcpTool("obsidian-copilot", "mail_send", "Mail: Send a message.", schemaChars),
+          mcpTool("tracker", "search_issues", "Find issues by text.", schemaChars),
+        ];
+      }
+
+      async function startChat(schemaChars: number, hidden: readonly string[] = []) {
+        const mcpTools = connectedTools(schemaChars);
+        const { hooks, registry } = await setUpPlugin(plugin, "/vault", mcpTools, [MIYO_SEARCH]);
+        const messages: unknown[] = [];
+        return {
+          registry,
+          messages,
+          definitionOf: (id: string) => {
+            const { description, input } = mcpTools.find((tool) => tool.id === id)!;
+            return { description, input };
+          },
+          nextRequest: async (kind = "context") => {
+            const tools = Object.fromEntries(
+              [...registry.values()]
+                .filter(({ id }) => !hidden.includes(id))
+                .map(({ id, description, input }) => [id, { description, input }])
+            );
+            await hooks.get(kind)!({ sessionID: "ses_1", system: [], messages, tools });
+            return tools;
+          },
+          findTools: async (query: string) => {
+            const result = await registry.get("find_tools")!.execute!(
+              { query },
+              { sessionID: "ses_1" }
+            );
+            messages.push({
+              role: "tool",
+              content: [
+                {
+                  type: "tool-result",
+                  name: "find_tools",
+                  result: { type: "content", value: [{ type: "text", text: result.content }] },
+                },
+              ],
+            });
+            return result.content;
+          },
+        };
+      }
+
+      const LARGE = 20_000;
+
+      it(`${ISSUE} sends every tool from the start, with no search tool, while they are small in total`, async () => {
+        const chat = await startChat(10);
+
+        const tools = await chat.nextRequest();
+
+        expect(Object.keys(tools)).toEqual(connectedTools(10).map(({ id }) => id));
+        expect(tools[CREATE_EVENT]).toEqual(chat.definitionOf(CREATE_EVENT));
+      });
+
+      it.each(["context", "compaction", "generate"])(
+        `${ISSUE} sends only Copilot's own tools and a search tool naming the connected services in a %s request once tools are large`,
+        async (kind) => {
+          const chat = await startChat(LARGE);
+
+          const tools = await chat.nextRequest(kind);
+
+          expect(Object.keys(tools)).toEqual([MIYO_SEARCH, "find_tools"]);
+          expect(tools[MIYO_SEARCH]).toEqual(chat.definitionOf(MIYO_SEARCH));
+          expect(tools.find_tools.description).toContain("Connected: calendar, mail, tracker.");
+        }
+      );
+
+      it(`${ISSUE} registers unloaded tools without their definitions so OpenCode does not compact a new chat for their size`, async () => {
+        const { registry } = await startChat(LARGE);
+
+        const registeredSize = [...registry.values()]
+          .filter(({ id }) => id !== MIYO_SEARCH)
+          .reduce((size, tool) => size + JSON.stringify(tool).length, 0);
+
+        expect(registeredSize).toBeLessThan(2_000);
+      });
+
+      it(`${ISSUE} lists the best match first and keeps the found tools, with full definitions, for the rest of the chat`, async () => {
+        const chat = await startChat(LARGE);
+        await chat.nextRequest();
+
+        const result = await chat.findTools("create calendar events");
+
+        expect(result.split("\n").slice(1)).toEqual([
+          `- ${CREATE_EVENT}: Calendar: Add an event`,
+          "- obsidian-copilot_calendar_delete_event: Calendar: Remove an event.",
+        ]);
+        for (let request = 0; request < 2; request++) {
+          const tools = await chat.nextRequest();
+          expect(tools[CREATE_EVENT]).toEqual(chat.definitionOf(CREATE_EVENT));
+          expect(tools).not.toHaveProperty(SEARCH_ISSUES);
+        }
+      });
+
+      it(`${ISSUE} registers a found tool in full before the next step, so OpenCode can still repair its arguments`, async () => {
+        const chat = await startChat(LARGE);
+        await chat.nextRequest();
+        await chat.findTools("tracker issues");
+
+        expect(chat.registry.get(SEARCH_ISSUES)).toMatchObject(chat.definitionOf(SEARCH_ISSUES));
+        expect(chat.registry.get(CREATE_EVENT)!.input).toEqual({ type: "object" });
+      });
+
+      it.each([CREATE_EVENT, "calendar_create_event"])(
+        `${ISSUE} loads a tool the agent called as %s before finding it, so its retry works`,
+        async (name) => {
+          const chat = await startChat(LARGE);
+          chat.messages.push({ role: "assistant", content: [{ type: "tool-call", name }] });
+
+          const tools = await chat.nextRequest();
+
+          expect(tools[CREATE_EVENT]).toEqual(chat.definitionOf(CREATE_EVENT));
+          expect(chat.registry.get(CREATE_EVENT)).toMatchObject(chat.definitionOf(CREATE_EVENT));
+          expect(tools).not.toHaveProperty(SEARCH_ISSUES);
+        }
+      );
+
+      it(`${ISSUE} neither names nor finds a service whose tools the chat's agent is denied`, async () => {
+        const chat = await startChat(LARGE, [SEARCH_ISSUES]);
+
+        const tools = await chat.nextRequest();
+
+        expect(tools.find_tools.description).toContain("Connected: calendar, mail.");
+        expect(await chat.findTools("tracker issues")).toContain("No matching tools.");
+      });
+
+      it(`${ISSUE} sends every tool in full to an agent that is denied the search tool`, async () => {
+        const chat = await startChat(LARGE, ["find_tools"]);
+
+        const tools = await chat.nextRequest();
+
+        for (const { id } of connectedTools(LARGE))
+          expect(tools[id]).toEqual(chat.definitionOf(id));
+      });
     });
 
     describe("write-time originals", () => {

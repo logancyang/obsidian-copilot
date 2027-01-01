@@ -183,6 +183,15 @@ describe("agentTrail", () => {
         }
       });
 
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1181 drops OpenCode's find_tools, leaving the connector tool it loaded", () => {
+        const tree = buildAgentTrail([
+          tool("find", { title: "find_tools" }),
+          tool("event", { title: "obsidian-copilot_calendar_create_event" }),
+        ]);
+
+        expect(tree.map((n) => (n.type === "action" ? n.part.id : n.type))).toEqual(["event"]);
+      });
+
       it("leaves the tools that flank a hidden one adjacent", () => {
         const parts = [
           tool("r1", { vendorToolName: "Read" }),

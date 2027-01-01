@@ -28,7 +28,10 @@ export function agentResponseText(parts: AgentMessagePart[]): string {
 }
 
 function isHiddenTool(part: AgentMessagePart): boolean {
-  return part.kind === "tool_call" && part.vendorToolName === "ToolSearch";
+  if (part.kind !== "tool_call") return false;
+  // OpenCode's find_tools loads connector tools as Claude's ToolSearch does, and the call to the found tool is what the user cares about. OpenCode names a tool only in its title.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1181
+  return part.vendorToolName === "ToolSearch" || part.title === "find_tools";
 }
 
 function isSubAgentLaunch(part: ToolCallPart): boolean {
