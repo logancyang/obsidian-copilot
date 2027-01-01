@@ -75,6 +75,13 @@ const ELEMENT = {
       description: "Text inside a rectangle, ellipse, diamond or stickynote, or on an arrow.",
     },
     text: { type: "string", description: "Only for free-standing text elements." },
+    // Excalidraw reads x as the text's anchor only when it creates the text, and agents had to find that rule by trial.
+    // https://github.com/logancyang/obsidian-copilot/issues/4836
+    textAlign: {
+      enum: ["left", "center", "right"],
+      description:
+        "Only for free-standing text elements. In elements and add, x is the text's left edge, centre or right edge to match textAlign. In update, and in excalidraw_read, x is always its left edge.",
+    },
     fontFamily: FONT,
     fontSize: { type: "number" },
     start: { type: "object", properties: { id: { type: "string" } } },

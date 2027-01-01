@@ -106,6 +106,17 @@ describe("excalidrawTools", () => {
       expect(points).toMatchObject({ minItems: 2, maxItems: 100 });
     });
 
+    it("tells agents that x follows textAlign when text is created but is its left edge afterwards, in a new drawing and in add (https://github.com/logancyang/obsidian-copilot/issues/4836)", () => {
+      const { elements, operations } = EXCALIDRAW_WRITE_TOOL.inputSchema.properties;
+      for (const { items } of [elements, operations.items.properties.elements]) {
+        expect(items.properties.textAlign).toEqual({
+          enum: ["left", "center", "right"],
+          description:
+            "Only for free-standing text elements. In elements and add, x is the text's left edge, centre or right edge to match textAlign. In update, and in excalidraw_read, x is always its left edge.",
+        });
+      }
+    });
+
     it(`${ISSUE_816} tells agents an icon's id works only in groups and icons, and how to reach its members in a later call`, () => {
       expect(EXCALIDRAW_WRITE_TOOL.description).toContain(
         "Other operations can't take an icon's id or group id"
