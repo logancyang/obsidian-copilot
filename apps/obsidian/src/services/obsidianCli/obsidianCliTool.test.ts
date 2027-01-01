@@ -17,6 +17,7 @@ jest.mock("@/utils/desktopRuntime", () => ({
 
 const ISSUE_833 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/833";
 const ISSUE_1032 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1032";
+const ISSUE_4837 = "https://github.com/logancyang/obsidian-copilot/issues/4837";
 
 function processResult(update: Partial<ObsidianCliProcessResult> = {}): ObsidianCliProcessResult {
   return {
@@ -200,6 +201,15 @@ describe("obsidianCliTool", () => {
       const { call } = setup(processResult({ stdout: "x".repeat(32_001) }));
 
       expect((await call({ args: ["unresolved", "verbose", "format=json"] })).isError).toBe(true);
+    });
+
+    it(`points cut output at the command's own help, since Obsidian ignores a parameter the command lacks (${ISSUE_4837})`, async () => {
+      const { call } = setup(processResult({ stdout: "x".repeat(32_001) }));
+
+      const { text } = await call({ args: ["unresolved", "folder=Projects", "format=json"] });
+
+      expect(text).toContain('["help", "unresolved"]');
+      expect(text).not.toContain("folder=");
     });
 
     it("keeps output of exactly 32,000 bytes whole and successful", async () => {
