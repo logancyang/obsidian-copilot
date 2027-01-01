@@ -8,6 +8,7 @@ import React from "react";
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
 const ISSUE_1198 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1198";
+const ISSUE_1202 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1202";
 
 describe("CopilotHomeFrame", () => {
   describe("CopilotHomeFrame()", () => {
@@ -148,6 +149,7 @@ describe("CopilotHomeFrame", () => {
       let started: {
         element: Element;
         keyframes: Keyframe[];
+        duration: unknown;
         cancel: jest.Mock;
         finish: () => void;
       }[];
@@ -167,6 +169,7 @@ describe("CopilotHomeFrame", () => {
       );
       const column = () => screen.getByLabelText("Message").parentElement!.parentElement!;
       const moves = () => started.filter(({ keyframes }) => "transform" in keyframes[0]);
+      const clips = () => started.filter(({ keyframes }) => "overflow" in keyframes[0]);
       const fadesIn = () =>
         started.filter(({ keyframes }) => keyframes.length === 2 && keyframes[1].opacity === 1);
       const fadesOut = () => started.filter(({ keyframes }) => keyframes.length === 1);
@@ -174,11 +177,18 @@ describe("CopilotHomeFrame", () => {
       beforeEach(() => {
         started = [];
         columnTop = 300;
-        Element.prototype.animate = function (keyframes) {
+        Element.prototype.animate = function (keyframes, options) {
           let finish = () => {};
           const finished = new Promise<void>((resolve) => (finish = resolve));
           const cancel = jest.fn();
-          started.push({ element: this, keyframes: keyframes as Keyframe[], cancel, finish });
+          const { duration } = options as KeyframeAnimationOptions;
+          started.push({
+            element: this,
+            keyframes: keyframes as Keyframe[],
+            duration,
+            cancel,
+            finish,
+          });
           return { cancel, finished } as unknown as Animation;
         };
         jest.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
@@ -230,6 +240,17 @@ describe("CopilotHomeFrame", () => {
         expect(screen.queryByText("Reading list")).toBeNull();
       });
 
+      it(`clips the page for exactly as long as the column moves, so no scrollbar flashes and a short pane scrolls again afterwards (${ISSUE_1202})`, () => {
+        const { container, rerender } = render(home(undefined, "Reading list"));
+
+        rerender(home(FALL_LAUNCH, "Launch plan"));
+
+        expect(clips()).toHaveLength(1);
+        expect(clips()[0].element).toBe(container.firstElementChild);
+        expect(clips()[0].keyframes).toEqual([{ overflow: "clip" }, { overflow: "clip" }]);
+        expect(clips()[0].duration).toBe(moves()[0].duration);
+      });
+
       it(`keeps the input and its draft in place in the page, so typing goes on through the motion (${ISSUE_1198})`, () => {
         const { rerender } = render(home(undefined, "Reading list"));
         const input = screen.getByLabelText<HTMLInputElement>("Message");
@@ -261,7 +282,8 @@ describe("CopilotHomeFrame", () => {
 
         rerender(home(undefined, "Every chat", false));
 
-        for (const { cancel } of [...moves(), ...fadesIn()]) expect(cancel).toHaveBeenCalled();
+        for (const { cancel } of [...moves(), ...clips(), ...fadesIn()])
+          expect(cancel).toHaveBeenCalled();
         expect(screen.queryByText("What can I do for you?")).toBeNull();
         expect(screen.queryByText("Reading list")).toBeNull();
       });
