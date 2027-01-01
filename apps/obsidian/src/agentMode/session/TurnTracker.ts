@@ -376,6 +376,12 @@ export class TurnTracker {
     const errorText = formatPromptFailure(err);
     this.deps.store.markMessageError(placeholderId, errorText, Date.now() - this.replyStartedAtMs);
     this.placeholderId = null;
+    // A subagent launched before the turn failed still answers later, and that answer belongs below its own question. https://github.com/logancyang/obsidian-copilot/issues/4904
+    this.settledStream = {
+      placeholderId,
+      messageIds: this.currentMessageIds,
+      turnStartedAtMs: this.replyStartedAtMs,
+    };
     this.currentMessageIds = new Set();
     this.lastTurnError = errorText;
     this.deps.onTurnFailed(errorText, err);
@@ -386,8 +392,11 @@ export class TurnTracker {
     if (this.isStopping() || (messageId !== undefined && this.cancelledMessageIds.has(messageId))) {
       return null;
     }
-    if (messageId && this.settledStream?.messageIds.has(messageId)) {
-      return this.settledStream.placeholderId;
+    const settled = this.settledStream;
+    // OpenCode sends the answer of a finished subagent or background command after the turn has ended, unmarked, so it joins the last reply, as it does when the chat is reopened. https://github.com/logancyang/obsidian-copilot/issues/4904
+    if (settled && (!this.placeholderId || (messageId && settled.messageIds.has(messageId)))) {
+      if (messageId) settled.messageIds.add(messageId);
+      return settled.placeholderId;
     }
     const placeholderId = this.placeholderId;
     if (!placeholderId) return null;
@@ -405,7 +414,7 @@ export class TurnTracker {
   }
 
   resolveToolTarget(ownerMessageId: string | undefined): string | null {
-    const target = ownerMessageId ?? this.placeholderId;
+    const target = ownerMessageId ?? this.placeholderId ?? this.settledStream?.placeholderId;
     if (!target) return null;
     if (target !== this.placeholderId) this.showedActivityElsewhere = true;
     return target;
