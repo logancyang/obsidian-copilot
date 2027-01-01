@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button";
+import { Button, TextButton } from "@/components/ui/button";
 import { SettingSection } from "@/components/ui/setting-section";
 import { SettingSwitch } from "@/components/ui/setting-switch";
 import { createProductUrl, PRODUCT_URLS } from "@/lib/productLinks";
@@ -124,11 +124,17 @@ export type PlusFeatureControl =
     }
   | { kind: "button"; label: string; disabled: boolean; onClick: () => void };
 
+export interface PlusFeatureNote {
+  text: string;
+  action: { label: string; onClick: () => void };
+}
+
 export interface PlusFeaturesProps {
   licenseCard: React.ReactNode;
   license: LicenseStatus;
   toolsOnDesktopOnly: boolean;
   controls: Readonly<Record<PlusFeatureId, PlusFeatureControl>>;
+  notes?: Readonly<Partial<Record<PlusFeatureId, PlusFeatureNote>>>;
 }
 
 const PLANS_URL = createProductUrl(PRODUCT_URLS.COPILOT_PRICING, "plus_settings");
@@ -136,9 +142,10 @@ const PLANS_URL = createProductUrl(PRODUCT_URLS.COPILOT_PRICING, "plus_settings"
 interface PlusFeatureRowProps {
   id: PlusFeatureId;
   control?: PlusFeatureControl;
+  note?: PlusFeatureNote;
 }
 
-function PlusFeatureRow({ id, control }: PlusFeatureRowProps) {
+function PlusFeatureRow({ id, control, note }: PlusFeatureRowProps) {
   const { title, description, guide, icon: Icon } = PLUS_FEATURES[id];
   const titleId = React.useId();
   const guideId = React.useId();
@@ -181,6 +188,17 @@ function PlusFeatureRow({ id, control }: PlusFeatureRowProps) {
             Guide ↗
           </a>
         </div>
+        {note && (
+          <div className="tw-text-xs tw-text-muted">
+            {note.text}{" "}
+            <TextButton
+              className="tw-relative tw-z-[1] tw-inline tw-text-xs tw-no-underline"
+              onClick={note.action.onClick}
+            >
+              {note.action.label}
+            </TextButton>
+          </div>
+        )}
       </div>
       {control?.kind === "switch" && (
         <SettingSwitch
@@ -211,11 +229,17 @@ export function PlusFeatures({
   license,
   toolsOnDesktopOnly,
   controls,
+  notes,
 }: PlusFeaturesProps) {
   const licensed = license === "active";
   const rows = (features: readonly PlusFeatureId[]) =>
     features.map((id) => (
-      <PlusFeatureRow key={id} id={id} control={licensed ? controls[id] : undefined} />
+      <PlusFeatureRow
+        key={id}
+        id={id}
+        control={licensed ? controls[id] : undefined}
+        note={licensed ? notes?.[id] : undefined}
+      />
     ));
   const toolsHeading = "Tools Copilot can use";
   return (

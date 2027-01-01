@@ -1,5 +1,6 @@
 import { usePlugin } from "@/contexts/PluginContext";
 import { useTab } from "@/contexts/TabContext";
+import { shouldUseMiyo } from "@/miyo/miyoRuntimePolicy";
 import { useIsEntitlementVerificationPending, useLicenseState } from "@/plusUtils";
 import { updateSetting, useSettingsValue } from "@/settings/model";
 import { PlusSettings } from "@/settings/v2/components/PlusSettings";
@@ -7,6 +8,7 @@ import {
   PlusFeatures,
   type PlusFeatureControl,
   type PlusFeatureId,
+  type PlusFeatureNote,
 } from "@/settings/v2/components/ui/PlusFeatures";
 import { isDesktopRuntime } from "@/utils/desktopRuntime";
 import React from "react";
@@ -24,7 +26,7 @@ type PlusSwitchSetting = Extract<
 export const PlusTab: React.FC = () => {
   const plugin = usePlugin();
   const settings = useSettingsValue();
-  const { setSelectedTab } = useTab();
+  const { setSelectedTab, showAgentModels } = useTab();
   const license = useLicenseState().status;
   const pending = useIsEntitlementVerificationPending();
 
@@ -42,6 +44,16 @@ export const PlusTab: React.FC = () => {
   });
   const { openNewTeammate } = plugin;
 
+  // AI boost ranks what Miyo finds, so a switch that is on does nothing without Miyo and the row says so.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1194
+  const boostNote: PlusFeatureNote | undefined =
+    settings.aiBoostSearch && !shouldUseMiyo(settings)
+      ? {
+          text: "Needs Miyo, which isn't set up.",
+          action: { label: "Set up Miyo", onClick: () => setSelectedTab("miyo") },
+        }
+      : undefined;
+
   return (
     <PlusFeatures
       licenseCard={<PlusSettings />}
@@ -54,7 +66,7 @@ export const PlusTab: React.FC = () => {
         openArtifacts: toggle("openArtifacts"),
         flagChatsWaitingOnYou: toggle("flagChatsWaitingOnYou"),
         aiBoostSearch: toggle("aiBoostSearch"),
-        premiumModels: action("Configure models", () => setSelectedTab("basic")),
+        premiumModels: action("Configure models", () => showAgentModels("opencode")),
         copilotTeammates: action(
           "Create a teammate",
           () => {
@@ -67,6 +79,7 @@ export const PlusTab: React.FC = () => {
         ),
         connectors: action("Open Connectors", () => setSelectedTab("connectors")),
       }}
+      notes={boostNote && { aiBoostSearch: boostNote }}
     />
   );
 };

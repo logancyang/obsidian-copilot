@@ -37,12 +37,28 @@ import { useSettingsSubPage } from "@/settings/v2/SettingsSubPage";
 
 const QUICK_CHAT_TAB_ID = "quickchat";
 
-export const AgentSettings: React.FC = () => {
+interface AgentSettingsProps {
+  revealModelsOf?: string | null;
+  onModelsRevealed?: () => void;
+}
+
+export const AgentSettings: React.FC<AgentSettingsProps> = ({
+  revealModelsOf,
+  onModelsRevealed,
+}) => {
   const settings = useSettingsValue();
   const plugin = usePlugin();
-  const [selectedTab, setSelectedTab] = React.useState<string>(() => backendDisplayOrder()[0].id);
+  const [selectedTab, setSelectedTab] = React.useState<string>(
+    () => revealModelsOf ?? backendDisplayOrder()[0].id
+  );
   const tabStripRef = React.useRef<HTMLDivElement>(null);
   const pendingAnchorTop = React.useRef<number | null>(null);
+
+  React.useLayoutEffect(() => {
+    if (!revealModelsOf) return;
+    tabStripRef.current?.scrollIntoView({ block: "start" });
+    onModelsRevealed?.();
+  }, [revealModelsOf, onModelsRevealed]);
 
   React.useLayoutEffect(() => {
     const strip = tabStripRef.current;

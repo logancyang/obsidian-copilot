@@ -102,3 +102,14 @@ export const Mobile: StoryObj<PlusFeaturesProps> = {
     controls: { ...LICENSED, copilotTeammates: button("Create a teammate", true) },
   },
 };
+
+export const MiyoNotSetUp: StoryObj<PlusFeaturesProps> = {
+  args: {
+    notes: {
+      aiBoostSearch: {
+        text: "Needs Miyo, which isn't set up.",
+        action: { label: "Set up Miyo", onClick: () => {} },
+      },
+    },
+  },
+};

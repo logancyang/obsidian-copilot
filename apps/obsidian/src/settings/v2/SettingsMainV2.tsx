@@ -47,8 +47,14 @@ const SkillsSettingsPanel: React.FC = () => {
 };
 
 const BasicTab: React.FC = () => {
-  const { setSelectedTab } = useTab();
-  return <BasicSettings onSeePlusFeatures={() => setSelectedTab("plus")} />;
+  const { setSelectedTab, agentModelsRequest, clearAgentModelsRequest } = useTab();
+  return (
+    <BasicSettings
+      onSeePlusFeatures={() => setSelectedTab("plus")}
+      revealModelsOf={agentModelsRequest}
+      onModelsRevealed={clearAgentModelsRequest}
+    />
+  );
 };
 
 const icons: Record<CopilotSettingsTabId, JSX.Element> = {

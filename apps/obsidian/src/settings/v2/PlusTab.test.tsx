@@ -36,7 +36,10 @@ jest.mock("@/utils/desktopRuntime", () => ({ isDesktopRuntime: () => mockDesktop
 
 import { PlusTab } from "@/settings/v2/PlusTab";
 
-const SelectedTab: React.FC = () => <output>{useTab().selectedTab}</output>;
+const SelectedTab: React.FC = () => {
+  const { selectedTab, agentModelsRequest } = useTab();
+  return <output>{[selectedTab, agentModelsRequest].filter(Boolean).join(":")}</output>;
+};
 
 const renderTab = () =>
   render(
@@ -60,11 +63,11 @@ const SWITCHES = [
 describe("PlusTab", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    setSettings(DEFAULT_SETTINGS);
     mockLicenseStatus = "active";
     mockPending = false;
     mockDesktop = true;
     mockCanOpenNewTeammate = true;
+    setSettings({ ...DEFAULT_SETTINGS, enableMiyo: true });
   });
 
   describe("PlusTab()", () => {
@@ -105,11 +108,11 @@ describe("PlusTab", () => {
       ).toHaveProperty("disabled", true);
     });
 
-    it("opens the Basic tab from Configure models", () => {
+    it(`opens the Basic tab on OpenCode's model list from Configure models (${ISSUE_1194})`, () => {
       renderTab();
 
       fireEvent.click(screen.getByRole("button", { name: "Configure models" }));
-      expect(screen.getByRole("status").textContent).toBe("basic");
+      expect(screen.getByRole("status").textContent).toBe("basic:opencode");
     });
 
     it("opens the Connectors tab from Open Connectors", () => {
@@ -160,6 +163,26 @@ describe("PlusTab", () => {
 
       expect(screen.getByText("Agent tools are available on desktop.")).not.toBeNull();
       expect(screen.queryByText("Premium web search")).toBeNull();
+    });
+
+    it(`says AI boost search needs Miyo, with a link to the Miyo tab, while Miyo isn't set up (${ISSUE_1194})`, () => {
+      setSettings({ ...DEFAULT_SETTINGS, enableMiyo: false });
+      renderTab();
+
+      const row = rowOf("AI boost search");
+      expect(within(row).getByText("Needs Miyo, which isn't set up.")).not.toBeNull();
+      fireEvent.click(within(row).getByRole("button", { name: "Set up Miyo" }));
+      expect(screen.getByRole("status").textContent).toBe("miyo");
+    });
+
+    it(`adds no AI boost note once Miyo is set up or while the switch is off (${ISSUE_1194})`, () => {
+      const { unmount } = renderTab();
+      expect(within(rowOf("AI boost search")).queryByRole("button")).toBeNull();
+      unmount();
+
+      setSettings({ ...DEFAULT_SETTINGS, enableMiyo: false, aiBoostSearch: false });
+      renderTab();
+      expect(within(rowOf("AI boost search")).queryByRole("button")).toBeNull();
     });
   });
 });

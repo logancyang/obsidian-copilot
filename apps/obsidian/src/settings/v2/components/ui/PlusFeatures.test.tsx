@@ -209,5 +209,22 @@ describe("PlusFeatures", () => {
       expect(screen.queryByText("Premium web search")).toBeNull();
       expect(screen.getByText("AI chat status")).not.toBeNull();
     });
+
+    it("shows a row's note with its link under the description", () => {
+      const onClick = jest.fn();
+      renderFeatures({
+        notes: {
+          aiBoostSearch: {
+            text: "Needs Miyo, which isn't set up.",
+            action: { label: "Set up Miyo", onClick },
+          },
+        },
+      });
+
+      const row = rowOf("AI boost search");
+      expect(within(row).getByText("Needs Miyo, which isn't set up.")).not.toBeNull();
+      fireEvent.click(within(row).getByRole("button", { name: "Set up Miyo" }));
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
   });
 });

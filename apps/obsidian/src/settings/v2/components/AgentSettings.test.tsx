@@ -317,6 +317,22 @@ describe("AgentSettings", () => {
       expect(screen.queryByTestId("model-list-opencode")).toBeNull();
     });
 
+    it("opens on the agent whose models were asked for, scrolls its tab strip into view and reports it shown (https://github.com/Brevilabs/obsidian-copilot-private/issues/1194)", () => {
+      const scrollIntoView = jest.fn();
+      Element.prototype.scrollIntoView = scrollIntoView;
+      const onModelsRevealed = jest.fn();
+      render(<AgentSettings revealModelsOf="codex" onModelsRevealed={onModelsRevealed} />, {
+        wrapper: SettingsView,
+      });
+
+      expect(screen.getByTestId("model-list-codex")).not.toBeNull();
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" });
+      expect(
+        (scrollIntoView.mock.contexts[0] as HTMLElement).querySelector("[role=tablist]")
+      ).not.toBeNull();
+      expect(onModelsRevealed).toHaveBeenCalledTimes(1);
+    });
+
     it("shows the Quick Chat model list on the Quick Chat tab", () => {
       renderAgentSettings();
       expect(screen.queryByTestId("chat-model-list")).toBeNull();
