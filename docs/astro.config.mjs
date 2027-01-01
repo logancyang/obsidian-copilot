@@ -59,7 +59,13 @@ const sidebar = [
   },
   {
     label: "Your own models and services",
-    items: [{ slug: "llm-providers" }, { slug: "self-host" }],
+    items: [
+      { slug: "llm-providers" },
+      { slug: "ollama" },
+      { slug: "lm-studio" },
+      { slug: "local-model-with-copilot" },
+      { slug: "self-host" },
+    ],
   },
   { label: "Help", items: [{ slug: "troubleshooting-and-faq" }] },
 ];

@@ -35,7 +35,7 @@ export const QuickChatModelSettings: React.FC<QuickChatModelSettingsProps> = ({
           : [{ label: "Select model", value: "Select model" }, ...options]
       }
       placeholder="Model"
-      controlClassName="sm:tw-w-[220px]"
+      controlClassName="@lg/settings:tw-w-[220px]"
     />
   </>
 );

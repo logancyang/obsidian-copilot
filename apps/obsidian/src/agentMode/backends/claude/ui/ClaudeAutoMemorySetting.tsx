@@ -31,7 +31,7 @@ export const ClaudeAutoMemorySetting: React.FC<ClaudeAutoMemorySettingProps> = (
           { label: "On", value: "on" },
           { label: "Off", value: "off" },
         ]}
-        controlClassName="sm:tw-w-[220px]"
+        controlClassName="@lg/settings:tw-w-[220px]"
         onChange={(next) => onChange(CHOICE_VALUES[next as Choice])}
       />
       {memoryFolder && (

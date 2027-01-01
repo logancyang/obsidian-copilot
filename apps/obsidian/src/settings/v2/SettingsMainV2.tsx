@@ -170,17 +170,17 @@ const SettingsMainV2: React.FC<SettingsMainV2Props> = ({ plugin, initialTab = "b
     <PluginProvider plugin={plugin}>
       <ModelManagementProvider api={plugin.modelManagement}>
         <TabProvider initialTab={initialTab}>
-          <SettingsSubPageHost className="tw-mx-auto tw-max-w-[860px]">
+          <SettingsSubPageHost className="tw-mx-auto tw-w-full tw-max-w-[860px] tw-@container/settings">
             <div className="tw-mb-4 tw-flex tw-flex-col tw-gap-2">
               <div
                 role="heading"
                 aria-level={1}
-                className="tw-flex tw-flex-col tw-gap-2 tw-text-base tw-font-semibold sm:tw-flex-row sm:tw-flex-wrap sm:tw-items-center sm:tw-justify-between"
+                className="tw-flex tw-items-center tw-justify-between tw-gap-4 tw-text-base tw-font-semibold"
               >
-                <div className="tw-flex tw-flex-wrap tw-items-center tw-gap-x-2">
+                <div className="tw-flex tw-min-w-0 tw-flex-wrap tw-items-center tw-gap-x-2">
                   <span>Copilot settings</span>
                   <div className="tw-flex tw-flex-wrap tw-items-center tw-gap-x-1">
-                    <span className="tw-text-xs tw-font-normal tw-text-muted">
+                    <span className="tw-text-xs tw-font-normal tw-text-muted [overflow-wrap:anywhere]">
                       v{plugin.manifest.version}
                     </span>
                     {latestVersion && (
@@ -204,7 +204,7 @@ const SettingsMainV2: React.FC<SettingsMainV2Props> = ({ plugin, initialTab = "b
                     )}
                   </div>
                 </div>
-                <div className="tw-self-end sm:tw-self-auto">
+                <div className="tw-shrink-0">
                   <Button variant="secondary" size="md" onClick={handleReset}>
                     Reset settings
                   </Button>

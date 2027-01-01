@@ -157,7 +157,7 @@ function PlusFeatureRow({ id, control, note }: PlusFeatureRowProps) {
       className={cn(
         "tw-flex tw-py-2.5",
         control
-          ? "tw-flex-col tw-items-start tw-justify-between tw-gap-4 sm:tw-flex-row sm:tw-items-center"
+          ? "tw-flex-wrap tw-items-center tw-justify-between tw-gap-x-6 tw-gap-y-3"
           : "tw-items-start tw-gap-3"
       )}
     >
@@ -171,8 +171,9 @@ function PlusFeatureRow({ id, control, note }: PlusFeatureRowProps) {
       )}
       <div
         className={cn(
-          "tw-group tw-relative tw-min-w-0 tw-space-y-1.5",
-          control ? "tw-w-full sm:tw-w-[340px]" : "tw-flex-1"
+          "tw-group tw-relative tw-min-w-0 tw-flex-1 tw-space-y-1.5",
+          control && "tw-max-w-[400px]",
+          control?.kind === "button" && "tw-basis-40"
         )}
       >
         <div id={titleId} className="tw-text-sm tw-font-medium tw-leading-4">
