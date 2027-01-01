@@ -45,4 +45,27 @@ describe("formatUsageCapError", () => {
     a.self = a;
     expect(formatUsageCapError(a)).toBeNull();
   });
+
+  it("formats an agent's plain-text 5-hour cap error with the local reset time and dashboard link", () => {
+    const resetAt = 1795895999;
+    const message =
+      "Internal error: Provider request failed with HTTP 429: " +
+      JSON.stringify({
+        detail: {
+          error: {
+            type: "token_limit_error",
+            cap_window: "5h",
+            reset_at: resetAt,
+            dashboard_url: DASH,
+          },
+        },
+      });
+    const sameDay = new Date(resetAt * 1000 - 1000);
+    const time = { hour: "numeric", minute: "2-digit" } as const;
+
+    expect(formatUsageCapError(`${message}\nmore message: ${message}`, sameDay)).toBe(
+      `You've reached your 5-hour usage cap. It resets at ${new Date(1795896000 * 1000).toLocaleTimeString([], time)}. ` +
+        `To keep going beyond your plan's limit, purchase credits on your usage dashboard: ${DASH}`
+    );
+  });
 });
