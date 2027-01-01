@@ -9,6 +9,7 @@ import {
 } from "./PlusFeatures";
 
 const ISSUE_1194 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1194";
+const ISSUE_1200 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1200";
 
 const ON: PlusFeatureControl = {
   kind: "switch",
@@ -40,7 +41,7 @@ const renderFeatures = (props: Partial<PlusFeaturesProps> = {}) =>
     />
   );
 
-const rowOf = (title: string) => screen.getByText(title).closest<HTMLElement>(".tw-py-4")!;
+const rowOf = (title: string) => screen.getByText(title).parentElement!.parentElement!;
 const guideOf = (title: string) => screen.getByRole("link", { name: `${title} Guide ↗` });
 
 describe("PlusFeatures", () => {
@@ -51,7 +52,7 @@ describe("PlusFeatures", () => {
       const text = container.textContent ?? "";
       const order = [
         "License card",
-        "Tools Copilot can use",
+        "Extra tools for Copilot Chat",
         "Premium web search",
         "YouTube",
         "X",
@@ -177,28 +178,48 @@ describe("PlusFeatures", () => {
       expect(container.textContent).not.toContain("comes with Copilot Plus");
     });
 
-    it.each([
-      ["none", "Everything on this tab comes with Copilot Plus."],
-      ["inactive", "Renew Copilot Plus to turn these back on. Your choices are kept."],
-    ] as const)(
-      `lists every feature with its icon and guide but no switch, button or Plus tag when the license is %s, then ends with "%s" and See plans (${ISSUE_1194})`,
-      (license, line) => {
-        renderFeatures({ license });
+    it(`lists every feature with its icon and guide but no switch, button or Plus tag to a user with no license, then says it all comes with Plus, with See plans (${ISSUE_1194})`, () => {
+      renderFeatures({ license: "none" });
 
-        expect(screen.queryAllByRole("switch")).toHaveLength(0);
-        expect(screen.queryAllByRole("button")).toHaveLength(0);
-        for (const feature of Object.values(PLUS_FEATURES)) {
-          expect(within(rowOf(feature.title)).getByTestId("plus-feature-icon")).not.toBeNull();
-          expect(guideOf(feature.title)).not.toBeNull();
-        }
-        expect(screen.getByText("Also in Plus")).not.toBeNull();
-        expect(screen.queryByText("Also in your plan")).toBeNull();
-        expect(screen.getByText(line)).not.toBeNull();
-        const plans = new URL(
-          screen.getByRole("link", { name: "See plans" }).getAttribute("href")!
+      expect(screen.queryAllByRole("switch")).toHaveLength(0);
+      expect(screen.queryAllByRole("button")).toHaveLength(0);
+      for (const feature of Object.values(PLUS_FEATURES)) {
+        expect(within(rowOf(feature.title)).getByTestId("plus-feature-icon")).not.toBeNull();
+        expect(guideOf(feature.title)).not.toBeNull();
+      }
+      expect(screen.getByText("Also in Plus")).not.toBeNull();
+      expect(screen.queryByText("Also in your plan")).toBeNull();
+      expect(screen.getByText("Everything on this tab comes with Copilot Plus.")).not.toBeNull();
+      const plans = new URL(screen.getByRole("link", { name: "See plans" }).getAttribute("href")!);
+      expect(plans.origin + plans.pathname).toBe("https://www.obsidiancopilot.com/pricing");
+      expect(plans.searchParams.get("utm_medium")).toBe("plus_settings");
+    });
+
+    it(`keeps the rows, their switches and buttons of an inactive license in place, with no plans line, since the license card offers the way back (${ISSUE_1200})`, () => {
+      renderFeatures({ license: "inactive" });
+
+      expect(screen.getAllByRole("switch")).toHaveLength(9);
+      expect(screen.queryByTestId("plus-feature-icon")).toBeNull();
+      expect(screen.getByText("Also in your plan")).not.toBeNull();
+      expect(screen.queryByRole("link", { name: "See plans" })).toBeNull();
+    });
+
+    it.each(["active", "inactive", "none"] as const)(
+      `ends with one privacy line for every feature, linked to what each one shares, when the license is %s (${ISSUE_1200})`,
+      (license) => {
+        const { container } = renderFeatures({ license });
+
+        const disclaimer =
+          "Copilot Plus features need to send some of your data to Copilot servers. We don't train on it, and we don't keep it, except for pages you publish. See what each feature shares";
+        expect(container.textContent?.endsWith(disclaimer)).toBe(true);
+        expect(
+          screen.getByRole("link", { name: "See what each feature shares" }).getAttribute("href")
+        ).toBe(
+          "https://docs.obsidiancopilot.com/copilot-plus-and-self-host/#what-each-plus-feature-shares"
         );
-        expect(plans.origin + plans.pathname).toBe("https://www.obsidiancopilot.com/pricing");
-        expect(plans.searchParams.get("utm_medium")).toBe("plus_settings");
+        for (const { description } of Object.values(PLUS_FEATURES)) {
+          expect(description).not.toMatch(/\bsent\b|Brevilabs/);
+        }
       }
     );
 

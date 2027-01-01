@@ -96,3 +96,12 @@ The instruction is the description the teammate reads at the start of every chat
 New chats use the new instruction; chats already open keep the one they started with. If you ask a teammate to change its own instruction, it replies with an **Open instruction** link instead. Keep the instruction under 4,000 characters; the profile shows it in orange when it's longer than the teammate follows well.
 
 On the profile you can also rename the teammate, change its title, face, and model, **Pin** it, start a **New chat with _name_**, or delete it. Deleting a teammate moves its chats to **All chats** → **Archive**.
+
+## What's shared with Copilot
+
+Teammates don't send anything extra. A teammate's instruction and the rules it remembers go to the model it chats with, along with your messages and the notes it reads:
+
+- **With a premium model**, they go to Brevilabs, like any [premium model chat](premium-models.md#whats-shared-with-copilot).
+- **With Claude Code, Codex, your own API key or a local model**, they go to that service and not to Brevilabs.
+
+See [what each Plus feature shares](copilot-plus-and-self-host.md#what-each-plus-feature-shares).

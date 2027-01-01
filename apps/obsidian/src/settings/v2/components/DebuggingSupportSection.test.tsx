@@ -8,7 +8,6 @@ function renderSection() {
     onDebugChange: jest.fn(),
     frameLogEnabled: true,
     onFrameLogChange: jest.fn(),
-    frameLogPath: "/tmp/obsidian-copilot/acp-frames/3f9a/acp-frames.ndjson",
     onReportIssue: jest.fn(),
     offerFeedbackCards: true,
     onOfferFeedbackCardsChange: jest.fn(),
@@ -59,10 +58,10 @@ describe("DebuggingSupportSection", () => {
       expect(props.onOfferFeedbackCardsChange).toHaveBeenCalledTimes(1);
     });
 
-    it("names where the activity log is written, so it can be found without this component reading the disk", () => {
-      const props = renderSection();
+    it("warns that the activity log can hold prompts and notes in plain text", () => {
+      renderSection();
 
-      expect(screen.getByText(new RegExp(props.frameLogPath))).toBeTruthy();
+      expect(screen.getByText(/can include your prompts and notes in plain text/)).toBeTruthy();
     });
   });
 });

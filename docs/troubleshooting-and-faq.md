@@ -24,11 +24,11 @@ Copilot opens **Select your agent** when your default agent is missing, outdated
 - If an agent is still starting, wait for it to finish before you start another. **Configure** stays available while you wait.
 - A chat that is already open keeps its conversation and your unsent draft, with a warning above the chat.
 
-### OpenCode shows “Not set up” or “Error”
+### OpenCode shows “isn't installed” or “setup error”
 
 1. Open **Basic → Agents → OpenCode**.
-2. Open **Configure → Managed by Copilot** and select **Download & install**. If it fails, read the displayed error and retry.
-3. If OpenCode is already installed, open **Configure → My own installation** and select **Auto-detect**. If detection misses it, enter its absolute path and choose **Apply**.
+2. Click **Install OpenCode** or **Configure**. Under **Managed by Copilot**, select **Download & install**. If it fails, read the displayed error and retry.
+3. If OpenCode is already on your computer, choose **My own installation** and select **Auto-detect**. If detection misses it, enter its absolute path and choose **Apply**.
 
 Use **Configure → Managed by Copilot** to reinstall or uninstall it. Setup is complete at **Ready**.
 
@@ -44,8 +44,8 @@ Copilot uses your Claude Code login; there is no API key to paste here.
 
 Copilot connects through `codex-acp`, not the `codex` executable alone. Manual installations require a supported `@agentclientprotocol/codex-acp` adapter. **Configure** reports any required compatibility update; managed downloads use the version pinned by Copilot.
 
-1. Open **Basic → Agents → Codex → Configure**.
-2. Choose **Download & install** under **Managed by Copilot**. If this first installation fails, read the error in Configure, fix the reported problem, then choose **Download & install** again. Failed updates of an already-managed adapter show the same error in Settings and Copilot Chat. Open **Configure** in Settings to retry, or use **Retry** in Copilot Chat.
+1. Open **Basic → Agents → Codex** and click **Install Codex** or **Configure**.
+2. Choose **Download & install** under **Managed by Copilot**. If this first installation fails, read the error in Configure, fix the reported problem, then choose **Download & install** again. Failed updates of an already-managed adapter show the same error in Settings and Copilot Chat. Use **Retry** in either place.
 3. For an adapter you manage yourself, choose **My own installation**, then **Auto-detect** or enter the absolute path to `codex-acp` on macOS/Linux or its `dist\index.js` on Windows. Copilot does not update your own installation.
 4. Click **Sign in with your browser** and finish authentication in your browser. If it does not open, click **Open sign-in page**. Cancel or retry if needed. Managed Codex includes its runtime; Node.js and npm are not required.
 
@@ -61,7 +61,7 @@ Open **Basic → Agents → Quick Chat**, enable a model, and choose a **Default
 
 - **Add API key:** edit that provider under **BYOK**.
 - **Not offered by agent:** the active agent no longer advertises that saved model. Select one it currently offers.
-- A locked Copilot-hosted model requires an active license under **Basic → Copilot Plus → Enter a key**. **Invalid license key** means that key was not accepted.
+- A locked Copilot-hosted model requires an active license under **Basic → Copilot Plus → Enter license key**. **This key didn't work** means that key was not accepted.
 
 Claude and Codex models come from their CLI accounts; BYOK serves OpenCode and Quick Chat. See [Choose models and effort](models-and-parameters.md) and [API keys and local models](llm-providers.md).
 
@@ -163,7 +163,7 @@ See [Copilot Commands and Quick Ask](custom-commands.md#quick-ask) for selection
 
 ## Logs and bug reports
 
-Use **Advanced → Debugging & support → Report an issue** for any Copilot problem, Copilot Chat or Quick Chat alike. Turn on **Debug mode** in the same section first and reproduce the problem, so the logs you send actually contain it.
+Use **Advanced → Report an issue** for any Copilot problem, Copilot Chat or Quick Chat alike. Turn on **Debug mode** on the same tab first and reproduce the problem, so the logs you send actually contain it.
 
 ### Filing a report
 
@@ -182,7 +182,7 @@ When Copilot makes a reply fail, the same card appears under it, carrying the er
 
 - **Review & report** opens **Report an issue** with the draft already in the description: what happened, what you said, and steps to reproduce, or the error for a failed reply, plus which agent, model and chat it came from. Every available attachment starts ticked, so untick anything you would rather not send. Edit the description freely, then continue with the steps above. Once the upload lands, the card shows the report ID.
 - **Dismiss** removes the card. Nothing is sent.
-- **Don't offer again** removes the card and turns off **Offer feedback reports in Copilot Chat** in **Advanced → Debugging & support**.
+- **Don't offer again** removes the card and turns off **Offer feedback reports in Copilot Chat** in **Advanced**.
 
 ### What gets sent, and what does not
 
@@ -213,7 +213,7 @@ That deletion covers the uploaded copy only. The zip on your own computer is you
 
 ### Choose what Copilot records
 
-These are under **Settings → Copilot → Advanced → Debugging & support**:
+These are under **Settings → Copilot → Advanced**:
 
 - **Agent activity log** (on) records messages between Copilot and the agent, so a report has recent activity. It stays on this device, outside your vault, and can contain prompts and note text. Turn it off to stop.
 - **Debug mode** (off) logs chat activity to the developer console and selects the chat log when you report an issue.
@@ -221,7 +221,7 @@ These are under **Settings → Copilot → Advanced → Debugging & support**:
 
 ### Collecting logs by hand
 
-Run **Copilot: Open Copilot log file** from the command palette to save the Copilot log into your vault as a note and open it. The agent activity log can be opened or cleared under **Advanced → Debugging & support → Agent activity log**.
+Run **Copilot: Open Copilot log file** from the command palette to save the Copilot log into your vault as a note and open it. The agent activity log can be opened or cleared under **Advanced → Agent activity log**.
 
 Logs and screenshots can contain prompts, note contents, paths, and tool inputs. Review them before attaching anything to a public issue.
 

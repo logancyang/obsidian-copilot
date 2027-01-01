@@ -8,8 +8,7 @@ import React from "react";
 interface Props {
   value: Record<string, string> | undefined;
   onChange: (next: Record<string, string> | undefined) => void;
-  backendDisplayName: string;
-  hintExamples: [string, string];
+  nameExample: string;
 }
 
 interface Row {
@@ -46,12 +45,7 @@ function rowsToRecord(rows: Row[]): Record<string, string> | undefined {
 
 const COMMIT_DEBOUNCE_MS = 400;
 
-export const EnvOverridesSetting: React.FC<Props> = ({
-  value,
-  onChange,
-  backendDisplayName,
-  hintExamples,
-}) => {
+export const EnvOverridesSetting: React.FC<Props> = ({ value, onChange, nameExample }) => {
   const [rows, setRows] = React.useState<Row[]>(() => recordToRows(value));
 
   const onChangeRef = React.useRef(onChange);
@@ -86,67 +80,60 @@ export const EnvOverridesSetting: React.FC<Props> = ({
     setRows((prev) => [...prev, { id: nextRowId(), name: "", value: "" }]);
   };
 
-  const [hintA, hintB] = hintExamples;
-
   return (
-    <div className="tw-flex tw-flex-col tw-gap-2 tw-py-4">
-      <div className="tw-flex tw-flex-col tw-gap-1">
-        <div className="tw-text-sm tw-font-medium tw-leading-none">Environment variables</div>
-        <div className="tw-text-xs tw-text-muted">
-          Set values for {backendDisplayName}, like <code>{hintA}</code> or <code>{hintB}</code>.
-        </div>
-      </div>
-      <div className="tw-flex tw-w-full tw-flex-col tw-gap-2">
-        {rows.map((row) => {
-          const trimmed = row.name.trim();
-          const nameInvalid = trimmed.length > 0 && !ENV_VAR_NAME_RE.test(trimmed);
-          return (
-            <div key={row.id} className="tw-flex tw-flex-col tw-gap-1">
-              <div className="tw-flex tw-items-start tw-gap-2">
-                <Input
-                  type="text"
-                  placeholder={hintA}
-                  value={row.name}
-                  spellCheck={false}
-                  autoCapitalize="off"
-                  autoCorrect="off"
-                  className="tw-flex-1 tw-font-mono"
-                  aria-invalid={nameInvalid || undefined}
-                  onChange={(e) => updateRow(row.id, { name: e.target.value })}
-                />
-                <Input
-                  type="text"
-                  placeholder="value"
-                  value={row.value}
-                  spellCheck={false}
-                  autoCapitalize="off"
-                  autoCorrect="off"
-                  className="tw-flex-[2] tw-font-mono"
-                  onChange={(e) => updateRow(row.id, { value: e.target.value })}
-                />
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Remove variable"
-                  onClick={() => removeRow(row.id)}
-                >
-                  <Trash2 className="tw-size-icon-s" />
-                </Button>
-              </div>
-              {nameInvalid && (
-                <div className="tw-text-xs tw-text-error">
-                  Name must start with a letter or underscore and contain only letters, digits, and
-                  underscores.
-                </div>
-              )}
-            </div>
-          );
-        })}
-        <Button variant="ghost2" size="sm" className="tw-self-start" onClick={addRow}>
-          <Plus className="tw-size-icon-xs" />
+    <div className="tw-flex tw-min-h-[56px] tw-flex-col tw-justify-center tw-gap-2 tw-py-2.5">
+      <div className="tw-flex tw-items-center tw-justify-between tw-gap-6">
+        <div className="tw-text-sm tw-font-medium tw-leading-4">Environment variables</div>
+        <Button variant="secondary" size="md" onClick={addRow}>
+          <Plus className="tw-size-3.5" />
           Add variable
         </Button>
       </div>
+      {rows.map((row) => {
+        const trimmed = row.name.trim();
+        const nameInvalid = trimmed.length > 0 && !ENV_VAR_NAME_RE.test(trimmed);
+        return (
+          <div key={row.id} className="tw-flex tw-flex-col tw-gap-1">
+            <div className="tw-flex tw-items-start tw-gap-2">
+              <Input
+                type="text"
+                placeholder={nameExample}
+                value={row.name}
+                spellCheck={false}
+                autoCapitalize="off"
+                autoCorrect="off"
+                className="tw-flex-1 tw-font-mono"
+                aria-invalid={nameInvalid || undefined}
+                onChange={(e) => updateRow(row.id, { name: e.target.value })}
+              />
+              <Input
+                type="text"
+                placeholder="value"
+                value={row.value}
+                spellCheck={false}
+                autoCapitalize="off"
+                autoCorrect="off"
+                className="tw-flex-[2] tw-font-mono"
+                onChange={(e) => updateRow(row.id, { value: e.target.value })}
+              />
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Remove variable"
+                onClick={() => removeRow(row.id)}
+              >
+                <Trash2 className="tw-size-icon-s" />
+              </Button>
+            </div>
+            {nameInvalid && (
+              <div className="tw-text-xs tw-text-error">
+                Name must start with a letter or underscore and contain only letters, digits, and
+                underscores.
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 };

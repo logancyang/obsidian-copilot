@@ -44,8 +44,8 @@ export const TabItem: React.FC<TabItemProps> = ({ tab, isSelected, onClick, vari
       className={cn(
         "tw-relative tw-flex tw-flex-row tw-items-center",
         "tw-h-8",
-        "tw-px-2 tw-py-1",
-        "tw-gap-1.5",
+        variant === "page" ? "tw-px-2" : "tw-px-2.5",
+        "tw-py-1",
         "tw-cursor-pointer",
         "tw-overflow-hidden",
         "tw-whitespace-nowrap",
@@ -73,7 +73,7 @@ export const TabItem: React.FC<TabItemProps> = ({ tab, isSelected, onClick, vari
           "tw-size-4",
           "tw-transition-transform tw-duration-200 tw-ease-in-out",
           isSelected
-            ? "tw-max-w-[16px] tw-translate-x-0 tw-opacity-100"
+            ? "tw-mr-1.5 tw-max-w-[16px] tw-translate-x-0 tw-opacity-100"
             : "tw-max-w-0 tw--translate-x-4 tw-opacity-0"
         )}
       >
@@ -82,7 +82,6 @@ export const TabItem: React.FC<TabItemProps> = ({ tab, isSelected, onClick, vari
       <span
         className={cn(
           "tw-text-sm",
-          "tw-font-medium",
           "tw-overflow-hidden tw-whitespace-nowrap",
           "tw-max-w-[100px] tw-translate-x-0 tw-opacity-100"
         )}
@@ -180,7 +179,7 @@ export function SettingTabStrip<Id extends string>({
     <div
       ref={stripRef}
       role="tablist"
-      className={cn("tw-relative tw-flex tw-min-w-0", variant === "inline" && "tw-gap-1")}
+      className={cn("tw-relative tw-flex tw-min-w-0", variant === "inline" && "tw-gap-1.5")}
     >
       {[...visibleTabs, ...overflowTabs].map((tab) => {
         const inOverflow = overflowTabs.includes(tab);
@@ -276,7 +275,7 @@ export const TabContent: React.FC<TabContentProps> = ({
       id={`tabpanel-${id}`}
       aria-labelledby={`tab-${id}`}
       className={cn(
-        variant === "page" ? "tw-mt-4 tw-rounded-lg tw-bg-secondary tw-p-4" : "tw-mt-3",
+        variant === "page" && "tw-mt-4",
         "tw-transition-all tw-duration-200 tw-ease-in-out",
         isSelected ? "tw-translate-y-0 tw-opacity-100" : "tw-translate-y-2 tw-opacity-0"
       )}

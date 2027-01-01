@@ -52,9 +52,18 @@ Plus includes a five-hour limit and a weekly limit. Hover over the ring above th
 
 The [Copilot dashboard](https://www.obsidiancopilot.com/en/dashboard) shows your usage too. To keep going after you reach a limit, add credits there and turn on **Use credits past my plan limit**.
 
-## Premium model privacy
+## What's shared with Copilot
 
-Premium models run on servers in the US. Brevilabs doesn't keep your content or use it to train models. See the [privacy policy](https://www.obsidiancopilot.com/en/privacy).
+When you chat with a premium model, Copilot sends Brevilabs what the model needs to answer:
+
+- Your message and the earlier messages in the chat.
+- Notes, selections, images and files you attach, and the parts of files the agent reads while it works.
+- Results from the tools the agent uses, such as web pages or connector results.
+- Instructions, such as `AGENTS.md`, a teammate's instruction or a skill.
+
+Premium models run on servers in the US. Brevilabs doesn't keep this content after the reply, or use it to train models. Chats with Claude Code, Codex, your own API key or a local model don't go through Brevilabs.
+
+See [what each Plus feature shares](copilot-plus-and-self-host.md#what-each-plus-feature-shares).
 
 ## Use other models
 

@@ -59,9 +59,9 @@ const BasicTab: React.FC = () => {
 
 const icons: Record<CopilotSettingsTabId, JSX.Element> = {
   basic: <Cog className="tw-size-5" />,
-  plus: <CopilotBrandIcon className="tw-size-5" />,
+  plus: <CopilotBrandIcon className="tw-size-3.5" />,
   byok: <Cpu className="tw-size-5" />,
-  miyo: <MiyoLogo className="tw-size-5" />,
+  miyo: <MiyoLogo className="tw-size-3.5" />,
   selfhost: <ShieldCheck className="tw-size-5" />,
   command: <Command className="tw-size-5" />,
   skills: <Sparkle className="tw-size-5" />,
@@ -125,7 +125,7 @@ const SettingsContent: React.FC = () => {
         selectedId={selectedTab}
         onSelect={setSelectedTab}
       />
-      <div className="tw-w-full tw-border tw-border-solid" />
+      <div className="tw-h-px tw-w-full tw-bg-current tw-opacity-85" />
 
       <div>
         {COPILOT_SETTINGS_TAB_IDS.map((id) => {
@@ -170,17 +170,17 @@ const SettingsMainV2: React.FC<SettingsMainV2Props> = ({ plugin, initialTab = "b
     <PluginProvider plugin={plugin}>
       <ModelManagementProvider api={plugin.modelManagement}>
         <TabProvider initialTab={initialTab}>
-          <SettingsSubPageHost className="tw-mx-auto tw-max-w-[860px]">
+          <SettingsSubPageHost className="tw-mx-auto tw-w-full tw-max-w-[860px] tw-@container/settings">
             <div className="tw-mb-4 tw-flex tw-flex-col tw-gap-2">
               <div
                 role="heading"
                 aria-level={1}
-                className="tw-flex tw-flex-col tw-gap-2 tw-text-base tw-font-semibold sm:tw-flex-row sm:tw-items-center sm:tw-justify-between"
+                className="tw-flex tw-items-center tw-justify-between tw-gap-4 tw-text-base tw-font-semibold"
               >
-                <div className="tw-flex tw-items-center tw-gap-2">
+                <div className="tw-flex tw-min-w-0 tw-flex-wrap tw-items-center tw-gap-x-2">
                   <span>Copilot settings</span>
-                  <div className="tw-flex tw-items-center tw-gap-1">
-                    <span className="tw-text-xs tw-font-normal tw-text-muted">
+                  <div className="tw-flex tw-flex-wrap tw-items-center tw-gap-x-1">
+                    <span className="tw-text-xs tw-font-normal tw-text-muted [overflow-wrap:anywhere]">
                       v{plugin.manifest.version}
                     </span>
                     {latestVersion && (
@@ -195,7 +195,7 @@ const SettingsMainV2: React.FC<SettingsMainV2Props> = ({ plugin, initialTab = "b
                             (Update to v{latestVersion})
                           </a>
                         ) : (
-                          <span className="tw-text-xs tw-font-normal tw-text-normal">
+                          <span className="tw-text-xs tw-font-normal tw-text-muted">
                             {" "}
                             (up to date)
                           </span>
@@ -204,8 +204,8 @@ const SettingsMainV2: React.FC<SettingsMainV2Props> = ({ plugin, initialTab = "b
                     )}
                   </div>
                 </div>
-                <div className="tw-self-end sm:tw-self-auto">
-                  <Button variant="secondary" size="sm" onClick={handleReset}>
+                <div className="tw-shrink-0">
+                  <Button variant="secondary" size="md" onClick={handleReset}>
                     Reset settings
                   </Button>
                 </div>

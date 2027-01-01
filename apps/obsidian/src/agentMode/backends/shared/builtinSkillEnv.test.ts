@@ -34,7 +34,7 @@ describe("builtinSkillEnv", () => {
         "Current vault with ticked folders",
         { miyoSearchAll: false, miyoExtraSearchFolders: ["Research"] },
       ],
-      ["Unrestricted", { miyoSearchAll: true, miyoExtraSearchFolders: [] }],
+      ["Everything in Miyo", { miyoSearchAll: true, miyoExtraSearchFolders: [] }],
     ])(
       "https://github.com/Brevilabs/obsidian-copilot-private/issues/736 exports no Miyo search scope for %s, because miyo_search reads the scope when it runs",
       (_scope, settings) => {

@@ -1,35 +1,15 @@
 import { DebuggingSupportSection } from "@/settings/v2/components/DebuggingSupportSection";
-import { SettingItem } from "@/components/ui/setting-item";
-import { SettingSection } from "@/components/ui/setting-section";
+import { SettingPageHeading } from "@/components/ui/setting-section";
 import { usePlugin } from "@/contexts/PluginContext";
 import { setSettings, updateSetting, useSettingsValue } from "@/settings/model";
 import { Notice } from "obsidian";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback } from "react";
 import { isDesktopRuntime } from "@/utils/desktopRuntime";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
-
-const DESKTOP_UNAVAILABLE_FRAME_LOG_PATH = "(the agent activity log is desktop-only)";
 
 export const AdvancedSettings: React.FC = () => {
   const plugin = usePlugin();
   const settings = useSettingsValue();
-  const [frameLogPath, setFrameLogPath] = useState(DESKTOP_UNAVAILABLE_FRAME_LOG_PATH);
-
-  useEffect(() => {
-    if (!isDesktopRuntime()) return;
-
-    let cancelled = false;
-    void import("@/agentMode").then(({ acpFrameSink }) => {
-      if (!cancelled) {
-        setFrameLogPath(acpFrameSink.getPath());
-      }
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   const handleReportIssue = useCallback(() => {
     if (!isDesktopRuntime()) {
       new Notice("Reporting an issue is available on desktop only.");
@@ -53,7 +33,6 @@ export const AdvancedSettings: React.FC = () => {
     try {
       const { acpFrameSink } = await import("@/agentMode");
       await acpFrameSink.open();
-      setFrameLogPath(acpFrameSink.getPath());
     } catch {
       new Notice("Failed to open the agent activity log.");
     }
@@ -67,7 +46,6 @@ export const AdvancedSettings: React.FC = () => {
     try {
       const { acpFrameSink } = await import("@/agentMode");
       await acpFrameSink.clear();
-      setFrameLogPath(acpFrameSink.getPath());
       new Notice("Agent activity log cleared.");
     } catch {
       new Notice("Failed to clear the agent activity log.");
@@ -75,16 +53,11 @@ export const AdvancedSettings: React.FC = () => {
   }, []);
 
   return (
-    <div className="tw-space-y-4">
-      <SettingSection label="Copilot Chat">
-        <SettingItem
-          type="switch"
-          title="Enable tab management"
-          description="Show a tab for each chat you open in Copilot Chat, so you can return to it in one click. Closing a tab never stops or deletes its chat."
-          checked={settings.enableTabManagement}
-          onCheckedChange={(checked) => updateSetting("enableTabManagement", checked)}
-        />
-      </SettingSection>
+    <div className="tw-space-y-5">
+      <SettingPageHeading
+        title="Advanced"
+        description="Report a problem and choose what Copilot logs."
+      />
 
       <DebuggingSupportSection
         debug={settings.debug}
@@ -95,7 +68,6 @@ export const AdvancedSettings: React.FC = () => {
             agentMode: { ...cur.agentMode, debugFullFrames: checked },
           }));
         }}
-        frameLogPath={frameLogPath}
         onReportIssue={handleReportIssue}
         offerFeedbackCards={settings.agentMode.offerFeedbackCards}
         onOfferFeedbackCardsChange={(checked) => {

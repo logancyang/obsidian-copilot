@@ -7,6 +7,7 @@ import {
   type CustomConnectorParse,
   type ParsedCustomConnector,
 } from "@/connectors/custom/customConnectorConfig";
+import { SETTING_LIST_CLASS } from "@/components/ui/setting-section";
 import { ConnectorRow } from "@/connectors/ui/ConnectorRow";
 import { AlertCircle } from "lucide-react";
 import { App } from "obsidian";
@@ -74,7 +75,7 @@ export function CustomConnectorForm({
         </p>
       )}
       {parsed?.ok && (
-        <ul className="tw-m-0 tw-flex tw-list-none tw-flex-col tw-gap-2 tw-p-0">
+        <ul className={SETTING_LIST_CLASS}>
           {parsed.connectors.map(({ config, secrets }) => (
             <ConnectorRow
               key={config.id}

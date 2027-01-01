@@ -38,12 +38,21 @@ describe("SelfHostSettings", () => {
       currentSettings = { ...DEFAULT_SETTINGS };
     });
 
+    it("starts with the page heading and what the tab is for (https://github.com/Brevilabs/obsidian-copilot-private/issues/1200)", () => {
+      render(<SelfHostSettings />);
+
+      expect(screen.getByRole("heading", { level: 2, name: "Self-Host Mode" })).toBeTruthy();
+      expect(
+        screen.getByText("Use your own servers for models and document processing.")
+      ).toBeTruthy();
+    });
+
     it("shows the Firecrawl key (not Perplexity) when the provider is firecrawl", () => {
       setSettings({ enableSelfHostMode: true, selfHostSearchProvider: "firecrawl" });
       render(<SelfHostSettings />);
 
-      expect(screen.getByText("Firecrawl API Key")).toBeTruthy();
-      expect(screen.queryByText("Perplexity API Key")).toBeNull();
+      expect(screen.getByText("Firecrawl API key")).toBeTruthy();
+      expect(screen.queryByText("Perplexity API key")).toBeNull();
       expect(screen.getByText("Supadata API key")).toBeTruthy();
     });
 
@@ -51,13 +60,13 @@ describe("SelfHostSettings", () => {
       setSettings({ enableSelfHostMode: true, selfHostSearchProvider: "perplexity" });
       render(<SelfHostSettings />);
 
-      expect(screen.getByText("Perplexity API Key")).toBeTruthy();
-      expect(screen.queryByText("Firecrawl API Key")).toBeNull();
+      expect(screen.getByText("Perplexity API key")).toBeTruthy();
+      expect(screen.queryByText("Firecrawl API key")).toBeNull();
     });
 
     it.each([
-      ["parallel", "Parallel API Key", ["Firecrawl API Key", "Perplexity API Key", "Exa API Key"]],
-      ["exa", "Exa API Key", ["Firecrawl API Key", "Perplexity API Key", "Parallel API Key"]],
+      ["parallel", "Parallel API key", ["Firecrawl API key", "Perplexity API key", "Exa API key"]],
+      ["exa", "Exa API key", ["Firecrawl API key", "Perplexity API key", "Parallel API key"]],
     ] as const)(
       "shows only the %s credential field when that provider is selected (https://github.com/Brevilabs/obsidian-copilot-private/issues/285)",
       (provider, visibleTitle, hiddenTitles) => {

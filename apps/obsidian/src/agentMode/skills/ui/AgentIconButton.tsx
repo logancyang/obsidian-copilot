@@ -9,7 +9,6 @@ interface AgentIconButtonProps {
   disabled?: boolean;
   onClick?: () => void;
   title?: string;
-  size?: "sm" | "md";
 }
 
 export const AgentIconButton: React.FC<AgentIconButtonProps> = ({
@@ -20,7 +19,6 @@ export const AgentIconButton: React.FC<AgentIconButtonProps> = ({
   disabled = false,
   onClick,
   title,
-  size = "md",
 }) => {
   const label = agentName ?? agentId;
   return (
@@ -39,12 +37,11 @@ export const AgentIconButton: React.FC<AgentIconButtonProps> = ({
       aria-pressed={enabled}
       aria-label={title ?? `${enabled ? "Disable" : "Enable"} ${label}`}
       className={cn(
-        "tw-flex tw-items-center tw-justify-center tw-transition-transform",
-        disabled ? "tw-cursor-not-allowed tw-opacity-40" : "hover:tw--translate-y-px",
-        size === "md" ? "tw-size-[26px] tw-rounded-[7px]" : "tw-size-5 tw-rounded-[5px]",
+        "tw-box-border tw-flex tw-size-[30px] tw-items-center tw-justify-center tw-rounded-md tw-border tw-border-solid tw-transition-colors",
+        disabled ? "tw-cursor-not-allowed tw-opacity-40" : "hover:tw-border-interactive-accent",
         enabled
-          ? "tw-bg-interactive-accent tw-text-on-accent"
-          : "tw-border tw-border-dashed tw-border-[var(--text-faint)] tw-bg-primary tw-text-faint tw-opacity-60 hover:tw-opacity-100"
+          ? "tw-border-interactive-accent tw-text-accent tw-bg-interactive-accent/20"
+          : "tw-border-border tw-bg-transparent tw-text-faint"
       )}
     >
       <Icon className="tw-size-3.5" />

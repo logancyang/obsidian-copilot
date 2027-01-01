@@ -17,7 +17,7 @@ const args: SkillRowLayoutProps = {
   name: "writing-review-with-a-long-descriptive-name",
   description: "Review the structure, clarity and supporting evidence in a long-form note.",
   controls: (
-    <div className="tw-flex tw-items-center tw-gap-1.5">
+    <div className="tw-flex tw-items-center tw-gap-2">
       <AgentIconButton Icon={Bot} agentId="claude" enabled />
       <AgentIconButton Icon={Bot} agentId="codex" enabled={false} />
       <AgentIconButton Icon={Bot} agentId="opencode" enabled />

@@ -24,22 +24,19 @@ export const ClaudeAutoMemorySetting: React.FC<ClaudeAutoMemorySettingProps> = (
       <SettingItem
         type="select"
         title="Auto memory"
-        description="Let Claude remember what it learns about you and this vault in later chats."
+        description="Let Claude remember what it learns for later chats."
         value={choice}
         options={[
           { label: "Default", value: "default" },
           { label: "On", value: "on" },
           { label: "Off", value: "off" },
         ]}
+        controlClassName="@lg/settings:tw-w-[220px]"
         onChange={(next) => onChange(CHOICE_VALUES[next as Choice])}
       />
       {memoryFolder && (
-        <SettingItem
-          type="custom"
-          title="Memory files"
-          description="Manage what Claude remembers for this vault's chats."
-        >
-          <Button variant="secondary" size="sm" onClick={() => onOpen(memoryFolder)}>
+        <SettingItem type="custom" title="Memory files">
+          <Button variant="secondary" size="md" onClick={() => onOpen(memoryFolder)}>
             Open
           </Button>
         </SettingItem>

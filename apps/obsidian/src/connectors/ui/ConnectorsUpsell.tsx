@@ -1,8 +1,10 @@
 import { CONNECTOR_CATALOG, type ConnectorCatalogEntry } from "@/connectors/catalog";
 import { ConnectorLogo } from "@/connectors/ui/ConnectorLogo";
+import { ConnectorsPageHeading } from "@/connectors/ui/ConnectorsPageHeading";
 import { TextButton } from "@/components/ui/button";
 import { NO_OBSIDIAN_TOOLTIP } from "@/connectors/ui/ConnectorRow";
 import { Button } from "@/components/ui/button";
+import { SettingSectionHeading } from "@/components/ui/setting-section";
 import { cn } from "@/lib/utils";
 import { ExternalLink, Lock } from "lucide-react";
 import React, { useId, useState } from "react";
@@ -27,8 +29,9 @@ export function ConnectorsUpsell({
   const services = showAll ? CONNECTOR_CATALOG : PREVIEW_SERVICES;
   return (
     <div className="tw-flex tw-flex-col tw-gap-5">
+      <ConnectorsPageHeading />
       <section className="tw-flex tw-flex-col tw-gap-3 tw-rounded-lg tw-border tw-border-solid tw-border-interactive-accent tw-bg-primary tw-p-5 tw-text-sm">
-        <div role="heading" aria-level={2} className="tw-text-lg tw-font-semibold">
+        <div role="heading" aria-level={3} className="tw-text-lg tw-font-semibold">
           Connectors is only available for Plus users
         </div>
         <p className="tw-m-0">
@@ -54,9 +57,9 @@ export function ConnectorsUpsell({
         </div>
       </section>
       <section className="tw-flex tw-flex-col tw-gap-3 tw-@container/upsell-services">
-        <div role="heading" aria-level={3} className="tw-text-sm tw-font-semibold tw-text-muted">
+        <SettingSectionHeading role="heading" aria-level={3}>
           {CONNECTOR_CATALOG.length} connectors available
-        </div>
+        </SettingSectionHeading>
         <ul
           className={cn(
             "tw-m-0 tw-grid tw-list-none tw-grid-cols-1 tw-gap-2 tw-p-0 @md/upsell-services:tw-grid-cols-2",
@@ -67,7 +70,7 @@ export function ConnectorsUpsell({
             <li
               key={service.id}
               aria-labelledby={`${listId}-${service.id}`}
-              className="tw-flex tw-items-center tw-gap-3 tw-rounded-md tw-border tw-border-solid tw-border-border tw-bg-primary tw-px-3 tw-py-2"
+              className="tw-flex tw-items-center tw-gap-3 tw-rounded-md tw-border tw-border-solid tw-border-border tw-bg-primary tw-px-4 tw-py-2"
             >
               <ConnectorLogo service={service} />
               <div className="tw-min-w-0 tw-flex-1">

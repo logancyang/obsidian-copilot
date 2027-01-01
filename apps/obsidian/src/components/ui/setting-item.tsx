@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useId, useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -58,11 +58,13 @@ interface SelectSettingItemProps extends BaseSettingItemProps {
   onChange?: (value: string) => void;
   options: SelectOption[];
   placeholder?: string;
+  controlClassName?: string;
 }
 
 interface CustomSettingItemProps extends BaseSettingItemProps {
   type: "custom";
   children: React.ReactNode;
+  fillWhenNarrow?: boolean;
 }
 
 interface SliderSettingItemProps extends BaseSettingItemProps {
@@ -85,6 +87,7 @@ type SettingItemProps =
 
 export function SettingItem(props: SettingItemProps) {
   const { title, description, className, disabled } = props;
+  const titleId = useId();
 
   const onChange: ((value: string | number) => void) | undefined =
     "onChange" in props ? props.onChange : undefined;
@@ -108,7 +111,7 @@ export function SettingItem(props: SettingItemProps) {
             }}
             placeholder={props.placeholder}
             disabled={disabled}
-            className="tw-w-full sm:tw-w-[200px]"
+            className="tw-w-full @lg/settings:tw-w-[200px]"
           />
         );
 
@@ -121,7 +124,7 @@ export function SettingItem(props: SettingItemProps) {
             }}
             placeholder={props.placeholder}
             disabled={disabled}
-            className="tw-w-full sm:tw-w-[200px]"
+            className="tw-w-full @lg/settings:tw-w-[200px]"
           />
         );
 
@@ -135,7 +138,7 @@ export function SettingItem(props: SettingItemProps) {
             placeholder={props.placeholder}
             rows={props.rows || 3}
             disabled={disabled}
-            className="tw-min-h-[80px] tw-w-full sm:tw-w-[300px]"
+            className="tw-min-h-[80px] tw-w-full @lg/settings:tw-w-[300px]"
           />
         );
 
@@ -144,13 +147,19 @@ export function SettingItem(props: SettingItemProps) {
           <SettingSwitch
             checked={props.checked}
             onCheckedChange={props.onCheckedChange}
+            aria-labelledby={titleId}
             disabled={disabled}
           />
         );
 
       case "select":
         return (
-          <div className="tw-group tw-relative tw-w-full sm:tw-w-[200px]">
+          <div
+            className={cn(
+              "tw-group tw-relative tw-w-full @lg/settings:tw-w-[200px]",
+              props.controlClassName
+            )}
+          >
             <select
               value={props.value?.toString()}
               onChange={(e) => props.onChange?.(e.target.value)}
@@ -197,7 +206,7 @@ export function SettingItem(props: SettingItemProps) {
             step={props.step}
             suffix={props.suffix}
             disabled={disabled}
-            className="tw-w-full sm:tw-w-[300px]"
+            className="tw-w-full @lg/settings:tw-w-[208px]"
           />
         );
 
@@ -206,19 +215,32 @@ export function SettingItem(props: SettingItemProps) {
     }
   };
 
+  const fillWhenNarrow = props.type === "custom" ? props.fillWhenNarrow : props.type !== "switch";
+
   return (
     <div
       className={cn(
-        "tw-flex tw-flex-col tw-items-start tw-justify-between tw-gap-4 tw-py-4 sm:tw-flex-row sm:tw-items-center",
-        "tw-w-full",
+        "tw-flex tw-min-h-[52px] tw-w-full tw-flex-wrap tw-items-center tw-justify-between tw-gap-x-6 tw-gap-y-3 tw-py-2.5",
         className
       )}
     >
-      <div className="tw-w-full tw-space-y-1.5 sm:tw-w-[300px]">
-        <div className="tw-text-sm tw-font-medium tw-leading-none">{title}</div>
-        {description && <div className="tw-text-xs tw-text-muted">{description}</div>}
+      <div
+        className={cn(
+          "tw-min-w-0 tw-max-w-[400px] tw-flex-1 tw-space-y-1.5",
+          props.type === "switch" ? "tw-basis-0" : "tw-basis-40"
+        )}
+      >
+        <div
+          id={titleId}
+          className="tw-flex tw-flex-wrap tw-items-center tw-gap-x-2 tw-gap-y-1 tw-text-sm tw-font-medium tw-leading-4"
+        >
+          {title}
+        </div>
+        {description && <div className="tw-text-xs tw-leading-4 tw-text-muted">{description}</div>}
       </div>
-      <div className="tw-w-full tw-flex-1 sm:tw-flex sm:tw-justify-end">{renderControl()}</div>
+      <div className={cn("tw-max-w-full", fillWhenNarrow && "tw-w-full @lg/settings:tw-w-auto")}>
+        {renderControl()}
+      </div>
     </div>
   );
 }

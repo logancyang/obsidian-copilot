@@ -76,6 +76,7 @@ import {
   isSelfHostModeValid,
   markPaidPendingEntitlement,
   navigateToPlusPage,
+  removeLicense,
   turnOffPaid,
   subscribeToEntitlementChange,
   useIsSelfHostEligible,
@@ -612,6 +613,24 @@ describe("plusUtils", () => {
       mockGetSettings.mockReturnValue(buildSettings({ enableSelfHostMode: true, ...pendingState }));
       expect(hasVerifiedFeature("multi_agent")).toBe(false);
       expect(isSelfHostModeValid()).toBe(false);
+    });
+  });
+
+  describe("removeLicense()", () => {
+    it("clears the stored key and everything it granted in one settings write https://github.com/Brevilabs/obsidian-copilot-private/issues/1200", () => {
+      removeLicense();
+
+      expect(mockSetSettings.mock.calls).toEqual([
+        [
+          {
+            plusLicenseKey: "",
+            isPaidUser: false,
+            isPlusUser: false,
+            entitlementToken: "",
+            entitlementExpiresAt: 0,
+          },
+        ],
+      ]);
     });
   });
 

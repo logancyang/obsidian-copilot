@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { SettingItem } from "@/components/ui/setting-item";
 import { cn } from "@/lib/utils";
 import { type CapabilityStatus } from "@/miyo/miyoStatusStore";
 import { ArrowUpRight } from "lucide-react";
@@ -41,30 +42,29 @@ export const MiyoStatusRow: React.FC<MiyoStatusRowProps> = ({
   remoteInstruction,
   disabled = false,
 }) => (
-  <div className="tw-flex tw-flex-col tw-items-start tw-justify-between tw-gap-4 tw-py-4 sm:tw-flex-row sm:tw-items-start">
-    <div className="tw-w-full tw-space-y-1.5 sm:tw-w-[320px]">
-      <div className="tw-flex tw-items-center tw-gap-2 tw-text-sm tw-font-medium tw-leading-none">
-        {title}
-      </div>
-      <div className="tw-text-xs tw-text-muted">{description}</div>
-      <div
-        className={cn(
-          "tw-flex tw-items-center tw-gap-1.5 tw-text-xs tw-font-medium",
-          STATUS_TEXT_CLASS[status]
-        )}
-      >
-        <span className={cn("tw-size-1.5 tw-shrink-0 tw-rounded-full", STATUS_DOT_CLASS[status])} />
-        {statusText}
-      </div>
-    </div>
-    <div className="tw-flex tw-w-full tw-flex-1 tw-items-center tw-gap-2 sm:tw-justify-end">
-      {remoteInstruction ? (
-        <span className="tw-text-xs tw-text-muted">{remoteInstruction}</span>
-      ) : (
-        <Button variant="secondary" size="sm" onClick={onAction} disabled={disabled}>
-          {actionLabel} <ArrowUpRight className="tw-size-3.5" />
-        </Button>
-      )}
-    </div>
-  </div>
+  <SettingItem
+    type="custom"
+    title={title}
+    description={
+      <>
+        {description}
+        <div
+          className={cn("tw-mt-1.5 tw-flex tw-items-center tw-gap-1.5", STATUS_TEXT_CLASS[status])}
+        >
+          <span
+            className={cn("tw-size-1.5 tw-shrink-0 tw-rounded-full", STATUS_DOT_CLASS[status])}
+          />
+          {statusText}
+        </div>
+      </>
+    }
+  >
+    {remoteInstruction ? (
+      <span className="tw-text-xs tw-text-muted">{remoteInstruction}</span>
+    ) : (
+      <Button variant="secondary" size="md" onClick={onAction} disabled={disabled}>
+        {actionLabel} <ArrowUpRight className="tw-size-3" />
+      </Button>
+    )}
+  </SettingItem>
 );

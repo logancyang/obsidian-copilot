@@ -1,5 +1,6 @@
 import {
   SettingTabStrip,
+  TabContent,
   TabItem,
   type TabItem as TabItemType,
 } from "@/components/ui/setting-tabs";
@@ -178,6 +179,30 @@ describe("setting-tabs", () => {
 
       expect(screen.getByRole("tab", { name: "Skills" })).not.toBeNull();
       expect(screen.queryByText(/Some skills failed to load/)).toBeNull();
+    });
+  });
+
+  describe("TabContent()", () => {
+    it("lets a page's content reach both edges, with no padded box around it (https://github.com/Brevilabs/obsidian-copilot-private/issues/1200)", () => {
+      render(
+        <TabContent id="basic" isSelected>
+          Agents
+        </TabContent>
+      );
+
+      const panel = screen.getByRole("tabpanel");
+      expect(panel.textContent).toBe("Agents");
+      expect(panel.className).not.toMatch(/tw-p[xy]?-|tw-bg-/);
+    });
+
+    it("renders nothing while its tab is not selected", () => {
+      render(
+        <TabContent id="basic" isSelected={false}>
+          Agents
+        </TabContent>
+      );
+
+      expect(screen.queryByRole("tabpanel")).toBeNull();
     });
   });
 });

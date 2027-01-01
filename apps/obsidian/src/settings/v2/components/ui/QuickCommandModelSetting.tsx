@@ -16,11 +16,12 @@ export function QuickCommandModelSetting({
     <SettingItem
       type="select"
       title="Default quick command model"
-      description="Used by Quick Ask, Quick Command, and saved commands set to Default model."
+      description="Also used by Quick Ask."
       value={value ?? ""}
       onChange={onChange}
       options={options}
       placeholder="Select model"
+      controlClassName="@lg/settings:tw-w-[220px]"
     />
   );
 }

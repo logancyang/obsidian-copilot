@@ -1,5 +1,4 @@
 import { SettingItem } from "@/components/ui/setting-item";
-import { SettingSection } from "@/components/ui/setting-section";
 import React from "react";
 
 interface ModelOption {
@@ -20,17 +19,11 @@ export const QuickChatModelSettings: React.FC<QuickChatModelSettingsProps> = ({
   onDefaultModelChange,
   children,
 }) => (
-  <SettingSection>
-    <div className="tw-flex tw-min-w-0 tw-flex-col tw-py-4">
-      <span className="tw-text-base tw-font-semibold">Quick Chat models</span>
-      <span className="tw-text-xs tw-text-muted">
-        Models shown in the chat model picker. Add providers on the BYOK tab.
-      </span>
-    </div>
+  <>
+    <div className="tw-py-2.5">{children}</div>
     <SettingItem
       type="select"
       title="Default model"
-      description="The model new chats start with. Pick from your enabled Quick Chat models."
       value={defaultModelId ?? "Select model"}
       onChange={(value) => {
         if (value === "Select model") return;
@@ -42,7 +35,7 @@ export const QuickChatModelSettings: React.FC<QuickChatModelSettingsProps> = ({
           : [{ label: "Select model", value: "Select model" }, ...options]
       }
       placeholder="Model"
+      controlClassName="@lg/settings:tw-w-[220px]"
     />
-    <div className="tw-py-4">{children}</div>
-  </SettingSection>
+  </>
 );

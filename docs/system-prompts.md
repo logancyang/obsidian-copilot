@@ -26,7 +26,7 @@ Keep stable conventions in `AGENTS.md`. Use a [Skill](skills.md) when an agent n
 
 Vault-wide instructions live in `AGENTS.md` at the root of your vault. They apply to new chats with OpenCode, Claude, and Codex, and to Quick Chat by default.
 
-Open **Settings → Copilot → Basic → Custom instructions** and edit **Custom vault instructions**. Copilot saves the text to the vault-root file as you type. Select **Open AGENTS.md** to edit the same file as a normal note.
+Open **Settings → Copilot → Basic → General** and edit **Custom instructions**. Copilot saves the text to the vault-root file as you type. Select **Open AGENTS.md** to edit the same file as a normal note.
 
 Good instructions are short and concrete:
 
@@ -58,7 +58,7 @@ Claude Code reads `AGENTS.md` in Copilot chats alongside any `CLAUDE.md` you kee
 
 ## Optional Quick Chat overrides
 
-Use **Custom vault instructions** for your default instructions. No separate prompt file or selection is needed.
+Use **Custom instructions** for your default instructions. No separate prompt file or selection is needed.
 
 If you already use saved Quick Chat system prompts, you can still select one for a conversation. These are Markdown files under:
 

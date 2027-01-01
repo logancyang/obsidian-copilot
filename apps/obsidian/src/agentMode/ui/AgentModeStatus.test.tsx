@@ -19,6 +19,7 @@ let installState: ReturnType<BackendDescriptor["getInstallState"]> = {
   source: "custom",
 };
 let authState: BackendAuthUiState;
+const update = jest.fn();
 let managedInstallState: ReturnType<NonNullable<BackendDescriptor["managedInstall"]>["getState"]>;
 
 jest.mock("@/agentMode/ui/useBackendDescriptor", () => ({
@@ -28,7 +29,10 @@ jest.mock("@/agentMode/ui/useBackendDescriptor", () => ({
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks real hook exports
   useBackendInstallState: () => installState,
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks real hook exports
-  useManagedInstallActionState: () => managedInstallState,
+  useManagedUpdate: () => ({
+    managedInstall: managedInstallState,
+    update: descriptor.managedInstall && update,
+  }),
 }));
 
 jest.mock("@/agentMode/session/useBackendAuthState", () => ({
@@ -145,13 +149,12 @@ describe("AgentModeStatus", () => {
         minVersion: "2.1.206",
         message: "Claude must be upgraded.",
       };
-      const run = jest.fn(() => new Promise<void>(() => undefined));
       descriptor = {
         ...descriptor,
         managedInstall: {
           getState: jest.fn(() => managedInstallState),
           subscribe: jest.fn(() => () => {}),
-          run,
+          run: jest.fn(),
         },
       };
       const plugin = { app: {}, manifest: { id: "copilot" } } as unknown as CopilotPlugin;
@@ -159,7 +162,7 @@ describe("AgentModeStatus", () => {
       const { rerender } = render(<AgentModeStatus plugin={plugin} onInstallClick={jest.fn()} />);
 
       fireEvent.click(screen.getByRole("button", { name: "Update" }));
-      expect(run).toHaveBeenCalledWith(plugin.app, plugin.manifest);
+      expect(update).toHaveBeenCalledTimes(1);
       managedInstallState = { kind: "running", label: "Downloading… 50%" };
       rerender(<AgentModeStatus plugin={plugin} onInstallClick={jest.fn()} />);
       expect(screen.getByRole("button", { name: "Updating…" }).hasAttribute("disabled")).toBe(true);
@@ -171,7 +174,7 @@ describe("AgentModeStatus", () => {
       expect(screen.getByText("Claude update failed")).toBeTruthy();
       expect(screen.getByText("npm unavailable")).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-      expect(run).toHaveBeenCalledTimes(2);
+      expect(update).toHaveBeenCalledTimes(2);
     });
 
     it("adds a multiple-installs hint whose link opens the agent's configuration, and hides it while an update runs, for https://github.com/Brevilabs/obsidian-copilot-private/issues/1075", () => {

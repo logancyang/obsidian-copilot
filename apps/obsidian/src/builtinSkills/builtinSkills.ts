@@ -4,6 +4,7 @@ import { OBSIDIAN_SKILLS } from "./obsidianSkills";
 
 export interface BuiltinSkill {
   readonly name: string;
+  readonly summary: string;
   readonly version: number;
   readonly defaultPreference?: BuiltinPreferences[string];
   readonly skillMd: string;

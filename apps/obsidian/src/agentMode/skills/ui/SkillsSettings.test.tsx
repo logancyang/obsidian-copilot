@@ -325,7 +325,7 @@ describe("SkillsSettings", () => {
       await act(async () => {
         renderSettings();
       });
-      fireEvent.change(screen.getByRole("textbox", { name: "Search skills" }), {
+      fireEvent.change(screen.getByPlaceholderText("Search skills…"), {
         target: { value: "no-such-skill-xyz" },
       });
       expect(screen.queryByRole("button", { name: "More actions for obsidian-bases" })).toBeNull();
@@ -466,18 +466,28 @@ describe("SkillsSettings", () => {
       }
     );
 
+    it("describes each built-in skill in a few words for people, not with the text agents read: https://github.com/Brevilabs/obsidian-copilot-private/issues/1200", async () => {
+      await act(async () => {
+        renderSettings();
+      });
+
+      expect(screen.getByText("Write notes with links, embeds, and callouts.")).toBeTruthy();
+      expect(screen.getByText("Create and edit Bases.")).toBeTruthy();
+      expect(screen.getByText("Create and edit Canvas files.")).toBeTruthy();
+    });
+
     it("re-derives the displayed skills folder and re-scans when the Copilot root changes", async () => {
       await act(async () => {
         renderSettings();
       });
-      expect(screen.getByText(/copilot\/skills/)).not.toBeNull();
+      expect(screen.getByText(/Add your own in copilot\/skills\./)).not.toBeNull();
       expect(refresh).toHaveBeenCalledTimes(1);
 
       await act(async () => {
         updateSetting("copilotFolder", "vault-tools");
       });
 
-      expect(screen.getByText(/vault-tools\/skills/)).not.toBeNull();
+      expect(screen.getByText(/Add your own in vault-tools\/skills\./)).not.toBeNull();
       expect(screen.queryByText(/copilot\/skills/)).toBeNull();
       expect(refresh).toHaveBeenCalledTimes(2);
     });

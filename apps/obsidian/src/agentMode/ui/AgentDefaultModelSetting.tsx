@@ -85,10 +85,10 @@ export const AgentDefaultModelSetting: React.FC<Props> = ({ descriptor, manager 
       <SettingItem
         type="select"
         title="Default model"
-        description="Used for new chats on this agent. Open chats switch on their next turn."
         value={selectedBaseId}
         onChange={onModelChange}
         options={modelOptions}
+        controlClassName="sm:tw-w-[220px]"
       />
       <AgentDefaultEffortSetting
         value={current?.effort ?? null}

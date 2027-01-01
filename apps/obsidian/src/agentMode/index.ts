@@ -142,7 +142,7 @@ export { startCustomAgentChat } from "@/agents/agentMode/agentChats";
 export { default as CopilotAgentView } from "./ui/CopilotAgentView";
 export type { CopilotHomeFeatures } from "./ui/home/CopilotHome";
 export { closeRetiredNavigatorLeaves } from "./navigator/closeRetiredNavigatorLeaves";
-export { useBackendInstallState, useManagedInstallActionState } from "./ui/useBackendDescriptor";
+export { useBackendInstallState, useManagedUpdate } from "./ui/useBackendDescriptor";
 export type { AgentSessionManager } from "./session/AgentSessionManager";
 export type { HiddenAgentChats } from "@/agents/agentMode/hiddenAgentChats";
 export type {
@@ -160,6 +160,7 @@ export type { ModelEnableGroup } from "@/components/ui/ModelEnableList";
 export { PlanPreviewView } from "./ui/PlanPreviewView";
 export { NoteQuotes } from "@/noteQuotes/NoteQuotes";
 export { openReportIssueModal } from "./ui/ReportIssueModal";
+export { CopilotPlusUsageReader } from "./backends/shared/copilotPlusUsage";
 export { closeRestoredTurnDiffs, registerTurnDiffCommands, TurnDiffView } from "./ui/TurnDiffView";
 export {
   backendDisplayOrder,
@@ -184,7 +185,7 @@ function useOneTimeDialog(): ReturnType<CopilotHomeFeatures["useOneTimeDialog"]>
     oneTimeDialogShownThisLoad.add(app);
     updateSetting("chatTabsOnboardingSeen", true);
     new ChatTabsOnboardingModal(app, (ownerWindow) =>
-      openCopilotSettings(app, ownerWindow, "advanced")
+      openCopilotSettings(app, ownerWindow, "basic", "enableTabManagement")
     ).open();
   }, [app]);
   const showPlusToolsUpdate = useMemo(

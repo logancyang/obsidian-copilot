@@ -8,6 +8,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { SETTING_LIST_CLASS, SETTING_LIST_ROW_CLASS } from "@/components/ui/setting-section";
 import { cn } from "@/lib/utils";
 import { SelfHostCloudWarningIcon } from "@/components/ui/SelfHostCloudWarningIcon";
 import { DestinationIcon } from "@/components/ui/DestinationIcon";
@@ -50,7 +51,7 @@ export const ByokGlobalTable: React.FC<ByokGlobalTableProps> = ({
       <div
         className={cn(
           "tw-flex tw-flex-col tw-items-center tw-justify-center",
-          "tw-rounded-md tw-border tw-border-solid tw-border-border tw-p-6",
+          "tw-rounded-xl tw-border tw-border-solid tw-border-border tw-p-6",
           "tw-text-center tw-text-sm tw-text-muted"
         )}
         data-testid="byok-table-empty"
@@ -61,16 +62,18 @@ export const ByokGlobalTable: React.FC<ByokGlobalTableProps> = ({
   }
 
   return (
-    <div ref={containerRef} className="tw-flex tw-w-full tw-flex-col tw-gap-3" role="list">
-      {groups.map((group) => (
-        <ProviderCard
-          key={group.provider.providerId}
-          group={group}
-          onConfigure={() => onConfigure(group.provider.providerId)}
-          onRemove={() => onRemove(group.provider.providerId)}
-          containerRef={containerRef}
-        />
-      ))}
+    <div ref={containerRef}>
+      <div className={SETTING_LIST_CLASS} role="list">
+        {groups.map((group) => (
+          <ProviderCard
+            key={group.provider.providerId}
+            group={group}
+            onConfigure={() => onConfigure(group.provider.providerId)}
+            onRemove={() => onRemove(group.provider.providerId)}
+            containerRef={containerRef}
+          />
+        ))}
+      </div>
     </div>
   );
 };
@@ -124,21 +127,15 @@ const ProviderCard: React.FC<ProviderCardProps> = ({
 
   return (
     <Collapsible open={isOpen} onOpenChange={setIsOpen}>
-      <div
-        className={cn(
-          "tw-rounded-xl tw-border tw-border-solid tw-border-border tw-bg-primary",
-          "tw-overflow-hidden"
-        )}
-        role="listitem"
-        data-testid={`byok-provider-${provider.providerId}`}
-      >
+      <div role="listitem" data-testid={`byok-provider-${provider.providerId}`}>
         <CollapsibleTrigger asChild>
           <div
             role="button"
             tabIndex={0}
             aria-expanded={isOpen}
             className={cn(
-              "tw-flex tw-w-full tw-cursor-pointer tw-items-center tw-gap-2 tw-p-3",
+              SETTING_LIST_ROW_CLASS,
+              "tw-cursor-pointer",
               "tw-transition-colors hover:tw-bg-modifier-hover",
               "focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-ring"
             )}
@@ -152,31 +149,30 @@ const ProviderCard: React.FC<ProviderCardProps> = ({
           >
             <ChevronRight
               className={cn(
-                "tw-size-4 tw-shrink-0 tw-text-muted tw-transition-transform tw-duration-200",
+                "tw-size-3.5 tw-shrink-0 tw-text-muted tw-transition-transform tw-duration-200",
                 isOpen && "tw-rotate-90"
               )}
               aria-hidden="true"
             />
-            <div className="tw-flex tw-min-w-0 tw-flex-col tw-gap-0.5">
+            <div className="tw-flex tw-min-w-0 tw-flex-1 tw-flex-col tw-gap-1">
               <span className="tw-flex tw-min-w-0 tw-items-center tw-gap-1">
-                <span className="tw-truncate tw-text-sm tw-font-semibold tw-text-normal">
+                <span className="tw-truncate tw-text-sm tw-font-medium tw-leading-4 tw-text-normal">
                   {provider.displayName}
                 </span>
                 <DestinationIcon destination={providerDestination(provider)} />
                 {group.needsSelfHostWarning && <SelfHostCloudWarningIcon />}
               </span>
-              <span className="tw-text-xs tw-text-muted">{getSubLine()}</span>
+              <span className="tw-text-xs tw-leading-4 tw-text-muted">{getSubLine()}</span>
             </div>
-            <div className="tw-flex-1" />
             <ProviderVerificationStatus result={group.verification} />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
-                  variant="ghost"
+                  variant="ghost2"
                   size="icon"
                   onClick={(e) => e.stopPropagation()}
                   aria-label={`More actions for ${provider.displayName}`}
-                  className="tw-shrink-0"
+                  className="tw-shrink-0 tw-text-muted"
                 >
                   <MoreVertical className="tw-size-4" />
                 </Button>

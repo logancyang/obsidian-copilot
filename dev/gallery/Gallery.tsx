@@ -464,7 +464,9 @@ function SettingsTabStoryHost({
       <div className="modal-content">
         <div className="vertical-tabs">
           <div className="vertical-tab-content-container">
-            <div className="vertical-tab-content">{renderStoryContent(story)}</div>
+            <div className="vertical-tab-content">
+              <div className="tw-@container/settings">{renderStoryContent(story)}</div>
+            </div>
           </div>
         </div>
       </div>

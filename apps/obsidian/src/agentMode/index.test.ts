@@ -46,6 +46,7 @@ jest.mock("@/projects/ui/ProjectInfoPopover", () => ({}));
 jest.mock("@/projects/ui/ProjectFilesView", () => ({}));
 jest.mock("@/logger", () => ({ logError: jest.fn() }));
 jest.mock("@/miyo/MiyoClient", () => ({ MiyoClient: jest.fn() }));
+jest.mock("./backends/shared/copilotPlusUsage", () => ({ CopilotPlusUsageReader: jest.fn() }));
 jest.mock("@/utils", () => ({ err2String: jest.fn() }));
 jest.mock("@/modelManagement", () => ({
   BackendConfigRegistry: jest.requireActual("@/modelManagement/backends/BackendConfigRegistry")
@@ -1127,7 +1128,7 @@ describe("agentMode", () => {
       expect(renderDialog({} as App)).toBeNull();
     });
 
-    it(`marks the chat tabs onboarding seen as it opens the dialog, whose tabs link opens Copilot settings on Advanced (${ISSUE_1164})`, () => {
+    it(`marks the chat tabs onboarding seen as it opens the dialog, whose tabs link opens Copilot settings on Basic at Enable tab management (${ISSUE_1164})`, () => {
       const app = {} as App;
       mockSettings = { ...mockSettings, enableTabManagement: false, chatTabsOnboardingSeen: false };
       renderDialog(app)!();
@@ -1137,7 +1138,7 @@ describe("agentMode", () => {
       expect(modal.mock.results[0].value.open).toHaveBeenCalledTimes(1);
       const turnOnTabs = modal.mock.calls[0][1];
       turnOnTabs(window);
-      expect(openCopilotSettings).toHaveBeenCalledWith(app, window, "advanced");
+      expect(openCopilotSettings).toHaveBeenCalledWith(app, window, "basic", "enableTabManagement");
     });
 
     it(`tells a licensed user the update moved their Plus tools, with each tool's switch (${ISSUE_1195})`, () => {

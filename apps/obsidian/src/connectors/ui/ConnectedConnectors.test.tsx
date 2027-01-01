@@ -114,7 +114,6 @@ describe("ConnectedConnectors", () => {
       });
 
       expect(screen.getByRole("heading", { name: "Connectors" })).toBeTruthy();
-      expect(screen.getByText("Connect agents with external services.")).toBeTruthy();
       expect(screen.queryByText(/keychain/)).toBeNull();
       expect(screen.getAllByRole("listitem").map(labelledName)).toEqual([
         "Linear",
@@ -122,6 +121,13 @@ describe("ConnectedConnectors", () => {
         "Granola",
         "Notion",
       ]);
+    });
+
+    it("keeps the Connectors page heading when nothing is connected (https://github.com/Brevilabs/obsidian-copilot-private/issues/1200)", () => {
+      renderList({ snapshot: snapshotOf([]) });
+
+      expect(screen.getByRole("heading", { level: 2, name: "Connectors" })).toBeTruthy();
+      expect(screen.getAllByRole("button", { name: "Browse connectors" })).toHaveLength(1);
     });
 
     it("offers Add custom connector beside Browse connectors on the empty state and below the list", () => {
@@ -184,7 +190,7 @@ describe("ConnectedConnectors", () => {
         ]),
       });
 
-      expect(within(row("Notion")).getByText("Connected · Acme workspace")).toBeTruthy();
+      expect(within(row("Notion")).getByText(/Acme workspace/)).toBeTruthy();
       expect(within(row("Granola")).getByText("Connected")).toBeTruthy();
       expect(within(row("Linear")).getByText("Needs login")).toBeTruthy();
       expect(

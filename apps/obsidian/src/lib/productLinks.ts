@@ -10,7 +10,6 @@ type ProductUrl = (typeof PRODUCT_URLS)[keyof typeof PRODUCT_URLS];
 export type ProductUtmMedium =
   | "settings"
   | "license_settings"
-  | "usage_footer"
   | "miyo_settings"
   | "miyo_note_search_dialog"
   | "connection"

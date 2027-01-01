@@ -90,7 +90,7 @@ Claude Code, Codex and OpenCode may keep their own copy of the conversation on y
 
 **Autosave chats as Markdown** is on by default. Copilot writes each chat to `copilot/copilot-conversations/` after every message and reply.
 
-To save only the chats you choose, turn it off under **Settings → Copilot → Basic → Saving chats**. Then select **Save chat as note** above the message box in the chat you want to keep. These also save a note when you use them: **Copy chat link**, **Add to bookmarks**, **Pin chat** and **Continue from here in a new chat**.
+To save only the chats you choose, turn it off under **Settings → Copilot → Basic → General**. Then select **Save chat as note** above the message box in the chat you want to keep. These also save a note when you use them: **Copy chat link**, **Add to bookmarks**, **Pin chat** and **Continue from here in a new chat**.
 
 With autosave off, your chats still appear in **All chats**. Copilot keeps their titles and a short preview of the last message on this device.
 
@@ -104,7 +104,7 @@ Images you send are embedded in the chat's note. Copilot stores them in an `atta
 
 ## Name chat notes
 
-Under **Saving chats**, click **Advanced**, edit **Chat note name template** and click **Apply**. The default is `{$topic}@{$date}_{$time}`. Keep all three parts, and don't use `\ / : * ? " < > |` in the rest of the name.
+Under **Settings → Copilot → Basic → General**, edit **Chat note name template** and click **Apply**. The default is `{$topic}@{$date}_{$time}`, such as `Trip_ideas@20270114_153232`. Keep all three parts, and don't use `\ / : * ? " < > |` in the rest of the name.
 
 You can add your own properties to a chat note. Copilot keeps them when it saves the chat again and updates only the properties it manages, such as `model`, `tags` and `usage`.
 

@@ -13,7 +13,8 @@ const EVERY_PLAN_ITEM = [
   "Premium models, with no API keys to set up",
   "Copilot Teammates, an AI team that takes on tasks with you",
   "Connectors, to Notion, Linear, Jira and 30+ more apps",
-  "Premium web search, YouTube, X and OpenArtifacts, to read the web and publish your notes",
+  "Premium web search, YouTube and X, to let agents find more relevant information on the internet",
+  "OpenArtifacts, to publish and share your work with others",
   "AI boost search and AI chat status, to find the right notes and the chats that need you",
 ];
 
@@ -44,7 +45,7 @@ describe("CopilotPlusWelcomeModal", () => {
       const onOpenPlusTab = jest.fn();
       const { props, container } = renderContent({ onOpenPlusTab });
 
-      expect(container.textContent).toContain("Configure them on the Plus tab.");
+      expect(container.textContent).toContain("Manage each setting in the Plus tab.");
       fireEvent.click(screen.getByRole("button", { name: "the Plus tab" }));
 
       expect(onOpenPlusTab).toHaveBeenCalledTimes(1);
@@ -52,10 +53,10 @@ describe("CopilotPlusWelcomeModal", () => {
       expect(props.onConfirm).not.toHaveBeenCalled();
     });
 
-    it(`says to configure the features on this tab, with no link, when the dialog sits over the Plus tab (${ISSUE_1195})`, () => {
+    it(`says to manage the features in this tab, with no link, when the dialog sits over the Plus tab (${ISSUE_1195})`, () => {
       const { container } = renderContent();
 
-      expect(container.textContent).toContain("Configure them on this tab.");
+      expect(container.textContent).toContain("Manage each setting in this tab.");
       expect(screen.queryByRole("button", { name: "the Plus tab" })).toBeNull();
     });
 

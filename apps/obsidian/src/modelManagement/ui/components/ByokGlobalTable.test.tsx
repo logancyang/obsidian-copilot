@@ -123,7 +123,7 @@ describe("ByokGlobalTable", () => {
       expect(screen.getByText("Verified")).toBeTruthy();
     });
 
-    it("shows Checking… instead of Verified for a keyless provider until verification returns (https://github.com/logancyang/obsidian-copilot/issues/3147)", () => {
+    it("shows no badge on a provider until its check returns (https://github.com/logancyang/obsidian-copilot/issues/3147)", () => {
       const localGroup: ByokTableGroup = {
         provider: { ...group.provider, displayName: "Ollama", requiresApiKey: false },
         models: [],
@@ -132,7 +132,7 @@ describe("ByokGlobalTable", () => {
         <ByokGlobalTable groups={[localGroup]} onConfigure={jest.fn()} onRemove={jest.fn()} />
       );
       expect(screen.getByText("Local models on your machine")).toBeTruthy();
-      expect(screen.getByText("Checking…")).toBeTruthy();
+      expect(screen.queryByText("Checking…")).toBeNull();
       expect(screen.queryByText("Verified")).toBeNull();
     });
 

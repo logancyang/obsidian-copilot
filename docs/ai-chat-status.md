@@ -30,6 +30,10 @@ Marked chats come first on the [Copilot Chat home](saved-chats.md#chats-on-the-c
 
 Open **Settings → Copilot → Plus** and turn **AI chat status** on or off. With it off, a chat leaves the group as soon as you read its reply.
 
-## Privacy
+## What's shared with Copilot
 
-When an agent finishes a reply, Copilot sends the last 1,500 characters of the reply to Brevilabs to check whether it waits on you. Nothing else from the chat is sent.
+When an agent finishes a reply, Copilot sends the last 1,500 characters of that reply to Brevilabs, which uses TypeSafe AI's Jev to check whether the chat waits on you. Nothing else from the chat is sent. This happens with every agent, including Claude Code and Codex. Brevilabs doesn't keep the text after returning the result, or use it to train models.
+
+Turn off **AI chat status** to stop sending it.
+
+See [what each Plus feature shares](copilot-plus-and-self-host.md#what-each-plus-feature-shares).
