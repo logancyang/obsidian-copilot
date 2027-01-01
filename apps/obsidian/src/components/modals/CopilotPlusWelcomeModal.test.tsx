@@ -45,7 +45,7 @@ describe("CopilotPlusWelcomeModal", () => {
       const onOpenPlusTab = jest.fn();
       const { props, container } = renderContent({ onOpenPlusTab });
 
-      expect(container.textContent).toContain("Configure them on the Plus tab.");
+      expect(container.textContent).toContain("Manage each setting in the Plus tab.");
       fireEvent.click(screen.getByRole("button", { name: "the Plus tab" }));
 
       expect(onOpenPlusTab).toHaveBeenCalledTimes(1);
@@ -53,10 +53,10 @@ describe("CopilotPlusWelcomeModal", () => {
       expect(props.onConfirm).not.toHaveBeenCalled();
     });
 
-    it(`says to configure the features on this tab, with no link, when the dialog sits over the Plus tab (${ISSUE_1195})`, () => {
+    it(`says to manage the features in this tab, with no link, when the dialog sits over the Plus tab (${ISSUE_1195})`, () => {
       const { container } = renderContent();
 
-      expect(container.textContent).toContain("Configure them on this tab.");
+      expect(container.textContent).toContain("Manage each setting in this tab.");
       expect(screen.queryByRole("button", { name: "the Plus tab" })).toBeNull();
     });
 

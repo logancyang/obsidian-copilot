@@ -42,6 +42,16 @@ describe("password-input", () => {
       expect(input.ownerDocument.activeElement).toBe(input);
     });
 
+    it("names its field and marks a rejected value as invalid", () => {
+      const view = render(<PasswordInput label="License key" />);
+      const input = screen.getByLabelText("License key");
+      expect(input.hasAttribute("aria-invalid")).toBe(false);
+
+      view.rerender(<PasswordInput label="License key" invalid />);
+      expect(input.getAttribute("aria-invalid")).toBe("true");
+      expect(input.className).toContain("!tw-border-error");
+    });
+
     it("toggles password visibility unless disabled", () => {
       const view = render(<PasswordInput value="secret" />);
       const input = view.container.querySelector("input") as HTMLInputElement;

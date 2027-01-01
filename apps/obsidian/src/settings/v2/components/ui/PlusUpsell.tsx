@@ -1,45 +1,34 @@
-import { Badge } from "@/components/ui/badge";
-import { Button, TextButton } from "@/components/ui/button";
+import { Button, QuietButton, TextButton } from "@/components/ui/button";
 import { createProductUrl, PRODUCT_URLS } from "@/lib/productLinks";
+import { LicenseCardSurface } from "@/settings/v2/components/ui/LicenseCardSurface";
 import { ExternalLink } from "lucide-react";
-import React, { useState } from "react";
+import React from "react";
 
 export interface PlusUpsellProps {
-  hasInactiveKey: boolean;
-  isCheckingKey: boolean;
   onSeePlans: () => void;
+  onEnterKey: () => void;
   onSeeFeatures?: () => void;
-  keyField: React.ReactNode;
+  keyField?: React.ReactNode;
 }
 
-export function PlusUpsell({
-  hasInactiveKey,
-  isCheckingKey,
-  onSeePlans,
-  onSeeFeatures,
-  keyField,
-}: PlusUpsellProps) {
-  const [isEnteringKey, setIsEnteringKey] = useState(false);
-
+export function PlusUpsell({ onSeePlans, onEnterKey, onSeeFeatures, keyField }: PlusUpsellProps) {
   return (
-    <section className="tw-flex tw-flex-col tw-gap-3 tw-rounded-xl tw-border tw-border-solid tw-border-border tw-p-4 tw-shadow-sm tw-bg-interactive-accent/10">
+    <LicenseCardSurface className="tw-gap-3 tw-p-5">
       <div className="tw-flex tw-items-center tw-justify-between tw-gap-2 tw-text-sm">
         <span className="tw-font-semibold tw-text-accent">Copilot Plus</span>
-        {hasInactiveKey && !isCheckingKey ? (
-          <Badge className="tw-rounded-full tw-bg-error tw-text-error">Inactive</Badge>
-        ) : (
-          <span className="tw-text-muted">Current plan: Free</span>
-        )}
+        <span className="tw-text-muted">Current plan: Free</span>
       </div>
-      <div className="tw-text-lg tw-font-semibold">Give your agent better tools and a team</div>
-      <div className="tw-text-sm tw-text-muted">
+      <div className="tw-text-lg tw-font-semibold tw-leading-normal">
+        Give your agent better tools and a team
+      </div>
+      <div className="tw-text-sm tw-leading-5 tw-text-muted">
         Ask it to research a topic across the web, YouTube and X. Hand bigger jobs to your AI
         teammates, then share the result with{" "}
         <a
           href={createProductUrl(PRODUCT_URLS.OPENARTIFACTS, "license_settings")}
           target="_blank"
           rel="noopener noreferrer"
-          className="tw-text-accent"
+          className="tw-text-accent tw-no-underline hover:tw-underline"
         >
           OpenArtifacts
         </a>
@@ -48,39 +37,33 @@ export function PlusUpsell({
           href={createProductUrl(PRODUCT_URLS.MIYO, "license_settings")}
           target="_blank"
           rel="noopener noreferrer"
-          className="tw-text-accent"
+          className="tw-text-accent tw-no-underline hover:tw-underline"
         >
           Miyo
         </a>
         , our free desktop app, to find notes by meaning.
-      </div>
-      <div className="tw-flex tw-flex-wrap tw-items-center tw-gap-4">
-        <Button onClick={onSeePlans}>
-          Upgrade to Plus <ExternalLink className="tw-size-4" />
-        </Button>
         {onSeeFeatures && (
-          <TextButton className="tw-text-sm tw-no-underline" onClick={onSeeFeatures}>
-            See everything Plus adds
-          </TextButton>
-        )}
-      </div>
-      <div className="tw-flex tw-flex-col tw-gap-2 tw-border-0 tw-border-t tw-border-solid tw-border-border tw-pt-3">
-        {isEnteringKey || hasInactiveKey ? (
-          keyField
-        ) : (
-          <div className="tw-flex tw-flex-wrap tw-items-center tw-gap-1 tw-text-sm tw-text-muted">
-            License keys come with paid plans.
-            <Button
-              variant="ghost2"
-              size="fit"
-              className="tw-text-accent"
-              onClick={() => setIsEnteringKey(true)}
+          <>
+            {" "}
+            Explore how it empowers you{" "}
+            <TextButton
+              className="tw-inline tw-text-sm tw-font-normal tw-leading-5"
+              onClick={onSeeFeatures}
             >
-              Enter a key
-            </Button>
-          </div>
+              on the Plus tab
+            </TextButton>
+            .
+          </>
         )}
       </div>
-    </section>
+      {keyField ?? (
+        <div className="tw-flex tw-flex-wrap tw-items-center tw-gap-x-4 tw-gap-y-1">
+          <Button className="tw-gap-1.5 tw-px-3 tw-text-ui-small" onClick={onSeePlans}>
+            Upgrade to Plus <ExternalLink className="tw-size-[13px]" />
+          </Button>
+          <QuietButton onClick={onEnterKey}>Enter license key</QuietButton>
+        </div>
+      )}
+    </LicenseCardSurface>
   );
 }

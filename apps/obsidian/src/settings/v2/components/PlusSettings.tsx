@@ -1,21 +1,18 @@
-import { createProductUrl, PRODUCT_URLS } from "@/lib/productLinks";
 import { CopilotPlusWelcomeModal } from "@/components/modals/CopilotPlusWelcomeModal";
 import { useApp } from "@/context";
-import { Button } from "@/components/ui/button";
-import { PasswordInput } from "@/components/ui/password-input";
-import { checkIsPaidUser, navigateToPlusPage, useIsPaidUser, useLicenseState } from "@/plusUtils";
+import {
+  checkIsPaidUser,
+  type LicenseStatus,
+  navigateToPlusPage,
+  useLicenseState,
+} from "@/plusUtils";
 import { setSettings, useSettingsValue } from "@/settings/model";
-import { PlusLicenseCard } from "@/settings/v2/components/ui/PlusLicenseCard";
+import { confirmRemoveLicense } from "@/settings/v2/components/confirmRemoveLicense";
+import { InactiveLicenseCard } from "@/settings/v2/components/ui/InactiveLicenseCard";
+import { LicenseKeyField } from "@/settings/v2/components/ui/LicenseKeyField";
 import { PlusUpsell } from "@/settings/v2/components/ui/PlusUpsell";
-import { ExternalLink, Loader2 } from "lucide-react";
-import React, { useState } from "react";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
-
-function getPlusUsageMock(): { currentPct: number; weeklyPct: number } | null {
-  return null;
-}
-
-const LIFETIME_PLAN = "believer";
+import React, { useState } from "react";
 
 interface PlusSettingsProps {
   onSeeFeatures?: () => void;
@@ -24,109 +21,61 @@ interface PlusSettingsProps {
 export function PlusSettings({ onSeeFeatures }: PlusSettingsProps) {
   const app = useApp();
   const settings = useSettingsValue();
-  const [error, setError] = useState<string | null>(null);
+  const { status } = useLicenseState();
+  const [enteringFrom, setEnteringFrom] = useState<LicenseStatus | null>(null);
+  const [licenseKey, setLicenseKey] = useState("");
   const [isChecking, setIsChecking] = useState(false);
-  const isPaidUser = useIsPaidUser();
-  const license = useLicenseState();
-  const [localLicenseKey, setLocalLicenseKey] = useState(settings.plusLicenseKey);
-  const usageData = getPlusUsageMock();
+  const [isRejected, setIsRejected] = useState(false);
 
-  const keyField = (
-    <>
-      <div className="tw-flex tw-items-center tw-gap-2">
-        <PasswordInput
-          className="tw-w-full"
-          placeholder="Enter your license key"
-          value={localLicenseKey}
-          onChange={(value) => {
-            setLocalLicenseKey(value);
-          }}
-        />
-        <Button
-          disabled={isChecking}
-          onClick={safeAsyncHandler(async () => {
-            // The welcome dialog a key opens covers the update dialog; its record is held aside while the key is
-            // checked, so the home can't open that dialog over the welcome as the license turns active, and comes
-            // back when no welcome opens. https://github.com/Brevilabs/obsidian-copilot-private/issues/1195
-            const updateRecord = settings.plusToolsMigration;
-            setSettings({ plusLicenseKey: localLicenseKey, plusToolsMigration: undefined });
-            setIsChecking(true);
-            const result = await checkIsPaidUser(app, { trigger: "manual" });
-            setIsChecking(false);
-            if (!result) {
-              setSettings({ plusToolsMigration: updateRecord });
-              setError("Invalid license key");
-            } else {
-              setError(null);
-              new CopilotPlusWelcomeModal(app, onSeeFeatures).open();
-            }
-          })}
-          className="tw-min-w-10 tw-text-xs md:tw-text-sm"
-        >
-          {isChecking ? <Loader2 className="tw-size-2 tw-animate-spin md:tw-size-4" /> : "Apply"}
-        </Button>
-      </div>
-      {error && <div className="tw-text-error">{error}</div>}
-    </>
+  const apply = async () => {
+    // The welcome dialog a key opens covers the update dialog; its record is held aside while the key is
+    // checked, so the home can't open that dialog over the welcome as the license turns active, and comes
+    // back when no welcome opens. https://github.com/Brevilabs/obsidian-copilot-private/issues/1195
+    const updateRecord = settings.plusToolsMigration;
+    setSettings({ plusLicenseKey: licenseKey, plusToolsMigration: undefined });
+    setIsChecking(true);
+    const isPaid = await checkIsPaidUser(app, { trigger: "manual" });
+    setIsChecking(false);
+    if (!isPaid) {
+      setSettings({ plusToolsMigration: updateRecord });
+      setIsRejected(true);
+      return;
+    }
+    setEnteringFrom(null);
+    setLicenseKey("");
+    new CopilotPlusWelcomeModal(app, onSeeFeatures).open();
+  };
+
+  if (status === "active") return null;
+
+  const keyField = enteringFrom && (
+    <LicenseKeyField
+      value={licenseKey}
+      isChecking={isChecking}
+      isRejected={isRejected}
+      onChange={(value) => {
+        setLicenseKey(value);
+        setIsRejected(false);
+      }}
+      onApply={safeAsyncHandler(apply)}
+    />
   );
 
-  if (license.status !== "active") {
-    return (
-      <PlusUpsell
-        hasInactiveKey={license.status === "inactive"}
-        isCheckingKey={isChecking}
-        onSeePlans={() => navigateToPlusPage("settings")}
-        onSeeFeatures={onSeeFeatures}
-        keyField={keyField}
-      />
-    );
-  }
-
-  return (
-    <PlusLicenseCard
-      planLabel={
-        isChecking
-          ? undefined
-          : license.plan === LIFETIME_PLAN
-            ? "Lifetime"
-            : (license.plan ?? "Active")
-      }
-      keyField={keyField}
+  // Applying a key stores it before it is checked, which already reads as inactive, so the card stays the one the user opened the field on.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1200
+  return (enteringFrom ?? status) === "none" ? (
+    <PlusUpsell
+      onSeePlans={() => navigateToPlusPage("settings")}
+      onEnterKey={() => setEnteringFrom("none")}
       onSeeFeatures={onSeeFeatures}
-    >
-      {isPaidUser && usageData && (
-        <div className="tw-flex tw-items-center tw-justify-between tw-gap-4 tw-border-t tw-border-border tw-pt-4 tw-text-sm">
-          <div className="tw-flex tw-items-center tw-gap-3 tw-text-muted">
-            <span className="tw-flex tw-items-center tw-gap-1.5">
-              <span className="tw-text-accent">●</span>
-              <span>
-                Current 5h <strong className="tw-font-semibold">{usageData.currentPct}%</strong>{" "}
-                used
-              </span>
-            </span>
-            <span className="tw-text-faint">·</span>
-            <span className="tw-flex tw-items-center tw-gap-1.5">
-              <span className="tw-text-accent">●</span>
-              <span>
-                Weekly <strong className="tw-font-semibold">{usageData.weeklyPct}%</strong> used
-              </span>
-            </span>
-          </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="tw-gap-1 tw-text-sm tw-text-accent hover:tw-text-accent-hover"
-            onClick={() => {
-              window.open(
-                createProductUrl(PRODUCT_URLS.COPILOT_DASHBOARD, "usage_footer"),
-                "_blank"
-              );
-            }}
-          >
-            Dashboard <ExternalLink className="tw-size-3.5" />
-          </Button>
-        </div>
-      )}
-    </PlusLicenseCard>
+      keyField={keyField}
+    />
+  ) : (
+    <InactiveLicenseCard
+      onEnterKey={() => setEnteringFrom("inactive")}
+      onRenew={() => navigateToPlusPage("settings")}
+      onRemove={() => confirmRemoveLicense(app)}
+      keyField={keyField}
+    />
   );
 }

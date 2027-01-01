@@ -1,5 +1,3 @@
-import { Button } from "@/components/ui/button";
-import { PasswordInput } from "@/components/ui/password-input";
 import type { Meta, StoryObj } from "@/lib/story";
 import React from "react";
 import {
@@ -8,15 +6,9 @@ import {
   type PlusFeatureId,
   type PlusFeaturesProps,
 } from "./PlusFeatures";
-import { PlusLicenseCard } from "./PlusLicenseCard";
+import { InactiveLicenseCard } from "./InactiveLicenseCard";
+import { LicenseStatusBar } from "./LicenseStatusBar";
 import { PlusUpsell } from "./PlusUpsell";
-
-const keyField = (
-  <div className="tw-flex tw-items-center tw-gap-2">
-    <PasswordInput className="tw-w-full" value="plus-license-key-0000" />
-    <Button>Apply</Button>
-  </div>
-);
 
 const on = (checked = true, disabled = false): PlusFeatureControl => ({
   kind: "switch",
@@ -42,12 +34,18 @@ const LICENSED: Record<PlusFeatureId, PlusFeatureControl> = {
   connectors: button("Open Connectors"),
 };
 
-const upsell = (hasInactiveKey: boolean) => (
-  <PlusUpsell
-    hasInactiveKey={hasInactiveKey}
-    isCheckingKey={false}
-    onSeePlans={() => {}}
-    keyField={keyField}
+const disabled = Object.fromEntries(
+  Object.entries(LICENSED).map(([id, control]) => [id, { ...control, disabled: true }])
+) as Record<PlusFeatureId, PlusFeatureControl>;
+
+const statusBar = (
+  <LicenseStatusBar
+    planLabel="plus"
+    usage={[
+      { id: "five_hour", label: "5h", percent: 12 },
+      { id: "weekly", label: "Weekly", percent: 34 },
+    ]}
+    onRemove={() => {}}
   />
 );
 
@@ -56,7 +54,7 @@ const meta = {
   component: PlusFeatures,
   parameters: { gallery: { host: "settings-tab", layout: "padded" } },
   args: {
-    licenseCard: <PlusLicenseCard planLabel="plus" keyField={keyField} />,
+    licenseCard: statusBar,
     license: "active",
     toolsOnDesktopOnly: false,
     controls: LICENSED,
@@ -71,29 +69,24 @@ export const SomeTurnedOff: StoryObj<PlusFeaturesProps> = {
 };
 
 export const LicenseBeingChecked: StoryObj<PlusFeaturesProps> = {
-  args: {
-    licenseCard: <PlusLicenseCard keyField={keyField} />,
-    controls: {
-      ...LICENSED,
-      premiumWebSearch: on(true, true),
-      youtubeTranscripts: on(false, true),
-      xPosts: on(true, true),
-      openArtifacts: on(true, true),
-      flagChatsWaitingOnYou: on(true, true),
-      aiBoostSearch: on(true, true),
-      premiumModels: button("Configure models", true),
-      copilotTeammates: button("Create a teammate", true),
-      connectors: button("Open Connectors", true),
-    },
-  },
+  args: { controls: { ...disabled, youtubeTranscripts: on(false, true) } },
 };
 
 export const Free: StoryObj<PlusFeaturesProps> = {
-  args: { licenseCard: upsell(false), license: "none" },
+  args: {
+    licenseCard: <PlusUpsell onSeePlans={() => {}} onEnterKey={() => {}} />,
+    license: "none",
+  },
 };
 
 export const Expired: StoryObj<PlusFeaturesProps> = {
-  args: { licenseCard: upsell(true), license: "inactive" },
+  args: {
+    licenseCard: (
+      <InactiveLicenseCard onEnterKey={() => {}} onRenew={() => {}} onRemove={() => {}} />
+    ),
+    license: "inactive",
+    controls: { ...disabled, youtubeTranscripts: on(false, true) },
+  },
 };
 
 export const Mobile: StoryObj<PlusFeaturesProps> = {
