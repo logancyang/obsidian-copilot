@@ -21,8 +21,10 @@ In [Quick Chat](chat-interface.md), including on mobile, choose **Copilot Plus**
 
 ## Turn X post reading on or off
 
-X is on by default. To turn it off for every agent, open **Settings → Copilot → Plus** and turn off **X**.
+X is on by default. To turn it off, open **Settings → Copilot → Plus** and turn off **X**.
 
-## X post privacy
+## What's shared with Copilot
 
-Copilot sends the post's link to Brevilabs to get the post, also with [custom services](self-host.md) on.
+Copilot sends the post's link to Brevilabs to get the post, also with [custom services](self-host.md) on. Your question and your notes aren't part of that request. Brevilabs doesn't keep the link or post after returning the result, or use them to train models.
+
+See [what each Plus feature shares](copilot-plus-and-self-host.md#what-each-plus-feature-shares).

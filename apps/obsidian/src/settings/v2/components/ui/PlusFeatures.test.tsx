@@ -9,6 +9,7 @@ import {
 } from "./PlusFeatures";
 
 const ISSUE_1194 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1194";
+const ISSUE_1200 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1200";
 
 const ON: PlusFeatureControl = {
   kind: "switch",
@@ -199,6 +200,25 @@ describe("PlusFeatures", () => {
         );
         expect(plans.origin + plans.pathname).toBe("https://www.obsidiancopilot.com/pricing");
         expect(plans.searchParams.get("utm_medium")).toBe("plus_settings");
+      }
+    );
+
+    it.each(["active", "inactive", "none"] as const)(
+      `ends with one privacy line for every feature, linked to what each one shares, when the license is %s (${ISSUE_1200})`,
+      (license) => {
+        const { container } = renderFeatures({ license });
+
+        const disclaimer =
+          "Copilot Plus features need to send some of your data to Copilot servers. We don't train on it, and we don't keep it, except for pages you publish. See what each feature shares";
+        expect(container.textContent?.endsWith(disclaimer)).toBe(true);
+        expect(
+          screen.getByRole("link", { name: "See what each feature shares" }).getAttribute("href")
+        ).toBe(
+          "https://docs.obsidiancopilot.com/copilot-plus-and-self-host/#what-each-plus-feature-shares"
+        );
+        for (const { description } of Object.values(PLUS_FEATURES)) {
+          expect(description).not.toMatch(/\bsent\b|Brevilabs/);
+        }
       }
     );
 

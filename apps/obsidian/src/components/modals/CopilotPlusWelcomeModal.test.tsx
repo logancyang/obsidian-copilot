@@ -13,7 +13,8 @@ const EVERY_PLAN_ITEM = [
   "Premium models, with no API keys to set up",
   "Copilot Teammates, an AI team that takes on tasks with you",
   "Connectors, to Notion, Linear, Jira and 30+ more apps",
-  "Premium web search, YouTube, X and OpenArtifacts, to read the web and publish your notes",
+  "Premium web search, YouTube and X, to let agents find more relevant information on the internet",
+  "OpenArtifacts, to publish and share your work with others",
   "AI boost search and AI chat status, to find the right notes and the chats that need you",
 ];
 

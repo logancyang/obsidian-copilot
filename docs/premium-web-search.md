@@ -18,7 +18,7 @@ Ask for what you need and say you want a web search:
 
 ## Turn premium web search on or off
 
-Premium web search is on by default. To turn it off, open **Settings → Copilot → Plus** and turn off **Premium web search**. One switch covers both searching and reading pages, for every agent.
+Premium web search is on by default. To turn it off, open **Settings → Copilot → Plus** and turn off **Premium web search**. One switch covers both searching and reading pages.
 
 With it off, the agent uses its own web tools if it has any.
 
@@ -32,6 +32,13 @@ In [Quick Chat](chat-interface.md), choose **Copilot Plus** in the mode menu and
 - Start your message with "Search the web".
 - Check that your license is active under **Settings → Copilot → Basic**.
 
-## Web search privacy
+## What's shared with Copilot
 
-Copilot sends the search text or page link to Brevilabs to get the result. With [custom services](self-host.md) on, agents can't read a full page, and searches go to your own search provider once you add its key.
+- **When an agent searches:** the search text the agent writes.
+- **When an agent reads a page:** the page's link.
+
+Your notes aren't sent, but an agent can use words from them in a search. Brevilabs passes the request to a search provider, which may process it outside the US. Brevilabs doesn't keep the search, link or page after returning the result, or use them to train models.
+
+With [custom services](self-host.md) on, searches go to your own search provider once you add its key, and agents can't read a full page.
+
+See [what each Plus feature shares](copilot-plus-and-self-host.md#what-each-plus-feature-shares).

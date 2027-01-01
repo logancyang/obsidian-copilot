@@ -1,6 +1,6 @@
 # AI boost search
 
-AI boost search reads your question, scores the notes that match and puts the most relevant ones first in [Copilot search](copilot-search.md). With Plus and [Miyo](miyo-setup.md), it is **on by default**. While it is on, your search and details of the matching files [are sent to Brevilabs](#ai-boost-search-privacy).
+AI boost search reads your question, scores the notes that match and puts the most relevant ones first in [Copilot search](copilot-search.md). With Plus and [Miyo](miyo-setup.md), it is **on by default**. While it is on, your search and details of the matching files [are sent to Brevilabs](#whats-shared-with-copilot).
 
 Take the search "why do customers cancel". Without AI boost, an interview that mentions customers comes first.
 
@@ -39,6 +39,14 @@ Both change the same setting, and it follows a synced vault.
 
 Without Miyo, the **AI boost search** row under **Settings → Copilot → Plus** says **Needs Miyo, which isn't set up.** Click **Set up Miyo**.
 
-## AI boost search privacy
+## What's shared with Copilot
 
-While AI boost is on, Copilot sends your search text, file details and note excerpts from up to 25 matching files to Brevilabs for scoring. Turning it off stops this. See [what gets shared](copilot-search.md#what-gets-shared) for the full list.
+When you pause after typing at least three characters and there are matches, Copilot sends Brevilabs:
+
+- Your search text and the current date and time.
+- For up to 25 matching files: the name, folder, type, size, dates, tags and properties.
+- Up to 1,000 characters from the start of each matching note, and up to 1,000 from the part that matched.
+
+Brevilabs uses TypeSafe AI's Jev to score the matches. Brevilabs doesn't keep this after returning the result, or use it to train models. Turning AI boost off stops this. See [what gets shared](copilot-search.md#what-gets-shared) for the full list.
+
+See [what each Plus feature shares](copilot-plus-and-self-host.md#what-each-plus-feature-shares).
