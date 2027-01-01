@@ -31,3 +31,20 @@ export const DiscoveredModels: StoryObj<ModelChecklistProps> = {
     ],
   },
 };
+
+export const CustomModelInputTypes: StoryObj<ModelChecklistProps> = {
+  args: {
+    availableModels: [
+      {
+        id: "llava:13b",
+        displayName: "llava:13b",
+        modalities: { input: ["text", "image", "pdf"] },
+      },
+      { id: "qwen3:8b", displayName: "qwen3:8b" },
+      { id: "mistral:7b", displayName: "mistral:7b" },
+    ],
+    selected: new Set(["llava:13b", "qwen3:8b"]),
+    attachmentEditableIds: new Set(["llava:13b", "qwen3:8b", "mistral:7b"]),
+    onReadsAttachmentsChange: () => {},
+  },
+};

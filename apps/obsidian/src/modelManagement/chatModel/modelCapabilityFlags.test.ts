@@ -1,6 +1,6 @@
 import { ModelCapability } from "@/constants";
 import type { ModelInfo } from "@/modelManagement/types/catalog";
-import { capabilityListFromModelInfo } from "./modelCapabilityFlags";
+import { capabilityListFromModelInfo, readsImages } from "./modelCapabilityFlags";
 
 describe("modelCapabilityFlags", () => {
   describe("capabilityListFromModelInfo()", () => {
@@ -33,6 +33,18 @@ describe("modelCapabilityFlags", () => {
 
     it("returns an empty list for a plain model", () => {
       expect(capabilityListFromModelInfo({ id: "m", displayName: "M" })).toEqual([]);
+    });
+  });
+
+  describe("readsImages()", () => {
+    it("is true only for a model whose input types include image", () => {
+      expect(
+        readsImages({ id: "m", displayName: "M", modalities: { input: ["text", "image"] } })
+      ).toBe(true);
+      expect(
+        readsImages({ id: "m", displayName: "M", modalities: { input: ["text", "pdf"] } })
+      ).toBe(false);
+      expect(readsImages({ id: "m", displayName: "M" })).toBe(false);
     });
   });
 });
