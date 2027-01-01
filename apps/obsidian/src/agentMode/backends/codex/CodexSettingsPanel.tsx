@@ -7,10 +7,9 @@ export const CodexSettingsPanel: React.FC = () => {
   const settings = useSettingsValue();
   return (
     <EnvOverridesSetting
-      backendDisplayName="Codex"
       value={settings.agentMode?.backends?.codex?.envOverrides}
       onChange={(next) => updateCodexFields({ envOverrides: next })}
-      hintExamples={["CODEX_HOME", "OPENAI_BASE_URL"]}
+      nameExample="CODEX_HOME"
     />
   );
 };

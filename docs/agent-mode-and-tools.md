@@ -150,10 +150,10 @@ These are under **Settings → Copilot → Basic → General**, unless noted:
 | Setting                                        | Default          | What it does                                                                                                                |
 | ---------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | **Open plugin in**                             | **Sidebar view** | Opens Copilot in the sidebar or as an **Editor** tab.                                                                       |
+| **Enable tab management**                      | Off              | Shows a tab for each chat you open. Closing a tab never stops or deletes the chat.                                          |
 | **Send shortcut**                              | **Enter**        | Sends with **Enter** or **Shift + Enter**. If it doesn't work, check **Obsidian Settings → Hotkeys** for a conflict.        |
 | **Auto-attach active note**                    | On               | Attaches the open note to each new chat. See [Context and mentions](context-and-mentions.md#active-note-and-selected-text). |
 | **Note selection toolbar**                     | On               | Shows **Add to chat** when you select text in a note or PDF.                                                                |
-| **Enable tab management** under **Advanced**   | Off              | Shows a tab for each chat you open. Closing a tab never stops or deletes the chat.                                          |
 | Hotkeys, under **Obsidian Settings → Hotkeys** | None             | Give **Open Copilot Chat window**, **Add note selection to chat** or **Find in chat** a key of your own.                    |
 
 You can also get [a sound when an agent finishes](agents.md#get-a-sound-when-an-agent-finishes) and choose [how chats are saved](saved-chats.md#save-chats-as-notes).

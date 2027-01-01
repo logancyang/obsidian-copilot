@@ -16,13 +16,12 @@ const meta = {
         <SettingItem
           type="switch"
           title="Notification"
-          description="Plays a short sound when an agent finishes a turn."
+          description="Play a sound when an agent finishes."
           checked
         />
         <SettingItem
           type="select"
           title="Sound"
-          description="Choose which sound to play."
           value="piano"
           options={[{ label: "Piano key", value: "piano" }]}
         />

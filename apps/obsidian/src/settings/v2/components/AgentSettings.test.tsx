@@ -265,6 +265,14 @@ describe("AgentSettings", () => {
       expect(tabs).toEqual(["OpenCode", "Claude", "Codex", "Quick Chat"]);
     });
 
+    it("lists what applies to every agent after the agent tabs (https://github.com/Brevilabs/obsidian-copilot-private/issues/1200)", () => {
+      renderAgentSettings();
+      const order = screen
+        .getByRole("tablist")
+        .compareDocumentPosition(screen.getByText("All agents"));
+      expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
     it("keeps the default agent picker outside the tab strip", () => {
       renderAgentSettings();
       const tablist = screen.getByRole("tablist");

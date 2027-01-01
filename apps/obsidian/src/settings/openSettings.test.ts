@@ -1,4 +1,5 @@
 import {
+  consumeRequestedCopilotSettingRow,
   consumeRequestedCopilotSettingsTab,
   openCopilotSettings,
   openCorePluginSettings,
@@ -9,6 +10,7 @@ import type { App } from "obsidian";
 describe("openSettings", () => {
   afterEach(() => {
     consumeRequestedCopilotSettingsTab();
+    consumeRequestedCopilotSettingRow();
     jest.restoreAllMocks();
   });
 
@@ -118,5 +120,24 @@ describe("openSettings", () => {
         expect(consumeRequestedCopilotSettingsTab()).toBe("basic");
       }
     );
+  });
+
+  describe("consumeRequestedCopilotSettingRow()", () => {
+    const ownerWindow = { requestAnimationFrame: jest.fn() } as unknown as Window;
+    const app = { setting: { open: jest.fn(), openTabById: jest.fn() } } as unknown as App;
+
+    it("hands over a requested row once (https://github.com/Brevilabs/obsidian-copilot-private/issues/1200)", () => {
+      openCopilotSettings(app, ownerWindow, "basic", "enableTabManagement");
+
+      expect(consumeRequestedCopilotSettingRow()).toBe("enableTabManagement");
+      expect(consumeRequestedCopilotSettingRow()).toBeNull();
+    });
+
+    it("drops a row nobody reached once settings open without one (https://github.com/Brevilabs/obsidian-copilot-private/issues/1200)", () => {
+      openCopilotSettings(app, ownerWindow, "basic", "enableTabManagement");
+      openCopilotSettings(app, ownerWindow, "plus");
+
+      expect(consumeRequestedCopilotSettingRow()).toBeNull();
+    });
   });
 });
