@@ -5,7 +5,6 @@ import React from "react";
 
 interface SearchProviderConfig {
   apiKeyTitle: string;
-  description: string;
   label: string;
   placeholder: string;
   signupUrl: string;
@@ -13,29 +12,25 @@ interface SearchProviderConfig {
 
 const SEARCH_PROVIDER_CONFIGS: Record<SelfHostSearchProvider, SearchProviderConfig> = {
   firecrawl: {
-    apiKeyTitle: "Firecrawl API Key",
-    description: "Web search & fetch via Firecrawl.",
+    apiKeyTitle: "Firecrawl API key",
     label: "Firecrawl",
     placeholder: "fc-…",
     signupUrl: "https://firecrawl.link/logan-yang",
   },
   perplexity: {
-    apiKeyTitle: "Perplexity API Key",
-    description: "Web search via Perplexity Sonar.",
+    apiKeyTitle: "Perplexity API key",
     label: "Perplexity Sonar",
     placeholder: "pplx-…",
     signupUrl: "https://docs.perplexity.ai",
   },
   parallel: {
-    apiKeyTitle: "Parallel API Key",
-    description: "Web search via Parallel.",
+    apiKeyTitle: "Parallel API key",
     label: "Parallel",
     placeholder: "parallel-…",
     signupUrl: "https://platform.parallel.ai/",
   },
   exa: {
-    apiKeyTitle: "Exa API Key",
-    description: "Web search via Exa.",
+    apiKeyTitle: "Exa API key",
     label: "Exa",
     placeholder: "exa-…",
     signupUrl: "https://dashboard.exa.ai/api-keys",
@@ -69,7 +64,6 @@ export const SelfHostWebSearchSettings: React.FC<SelfHostWebSearchSettingsProps>
       <SettingItem
         type="select"
         title="Web search provider"
-        description="Agents search the web through this provider with your API key."
         value={provider}
         onChange={(value) => onProviderChange(value as SelfHostSearchProvider)}
         options={SEARCH_PROVIDER_OPTIONS}
@@ -80,17 +74,14 @@ export const SelfHostWebSearchSettings: React.FC<SelfHostWebSearchSettingsProps>
         type="password"
         title={config.apiKeyTitle}
         description={
-          <span>
-            {config.description}{" "}
-            <a
-              href={config.signupUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="tw-text-accent"
-            >
-              Sign up <ArrowUpRight className="tw-inline tw-size-3 tw-align-text-bottom" />
-            </a>
-          </span>
+          <a
+            href={config.signupUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="tw-text-accent"
+          >
+            Sign up <ArrowUpRight className="tw-inline tw-size-3 tw-align-text-bottom" />
+          </a>
         }
         value={apiKeys[provider]}
         onChange={(value) => onApiKeyChange(provider, value)}

@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useId, useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -86,6 +86,7 @@ type SettingItemProps =
 
 export function SettingItem(props: SettingItemProps) {
   const { title, description, className, disabled } = props;
+  const titleId = useId();
 
   const onChange: ((value: string | number) => void) | undefined =
     "onChange" in props ? props.onChange : undefined;
@@ -145,6 +146,7 @@ export function SettingItem(props: SettingItemProps) {
           <SettingSwitch
             checked={props.checked}
             onCheckedChange={props.onCheckedChange}
+            aria-labelledby={titleId}
             disabled={disabled}
           />
         );
@@ -200,7 +202,7 @@ export function SettingItem(props: SettingItemProps) {
             step={props.step}
             suffix={props.suffix}
             disabled={disabled}
-            className="tw-w-full sm:tw-w-[300px]"
+            className="tw-w-full sm:tw-w-[208px]"
           />
         );
 
@@ -218,7 +220,12 @@ export function SettingItem(props: SettingItemProps) {
       )}
     >
       <div className="tw-w-full tw-space-y-1.5 sm:tw-w-auto sm:tw-max-w-[400px]">
-        <div className="tw-text-sm tw-font-medium tw-leading-4">{title}</div>
+        <div
+          id={titleId}
+          className="tw-flex tw-items-center tw-gap-2 tw-text-sm tw-font-medium tw-leading-4"
+        >
+          {title}
+        </div>
         {description && <div className="tw-text-xs tw-leading-4 tw-text-muted">{description}</div>}
       </div>
       <div className="tw-w-full tw-flex-1 sm:tw-flex sm:tw-justify-end">{renderControl()}</div>

@@ -9,7 +9,6 @@ export interface DebuggingSupportSectionProps {
   onDebugChange: (checked: boolean) => void;
   frameLogEnabled: boolean;
   onFrameLogChange: (checked: boolean) => void;
-  frameLogPath: string;
   onReportIssue: () => void;
   offerFeedbackCards: boolean;
   onOfferFeedbackCardsChange: (checked: boolean) => void;
@@ -22,18 +21,17 @@ export const DebuggingSupportSection: React.FC<DebuggingSupportSectionProps> = (
   onDebugChange,
   frameLogEnabled,
   onFrameLogChange,
-  frameLogPath,
   onReportIssue,
   offerFeedbackCards,
   onOfferFeedbackCardsChange,
   onOpenFrameLog,
   onClearFrameLog,
 }) => (
-  <SettingSection label="Debugging & support">
+  <SettingSection>
     <SettingItem
       type="custom"
       title="Report an issue"
-      description="Walks you through collecting a screenshot and recent logs, packs them into a single zip you can review, uploads it privately, and opens a prefilled GitHub issue with the report ID already in it."
+      description="Review a screenshot and recent logs, upload them privately, then open a GitHub issue."
     >
       <Button variant="default" size="sm" onClick={onReportIssue}>
         Report an issue
@@ -43,7 +41,7 @@ export const DebuggingSupportSection: React.FC<DebuggingSupportSectionProps> = (
     <SettingItem
       type="switch"
       title="Offer feedback reports in Copilot Chat"
-      description="When something goes wrong in Copilot Chat, or a reply fails with an error, Copilot drafts a report for you to review. Nothing is sent unless you press Report."
+      description="Draft a report when something goes wrong. Nothing is sent unless you press Report."
       checked={offerFeedbackCards}
       onCheckedChange={onOfferFeedbackCardsChange}
     />
@@ -51,7 +49,7 @@ export const DebuggingSupportSection: React.FC<DebuggingSupportSectionProps> = (
     <SettingItem
       type="switch"
       title="Debug mode"
-      description="Logs Copilot chat activity to the developer console (View → Toggle Developer Tools), and pre-selects the chat log when you report an issue."
+      description="Log chat activity to the developer console."
       checked={debug}
       onCheckedChange={onDebugChange}
     />
@@ -59,7 +57,7 @@ export const DebuggingSupportSection: React.FC<DebuggingSupportSectionProps> = (
     <SettingItem
       type="custom"
       title="Agent activity log"
-      description={`Records the behind-the-scenes messages between Copilot and the agent so a report always has recent activity to attach. Stored on this device only, outside your vault (${frameLogPath}), and can include your prompts and note contents in plain text.`}
+      description="Messages between Copilot and the agent. Stored on this device only, and can include your prompts and notes in plain text."
     >
       <div className="tw-flex tw-items-center tw-gap-2">
         <SettingSwitch checked={frameLogEnabled} onCheckedChange={onFrameLogChange} />

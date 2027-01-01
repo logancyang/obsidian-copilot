@@ -27,7 +27,7 @@ export function SettingSlider({
   const displayedValue = dragValue ?? initialValue;
 
   return (
-    <div className={cn("tw-flex tw-items-center tw-gap-4", className)}>
+    <div className={cn("tw-flex tw-items-center tw-gap-3", className)}>
       <Slider
         value={[displayedValue]}
         onValueChange={([value]) => setDragValue(value)}
@@ -41,7 +41,7 @@ export function SettingSlider({
         disabled={disabled}
         className="tw-flex-1"
       />
-      <div className="tw-min-w-[60px] tw-text-right tw-text-sm tw-tabular-nums">
+      <div className="tw-min-w-4 tw-text-right tw-text-ui-small tw-tabular-nums tw-text-muted">
         {displayedValue >= 1000
           ? `${displayedValue % 1000 === 0 ? displayedValue / 1000 : (displayedValue / 1000).toFixed(1)}k`
           : displayedValue}

@@ -4,15 +4,12 @@ import {
   type DebuggingSupportSectionProps,
 } from "./DebuggingSupportSection";
 
-const FRAME_LOG_PATH = "/var/folders/t2/obsidian-copilot/acp-frames/3f9a1c/acp-frames.ndjson";
-
 const meta = {
   title: "Settings/Debugging & Support Section",
   component: DebuggingSupportSection,
   args: {
     debug: false,
     frameLogEnabled: true,
-    frameLogPath: FRAME_LOG_PATH,
     onDebugChange: () => {},
     onFrameLogChange: () => {},
     onReportIssue: () => {},
@@ -33,16 +30,4 @@ export const ActivityLogOff: StoryObj<DebuggingSupportSectionProps> = {
 
 export const BothLogsOn: StoryObj<DebuggingSupportSectionProps> = {
   args: { debug: true, frameLogEnabled: true },
-};
-
-export const DesktopOnlyPath: StoryObj<DebuggingSupportSectionProps> = {
-  args: { frameLogPath: "(Agent Mode frame logs are desktop-only)" },
-};
-
-export const LongFrameLogPath: StoryObj<DebuggingSupportSectionProps> = {
-  args: {
-    debug: true,
-    frameLogEnabled: true,
-    frameLogPath: `${FRAME_LOG_PATH.replace(".ndjson", "")}-with-an-unusually-long-vault-name.ndjson`,
-  },
 };

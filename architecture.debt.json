@@ -1,6 +1,6 @@
 {
   "counts": {
-    "imports": 608,
+    "imports": 606,
     "clientAccess": 141
   },
   "imports": {
@@ -821,9 +821,6 @@
     "apps/obsidian/src/miyo/findRelevantNotes.ts": ["@/noteUtils"],
     "apps/obsidian/src/miyo/miyoDocParsers.ts": ["@/tools/FileParserManager"],
     "apps/obsidian/src/miyo/settings/MiyoConnectModal.tsx": ["@/miyo/miyoUtils"],
-    "apps/obsidian/src/miyo/settings/MiyoDocumentProcessingRow.tsx": [
-      "@/settings/v2/components/CapabilityRow"
-    ],
     "apps/obsidian/src/miyo/settings/MiyoSettings.tsx": [
       "@/contexts/PluginContext",
       "@/miyo/MiyoClient",
@@ -835,8 +832,7 @@
       "@/miyo/miyoUtils",
       "@/miyo/useMiyoStatus",
       "@/search/searchUtils",
-      "@/settings/model",
-      "@/settings/v2/components/CapabilityRow"
+      "@/settings/model"
     ],
     "apps/obsidian/src/miyo/settings/MiyoStatusRow.tsx": ["@/miyo/miyoStatusStore"],
     "apps/obsidian/src/miyo/ui/MiyoConnectionPanel.tsx": ["@/miyo/miyoStatusStore"],
