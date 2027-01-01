@@ -1,4 +1,4 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { backendRegistry, getActiveBackendDescriptor } from "@/agentMode/backends/registry";
 import type { BackendId } from "@/agentMode/session/types";
 import type { AgentSessionManager } from "@/agentMode/session/AgentSessionManager";
@@ -15,10 +15,13 @@ import {
   useBackendInstallState,
   useBackendInstallStates,
   useManagedInstallActionState,
+  useManagedUpdate,
   useSessionBackendDescriptor,
 } from "./useBackendDescriptor";
 
 let mockSettings = {} as CopilotSettings;
+
+jest.mock("@/logger", () => ({ logError: jest.fn() }));
 
 /* eslint-disable @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mock name must match */
 jest.mock("@/settings/model", () => ({
@@ -95,6 +98,7 @@ function makeManagedInstallDescriptor() {
   const listeners = new Set<() => void>();
   const backend = {
     id: "opencode",
+    displayName: "OpenCode",
     managedInstall: {
       getState: () => ({ ...state }),
       subscribe: (_app: App, _manifest: PluginManifest, listener: () => void) => {
@@ -238,6 +242,57 @@ describe("useBackendDescriptor", () => {
 
       unmount();
       expect(fake.unsubscribed()).toBe(true);
+    });
+  });
+
+  describe("useManagedUpdate()", () => {
+    const plugin = { app: {}, manifest: { id: "copilot" } } as unknown as CopilotPlugin;
+
+    const notify = jest.fn();
+
+    beforeEach(() => notify.mockClear());
+
+    it("runs the agent's update and says when it starts and finishes (https://github.com/Brevilabs/obsidian-copilot-private/issues/1200)", async () => {
+      const { backend } = makeManagedInstallDescriptor();
+      const run = jest.mocked(backend.managedInstall!.run).mockResolvedValue(undefined);
+      const { result } = renderHook(() => useManagedUpdate(backend, plugin, notify));
+
+      result.current.update?.();
+
+      expect(run).toHaveBeenCalledWith(plugin.app, plugin.manifest);
+      expect(notify).toHaveBeenLastCalledWith("Updating OpenCode…");
+      await waitFor(() => expect(notify).toHaveBeenLastCalledWith("OpenCode updated."));
+    });
+
+    it("says an update failed and points to the log", async () => {
+      const { backend } = makeManagedInstallDescriptor();
+      jest.mocked(backend.managedInstall!.run).mockRejectedValue(new Error("offline"));
+      const { result } = renderHook(() => useManagedUpdate(backend, plugin, notify));
+
+      result.current.update?.();
+
+      await waitFor(() =>
+        expect(notify).toHaveBeenLastCalledWith(
+          "Failed to update OpenCode. Check the Copilot log for details."
+        )
+      );
+    });
+
+    it("does not start a second update while one is running", () => {
+      const fake = makeManagedInstallDescriptor();
+      const { result } = renderHook(() => useManagedUpdate(fake.backend, plugin, notify));
+
+      act(() => fake.emit({ kind: "running", label: "Downloading…" }));
+      result.current.update?.();
+
+      expect(result.current.managedInstall).toEqual({ kind: "running", label: "Downloading…" });
+      expect(fake.backend.managedInstall!.run).not.toHaveBeenCalled();
+    });
+
+    it("offers no update for an agent Copilot cannot install", () => {
+      const { result } = renderHook(() => useManagedUpdate(descriptor("claude"), plugin, notify));
+
+      expect(result.current.update).toBeUndefined();
     });
   });
 

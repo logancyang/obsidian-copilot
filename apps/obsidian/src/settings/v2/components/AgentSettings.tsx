@@ -5,7 +5,7 @@ import {
   backendNeedsSelfHostWarning,
   useBackendInstallState,
   useBackendAuthState,
-  useManagedInstallActionState,
+  useManagedUpdate,
   type BackendDescriptor,
 } from "@/agentMode";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,7 @@ import { logError } from "@/logger";
 import { setSettings, useSettingsValue } from "@/settings/model";
 import { formatBinaryPathForDisplay } from "@/utils/binaryPath";
 import { AlertTriangle, MessageCircle } from "lucide-react";
+import { Notice } from "obsidian";
 import React from "react";
 import { QuickChatPanel } from "./QuickChatPanel";
 import { ConfiguredModelEnableList } from "./ConfiguredModelEnableList";
@@ -36,6 +37,8 @@ import { getScrollableParent } from "@/utils/dom/scrollableParent";
 import { useSettingsSubPage } from "@/settings/v2/SettingsSubPage";
 
 const QUICK_CHAT_TAB_ID = "quickchat";
+
+const showNotice = (message: string) => void new Notice(message);
 
 interface AgentSettingsProps {
   revealModelsOf?: string | null;
@@ -166,8 +169,8 @@ const BackendPanel: React.FC<{
   const manager = plugin.agentSessionManager;
 
   const installState = useBackendInstallState(descriptor);
-  const managedInstall = useManagedInstallActionState(descriptor, plugin);
-  const auth = useBackendAuthState(descriptor);
+  const { managedInstall, update } = useManagedUpdate(descriptor, plugin, showNotice);
+  const auth = useBackendAuthState(descriptor, undefined, { keepSignInOnUnmount: true });
   const resolvedPath = descriptor.getResolvedBinaryPath?.(settings) ?? null;
   const approvedRules = descriptor.approvedRules;
   const subPage = useSettingsSubPage();
@@ -198,10 +201,13 @@ const BackendPanel: React.FC<{
       <SettingSection>
         <AgentBackendHeader
           displayName={descriptor.displayName}
-          Icon={descriptor.Icon}
           installState={installState}
           authStatus={descriptor.auth ? auth.status : undefined}
+          signingIn={auth.signingIn}
+          signInUrl={auth.url}
+          onSignIn={auth.signIn}
           managedInstall={managedInstall}
+          onUpdate={update}
           resolvedPath={resolvedPath ? formatBinaryPathForDisplay(resolvedPath) : null}
           onConfigure={() => descriptor.openInstallUI(plugin.app, plugin.manifest)}
           destination={descriptor.dataDestination?.(settings, getVaultBase(plugin.app))}

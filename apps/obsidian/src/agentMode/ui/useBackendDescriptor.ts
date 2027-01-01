@@ -14,6 +14,7 @@ import type {
   InstallState,
   ManagedInstallActionState,
 } from "@/agentMode/session/types";
+import { logError } from "@/logger";
 import { useSettingsValue } from "@/settings/model";
 import React from "react";
 import type CopilotPlugin from "@/main";
@@ -96,6 +97,27 @@ export function useManagedInstallActionState(
     void signature;
     return action?.getState(plugin.app, plugin.manifest) ?? IDLE_MANAGED_INSTALL_ACTION_STATE;
   }, [action, plugin, signature]);
+}
+
+export function useManagedUpdate(
+  descriptor: BackendDescriptor,
+  plugin: CopilotPlugin,
+  notify: (message: string) => void
+) {
+  const managedInstall = useManagedInstallActionState(descriptor, plugin);
+  const update = React.useCallback(() => {
+    const action = descriptor.managedInstall;
+    if (!action || managedInstall.kind === "running") return;
+    notify(`Updating ${descriptor.displayName}…`);
+    action
+      .run(plugin.app, plugin.manifest)
+      .then(() => notify(`${descriptor.displayName} updated.`))
+      .catch((e) => {
+        logError("[AgentMode] update failed", e);
+        notify(`Failed to update ${descriptor.displayName}. Check the Copilot log for details.`);
+      });
+  }, [descriptor, plugin, notify, managedInstall.kind]);
+  return { managedInstall, update: descriptor.managedInstall && update };
 }
 
 export function useBackendInstallStates() {

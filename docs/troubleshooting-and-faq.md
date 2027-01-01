@@ -24,11 +24,11 @@ Copilot opens **Select your agent** when your default agent is missing, outdated
 - If an agent is still starting, wait for it to finish before you start another. **Configure** stays available while you wait.
 - A chat that is already open keeps its conversation and your unsent draft, with a warning above the chat.
 
-### OpenCode shows “Not set up” or “Error”
+### OpenCode shows “isn't installed” or “setup error”
 
 1. Open **Basic → Agents → OpenCode**.
-2. Open **Configure → Managed by Copilot** and select **Download & install**. If it fails, read the displayed error and retry.
-3. If OpenCode is already installed, open **Configure → My own installation** and select **Auto-detect**. If detection misses it, enter its absolute path and choose **Apply**.
+2. Click **Install OpenCode** or **Configure**. Under **Managed by Copilot**, select **Download & install**. If it fails, read the displayed error and retry.
+3. If OpenCode is already on your computer, choose **My own installation** and select **Auto-detect**. If detection misses it, enter its absolute path and choose **Apply**.
 
 Use **Configure → Managed by Copilot** to reinstall or uninstall it. Setup is complete at **Ready**.
 
@@ -44,8 +44,8 @@ Copilot uses your Claude Code login; there is no API key to paste here.
 
 Copilot connects through `codex-acp`, not the `codex` executable alone. Manual installations require a supported `@agentclientprotocol/codex-acp` adapter. **Configure** reports any required compatibility update; managed downloads use the version pinned by Copilot.
 
-1. Open **Basic → Agents → Codex → Configure**.
-2. Choose **Download & install** under **Managed by Copilot**. If this first installation fails, read the error in Configure, fix the reported problem, then choose **Download & install** again. Failed updates of an already-managed adapter show the same error in Settings and Copilot Chat. Open **Configure** in Settings to retry, or use **Retry** in Copilot Chat.
+1. Open **Basic → Agents → Codex** and click **Install Codex** or **Configure**.
+2. Choose **Download & install** under **Managed by Copilot**. If this first installation fails, read the error in Configure, fix the reported problem, then choose **Download & install** again. Failed updates of an already-managed adapter show the same error in Settings and Copilot Chat. Use **Retry** in either place.
 3. For an adapter you manage yourself, choose **My own installation**, then **Auto-detect** or enter the absolute path to `codex-acp` on macOS/Linux or its `dist\index.js` on Windows. Copilot does not update your own installation.
 4. Click **Sign in with your browser** and finish authentication in your browser. If it does not open, click **Open sign-in page**. Cancel or retry if needed. Managed Codex includes its runtime; Node.js and npm are not required.
 

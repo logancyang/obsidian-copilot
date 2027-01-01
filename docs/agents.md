@@ -18,7 +18,7 @@ On Windows, see [Set up agents on Windows](agent-mode-windows-setup.md) for Powe
 
 ## OpenCode
 
-1. In the **OpenCode** tab, click **Configure**.
+1. In the **OpenCode** tab, click **Install OpenCode**.
 2. Keep **Managed by Copilot** and click **Download & install**.
 3. When it says **Ready**, click **Done** and choose a **Default model**.
 
@@ -36,7 +36,7 @@ To give OpenCode models, do one of these:
 
 Claude uses the Claude Code app and account on your computer. Copilot needs Claude Code 2.1.281 or newer.
 
-1. In the **Claude** tab, click **Configure**.
+1. In the **Claude** tab, click **Install Claude**, or **Configure** if Claude is already set up.
 2. Click **Auto-detect**, or enter the path to `claude` and click **Apply**. If Claude Code is missing, run the install command shown there first.
 3. If you're signed out, click **Sign in with your browser**. If the page doesn't open, click **Open sign-in page**. To use a terminal, follow **Sign in using a terminal instead**.
 
@@ -57,7 +57,7 @@ Claude keeps its memory files outside your vault. Once it has saved some, click 
 
 Codex uses your Codex or ChatGPT account.
 
-1. In the **Codex** tab, click **Configure**.
+1. In the **Codex** tab, click **Install Codex**.
 2. Under **Managed by Copilot**, click **Download & install**. You don't need Node.js or npm.
 3. Click **Sign in with your browser** and finish there. If the page doesn't open, click **Open sign-in page**.
 4. Back in the **Codex** tab, choose a **Default model**.
@@ -88,7 +88,7 @@ Under **Environment variables** in an agent's tab, click **Add variable** to pas
 
 Copilot updates OpenCode and Codex for you when it manages them. The download starts when Copilot loads, and that agent's chat opens when it's ready. Other agents keep working.
 
-If an agent shows **Update required**, click **Update** in Copilot Chat or open **Configure**. If an update fails, click **Retry**. Copilot also tries again after 24 hours. You update your own installation and Claude Code yourself.
+If an agent needs an update, click **Update** in its tab or in Copilot Chat. If an update fails, click **Retry**. Copilot also tries again after 24 hours. You update your own installation and Claude Code yourself.
 
 **Uninstall** in **Configure** removes the copy Copilot downloaded. It keeps your own installation, your login and your API keys.
 
