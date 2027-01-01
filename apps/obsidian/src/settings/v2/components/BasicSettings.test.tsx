@@ -2,6 +2,7 @@ import { DEFAULT_SETTINGS } from "@/constants";
 import { settingsAtom, settingsStore } from "@/settings/model";
 import { openCopilotSettings } from "@/settings/openSettings";
 import { BasicSettings } from "@/settings/v2/components/BasicSettings";
+import { playNotificationSound } from "@/utils/notificationSound";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Notice, type App } from "obsidian";
 import React from "react";
@@ -21,6 +22,8 @@ jest.mock("@/settings/v2/components/AgentSettings", () => ({
 jest.mock("@/settings/v2/components/QuickChatPanel", () => ({
   QuickChatPanel: () => <div>Quick Chat panel</div>,
 }));
+
+jest.mock("@/utils/notificationSound", () => ({ playNotificationSound: jest.fn() }));
 
 const isDesktopRuntime = jest.fn<boolean, []>().mockReturnValue(true);
 jest.mock("@/utils/desktopRuntime", () => ({ isDesktopRuntime: () => isDesktopRuntime() }));
@@ -150,6 +153,45 @@ describe("BasicSettings", () => {
       expect(screen.getByText("Quick Chat")).not.toBeNull();
       expect(screen.getByText("Quick Chat panel")).not.toBeNull();
       expect(screen.getByText("General")).not.toBeNull();
+      expect(screen.queryByText("Notification")).toBeNull();
+    });
+
+    it("lists the General settings with the choices first, then the switches, then saving and instructions (https://github.com/Brevilabs/obsidian-copilot-private/issues/1200)", async () => {
+      render(<BasicSettings />);
+      await screen.findByRole("textbox", { name: "Custom instructions" });
+      const titles = [
+        "Open plugin in",
+        "Send shortcut",
+        "Enable tab management",
+        "Auto-attach active note",
+        "Note selection toolbar",
+        "Notification",
+        "Sound",
+        "Autosave chats as Markdown",
+        "Chat note name template",
+        "Copilot folder location",
+        "Custom instructions",
+      ];
+      const shown = Array.from(document.querySelectorAll("div"), (el) => el.textContent ?? "");
+      expect([...new Set(shown.filter((text) => titles.includes(text)))]).toEqual(titles);
+    });
+
+    it("mutes the chime when Notification is turned off, and hides the sound choice", () => {
+      render(<BasicSettings />);
+
+      fireEvent.click(rowOf("Notification").getByRole("switch"));
+
+      expect(settingsStore.get(settingsAtom).agentMode.notificationSound).toBe(false);
+      expect(screen.queryByText("Sound")).toBeNull();
+    });
+
+    it("plays a sound as soon as one is picked, and remembers the pick", () => {
+      render(<BasicSettings />);
+
+      fireEvent.change(rowOf("Sound").getByRole("combobox"), { target: { value: "doorbell" } });
+
+      expect(settingsStore.get(settingsAtom).agentMode.notificationSoundId).toBe("doorbell");
+      expect(playNotificationSound).toHaveBeenCalledWith("doorbell");
     });
 
     it("saves a chat note name template that has the date, time and topic", () => {

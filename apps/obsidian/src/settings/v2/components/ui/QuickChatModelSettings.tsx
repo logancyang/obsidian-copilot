@@ -20,6 +20,7 @@ export const QuickChatModelSettings: React.FC<QuickChatModelSettingsProps> = ({
   children,
 }) => (
   <>
+    <div className="tw-py-2.5">{children}</div>
     <SettingItem
       type="select"
       title="Default model"
@@ -36,6 +37,5 @@ export const QuickChatModelSettings: React.FC<QuickChatModelSettingsProps> = ({
       placeholder="Model"
       controlClassName="sm:tw-w-[220px]"
     />
-    <div className="tw-py-4">{children}</div>
   </>
 );

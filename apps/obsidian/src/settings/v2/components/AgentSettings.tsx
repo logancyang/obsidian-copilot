@@ -10,11 +10,6 @@ import {
 } from "@/agentMode";
 import { Button } from "@/components/ui/button";
 import { SettingItem } from "@/components/ui/setting-item";
-import { playNotificationSound } from "@/utils/notificationSound";
-import {
-  NOTIFICATION_SOUND_OPTIONS,
-  isNotificationSoundId,
-} from "@/utils/notificationSoundCatalog";
 import { SettingSection } from "@/components/ui/setting-section";
 import {
   SettingTabStrip,
@@ -30,7 +25,6 @@ import { Notice } from "obsidian";
 import React from "react";
 import { QuickChatPanel } from "./QuickChatPanel";
 import { ConfiguredModelEnableList } from "./ConfiguredModelEnableList";
-import { AgentNotificationSoundSettings } from "./ui/AgentNotificationSoundSettings";
 import { ApprovedRulesPage } from "./ui/ApprovedRulesPage";
 import { getVaultBase } from "@/utils/vaultPath";
 import { getScrollableParent } from "@/utils/dom/scrollableParent";
@@ -99,63 +93,47 @@ export const AgentSettings: React.FC<AgentSettingsProps> = ({
     : orderedDescriptors[0].id;
 
   return (
-    <section className="tw-space-y-5">
-      <SettingSection label="Agents">
-        <div ref={tabStripRef} className="tw-py-2.5">
-          <SettingTabStrip
-            tabs={tabs}
-            selectedId={selectedTabId}
-            onSelect={handleSelectTab}
-            variant="inline"
-          />
-        </div>
+    <SettingSection label="Agents">
+      <SettingItem
+        type="select"
+        title="Default agent"
+        value={activeBackendValue}
+        onChange={(value) =>
+          setSettings((cur) => ({ agentMode: { ...cur.agentMode, activeBackend: value } }))
+        }
+        options={orderedDescriptors.map((d) => ({ label: d.displayName, value: d.id }))}
+        controlClassName="sm:tw-w-[220px]"
+      />
+      <div
+        ref={tabStripRef}
+        className="tw-mt-1.5 tw-border-0 tw-border-t tw-border-solid tw-border-border tw-pb-2.5 tw-pt-4"
+      >
+        <SettingTabStrip
+          tabs={tabs}
+          selectedId={selectedTabId}
+          onSelect={handleSelectTab}
+          variant="inline"
+        />
+      </div>
 
-        {orderedDescriptors.map((descriptor) => (
-          <TabContent
-            key={descriptor.id}
-            id={descriptor.id}
-            isSelected={selectedTabId === descriptor.id}
-            variant="inline"
-          >
-            <BackendPanel descriptor={descriptor} plugin={plugin} />
-          </TabContent>
-        ))}
+      {orderedDescriptors.map((descriptor) => (
         <TabContent
-          id={QUICK_CHAT_TAB_ID}
-          isSelected={selectedTabId === QUICK_CHAT_TAB_ID}
+          key={descriptor.id}
+          id={descriptor.id}
+          isSelected={selectedTabId === descriptor.id}
           variant="inline"
         >
-          <QuickChatPanel />
+          <BackendPanel descriptor={descriptor} plugin={plugin} />
         </TabContent>
-      </SettingSection>
-
-      <SettingSection label="All agents">
-        <SettingItem
-          type="select"
-          title="Default agent"
-          value={activeBackendValue}
-          onChange={(value) =>
-            setSettings((cur) => ({ agentMode: { ...cur.agentMode, activeBackend: value } }))
-          }
-          options={orderedDescriptors.map((d) => ({ label: d.displayName, value: d.id }))}
-        />
-        <AgentNotificationSoundSettings
-          enabled={settings.agentMode.notificationSound}
-          onEnabledChange={(enabled) =>
-            setSettings((cur) => ({ agentMode: { ...cur.agentMode, notificationSound: enabled } }))
-          }
-          onSoundChange={(value) => {
-            if (!isNotificationSoundId(value)) return;
-            setSettings((cur) => ({
-              agentMode: { ...cur.agentMode, notificationSoundId: value },
-            }));
-            playNotificationSound(value);
-          }}
-          soundId={settings.agentMode.notificationSoundId}
-          soundOptions={NOTIFICATION_SOUND_OPTIONS}
-        />
-      </SettingSection>
-    </section>
+      ))}
+      <TabContent
+        id={QUICK_CHAT_TAB_ID}
+        isSelected={selectedTabId === QUICK_CHAT_TAB_ID}
+        variant="inline"
+      >
+        <QuickChatPanel />
+      </TabContent>
+    </SettingSection>
   );
 };
 
@@ -211,14 +189,14 @@ const BackendPanel: React.FC<{
         destination={descriptor.dataDestination?.(settings, getVaultBase(plugin.app))}
       />
 
-      {installState.kind === "ready" && manager && (
-        <AgentDefaultModelSetting descriptor={descriptor} manager={manager} />
-      )}
-
       {installState.kind === "ready" && (
-        <div className="tw-py-4">
+        <div className="tw-py-2.5">
           <ConfiguredModelEnableList descriptor={descriptor} />
         </div>
+      )}
+
+      {installState.kind === "ready" && manager && (
+        <AgentDefaultModelSetting descriptor={descriptor} manager={manager} />
       )}
 
       {Panel && <Panel app={plugin.app} />}

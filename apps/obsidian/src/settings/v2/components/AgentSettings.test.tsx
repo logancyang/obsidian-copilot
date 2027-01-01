@@ -3,24 +3,16 @@ const mockAuthStatuses: Record<string, BackendAuthStatus | null> = {};
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import React from "react";
 import { setSettings } from "@/settings/model";
-import { playNotificationSound } from "@/utils/notificationSound";
 import { TabProvider } from "@/contexts/TabContext";
 import { SettingsSubPageHost } from "@/settings/v2/SettingsSubPage";
 import { AgentSettings } from "./AgentSettings";
 
 jest.mock("@/logger", () => ({ logInfo: jest.fn(), logWarn: jest.fn(), logError: jest.fn() }));
 
-jest.mock("@/utils/notificationSound", () => {
-  const actual = jest.requireActual<object>("@/utils/notificationSound");
-  return { ...actual, playNotificationSound: jest.fn() };
-});
-
 let mockSettings: {
   agentMode: {
     activeBackend: string;
     backends: Record<string, unknown>;
-    notificationSound: boolean;
-    notificationSoundId: string;
   };
   enableSelfHostMode: boolean;
 };
@@ -163,13 +155,10 @@ describe("AgentSettings", () => {
         agentMode: {
           activeBackend: "opencode",
           backends: {},
-          notificationSound: true,
-          notificationSoundId: "piano",
         },
         enableSelfHostMode: false,
       };
       (setSettings as jest.Mock).mockClear();
-      (playNotificationSound as jest.Mock).mockClear();
       installStates.opencode = { kind: "ready", source: "managed" };
       installStates.claude = { kind: "ready", source: "custom" };
       installStates.codex = { kind: "ready", source: "custom" };
@@ -265,55 +254,21 @@ describe("AgentSettings", () => {
       expect(tabs).toEqual(["OpenCode", "Claude", "Codex", "Quick Chat"]);
     });
 
-    it("lists what applies to every agent after the agent tabs (https://github.com/Brevilabs/obsidian-copilot-private/issues/1200)", () => {
+    it("asks for the default agent before the agent tabs (https://github.com/Brevilabs/obsidian-copilot-private/issues/1200)", () => {
       renderAgentSettings();
       const order = screen
-        .getByRole("tablist")
-        .compareDocumentPosition(screen.getByText("All agents"));
+        .getByText("Default agent")
+        .compareDocumentPosition(screen.getByRole("tablist"));
       expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
-    it("keeps the default agent picker outside the tab strip", () => {
-      renderAgentSettings();
-      const tablist = screen.getByRole("tablist");
-      expect(within(tablist).queryByText("Default agent")).toBeNull();
-      expect(screen.getByText("Default agent")).not.toBeNull();
-    });
-
-    it("mutes the chime when the notification sound switch is turned off", () => {
-      renderAgentSettings();
-      const toggle = screen.getByRole("switch");
-      expect(toggle.getAttribute("aria-checked")).toBe("true");
-
-      fireEvent.click(toggle);
-
-      const applyUpdate = (setSettings as jest.Mock).mock.calls[0][0] as (
-        current: typeof mockSettings
-      ) => { agentMode: typeof mockSettings.agentMode };
-      expect(applyUpdate(mockSettings)).toEqual({
-        agentMode: { ...mockSettings.agentMode, notificationSound: false },
-      });
-    });
-
-    it("plays a sound as soon as one is picked, and remembers the pick", () => {
-      renderAgentSettings();
-
-      fireEvent.change(screen.getByDisplayValue("Piano key"), { target: { value: "doorbell" } });
-
-      const applyUpdate = (setSettings as jest.Mock).mock.calls[0][0] as (
-        current: typeof mockSettings
-      ) => { agentMode: typeof mockSettings.agentMode };
-      expect(applyUpdate(mockSettings).agentMode.notificationSoundId).toBe("doorbell");
-      expect(playNotificationSound).toHaveBeenCalledWith("doorbell");
-    });
-
-    it("shows the first backend's content by default and the default-model picker above the model list", () => {
+    it("shows the first backend's models by default, then the default-model picker (https://github.com/Brevilabs/obsidian-copilot-private/issues/1200)", () => {
       renderAgentSettings();
       const picker = screen.getByTestId("default-model-opencode");
       const list = screen.getByTestId("model-list-opencode");
       expect(picker).not.toBeNull();
       expect(list).not.toBeNull();
-      expect(picker.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(list.compareDocumentPosition(picker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(screen.queryByTestId("default-model-codex")).toBeNull();
     });
 

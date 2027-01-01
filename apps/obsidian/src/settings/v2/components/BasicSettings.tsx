@@ -15,16 +15,27 @@ import {
   copilotRootContainsNotes,
   findCopilotRootFileConflict,
 } from "@/settings/copilotRootChange";
-import { updateSetting, useSettingsValue, validateCopilotFolder } from "@/settings/model";
+import {
+  setSettings,
+  updateSetting,
+  useSettingsValue,
+  validateCopilotFolder,
+} from "@/settings/model";
 import { consumeRequestedCopilotSettingRow } from "@/settings/openSettings";
 import { QuickChatPanel } from "@/settings/v2/components/QuickChatPanel";
 import { DesktopOnlySettingsPanel } from "@/settings/v2/components/DesktopOnlySettingsPanel";
 import { CopilotFolderChangeNotice } from "@/settings/v2/components/CopilotFolderChangeNotice";
+import { AgentNotificationSoundSettings } from "@/settings/v2/components/ui/AgentNotificationSoundSettings";
 import { NoteSelectionToolbarSetting } from "@/settings/v2/components/NoteSelectionToolbarSetting";
 import { PlusSettings } from "@/settings/v2/components/PlusSettings";
 import { VaultInstructionsSetting } from "@/settings/v2/components/VaultInstructionsSetting";
 import { formatDateTime } from "@/utils";
 import { isDesktopRuntime } from "@/utils/desktopRuntime";
+import { playNotificationSound } from "@/utils/notificationSound";
+import {
+  NOTIFICATION_SOUND_OPTIONS,
+  isNotificationSoundId,
+} from "@/utils/notificationSoundCatalog";
 import { revealFolderInExplorer } from "@/utils/revealFolderInExplorer";
 import { Folder } from "lucide-react";
 import { Notice } from "obsidian";
@@ -227,16 +238,6 @@ export const BasicSettings: React.FC<BasicSettingsProps> = ({
           ]}
         />
 
-        <div ref={tabManagementRow}>
-          <SettingItem
-            type="switch"
-            title="Enable tab management"
-            description="Show a tab for each open chat."
-            checked={settings.enableTabManagement}
-            onCheckedChange={(checked) => updateSetting("enableTabManagement", checked)}
-          />
-        </div>
-
         <SettingItem
           type="select"
           title="Send shortcut"
@@ -247,6 +248,16 @@ export const BasicSettings: React.FC<BasicSettingsProps> = ({
             { label: "Shift + Enter", value: SEND_SHORTCUT.SHIFT_ENTER },
           ]}
         />
+
+        <div ref={tabManagementRow}>
+          <SettingItem
+            type="switch"
+            title="Enable tab management"
+            description="Show a tab for each open chat."
+            checked={settings.enableTabManagement}
+            onCheckedChange={(checked) => updateSetting("enableTabManagement", checked)}
+          />
+        </div>
 
         <SettingItem
           type="switch"
@@ -260,6 +271,26 @@ export const BasicSettings: React.FC<BasicSettingsProps> = ({
           checked={settings.noteSelectionToolbar}
           onCheckedChange={(checked) => updateSetting("noteSelectionToolbar", checked)}
         />
+
+        {isDesktopRuntime() && (
+          <AgentNotificationSoundSettings
+            enabled={settings.agentMode.notificationSound}
+            onEnabledChange={(enabled) =>
+              setSettings((cur) => ({
+                agentMode: { ...cur.agentMode, notificationSound: enabled },
+              }))
+            }
+            onSoundChange={(value) => {
+              if (!isNotificationSoundId(value)) return;
+              setSettings((cur) => ({
+                agentMode: { ...cur.agentMode, notificationSoundId: value },
+              }));
+              playNotificationSound(value);
+            }}
+            soundId={settings.agentMode.notificationSoundId}
+            soundOptions={NOTIFICATION_SOUND_OPTIONS}
+          />
+        )}
 
         <SettingItem
           type="switch"
