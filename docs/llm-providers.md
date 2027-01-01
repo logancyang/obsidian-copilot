@@ -94,6 +94,9 @@ Use **Search providers** to find a provider or model in a long list.
 
 ### Local and custom endpoints
 
+For step-by-step setup, see the guides for [Ollama](ollama.md) and
+[LM Studio](lm-studio.md).
+
 Inside **BYOK → Add a provider**, choose **Ollama** or **LM Studio** from the
 **Self-host** group to use their local OpenAI-compatible servers. This does not
 require a Self-Host license. Their API key is optional, and Copilot fills in the
