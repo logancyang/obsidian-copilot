@@ -97,6 +97,15 @@ From a custom connector's **⋯** menu:
 
 If you already added a service or a custom connector's server as an MCP server directly in Claude Code, Codex, or OpenCode, that agent sees it twice: once from its own setup and once from Copilot. Remove one of them so the agent has a single set of its tools.
 
+## What's shared with Copilot
+
+Nothing you read or write through a connector passes through Brevilabs on its way to the service. Copilot talks to Notion, Linear and the others straight from your computer, and your logins stay in this device's keychain.
+
+- **Results go to your model.** What a service returns becomes part of the chat. If the chat uses a [premium model](premium-models.md#whats-shared-with-copilot), that includes Brevilabs.
+- **Logos** load from Brevilabs' image server. Those requests carry nothing about your notes or accounts.
+
+See [what each Plus feature shares](copilot-plus-and-self-host.md#what-each-plus-feature-shares).
+
 ## Service names and logos
 
 Service names and logos belong to their owners and appear only to show which service a connector connects to. Copilot isn't created by, affiliated with, or endorsed by these services. Vercel, the Vercel design, Next.js and related marks, designs and logos are trademarks or registered trademarks of Vercel, Inc. or its affiliates in the US and other countries.

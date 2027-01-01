@@ -66,19 +66,42 @@ The label in the model picker tells you which service handles the conversation. 
 
 A Claude or ChatGPT subscription is not an API key. Use the Claude or Codex agent setup for those subscriptions. Use BYOK only when you have API access or an OpenAI-compatible endpoint.
 
+## What each Plus feature shares
+
+Plus features need to send some of your data to Brevilabs, the company behind Copilot. Each one sends only what it needs, and only when it runs.
+
+| Feature                                                               | What it sends to Brevilabs                                                                      |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| [Premium models](premium-models.md#whats-shared-with-copilot)         | Your messages, the notes and files you attach or the agent reads, and tool results              |
+| [Copilot Teammates](copilot-teammates.md#whats-shared-with-copilot)   | Nothing extra. With a premium model, the chat is shared like any other                          |
+| [Connectors](connectors.md#whats-shared-with-copilot)                 | Nothing on its way to the service. With a premium model, results are shared as part of the chat |
+| [Premium web search](premium-web-search.md#whats-shared-with-copilot) | The search text or page link                                                                    |
+| [YouTube](youtube.md#whats-shared-with-copilot)                       | The video link                                                                                  |
+| [X](x-posts.md#whats-shared-with-copilot)                             | The post link                                                                                   |
+| [OpenArtifacts](openartifacts.md#whats-shared-with-copilot)           | The page you publish, the people you invite and replies to comments                             |
+| [AI chat status](ai-chat-status.md#whats-shared-with-copilot)         | The last 1,500 characters of each agent reply                                                   |
+| [AI boost search](ai-boost.md#whats-shared-with-copilot)              | Your search text, and details and excerpts of up to 25 matching files                           |
+
+Requests also carry your license key. Most include your Copilot version and a random ID made for your vault.
+
+**What Brevilabs keeps:** the pages you publish with OpenArtifacts, until you delete them, and usage records: which feature or model you used, how much, and whether it worked. The content of every other request is gone once the result comes back. Providers that run a feature may keep limited security logs.
+
+**Training:** your notes, messages and results are never used to train models.
+
+To stop a feature from sending anything, turn it off under **Settings → Copilot → Plus**. The [privacy policy](https://www.obsidiancopilot.com/en/privacy) has the full terms.
+
 ## Understand service data routes
 
 The selected model is only one possible route. A feature may call another service for the part of the task you asked it to perform:
 
-- [Premium web search](premium-web-search.md), [YouTube](youtube.md) and [X](x-posts.md) send the search text or link they need to Brevilabs. With [custom services](self-host.md), web search and YouTube use your own provider keys instead, and agents can't read full web pages.
-- With [AI chat status](ai-chat-status.md) on (Plus), Copilot sends the last 1,500 characters of each agent reply to Brevilabs to check whether it waits on you.
-- In [Copilot search](copilot-search.md), desktop searches for chats, actions, teammates and projects run on your device. With Miyo connected, **All** and **Notes** use your configured Miyo server. With [AI boost search](ai-boost.md) on (the default with Plus), Copilot also sends search text, metadata and excerpts from up to 25 files to Brevilabs for scoring with TypeSafe AI’s Jev. [Learn what gets shared](copilot-search.md#what-gets-shared).
+- Plus features send Brevilabs what they need to work. See [what each Plus feature shares](#what-each-plus-feature-shares).
+- In [Copilot search](copilot-search.md), searches for chats, actions, teammates and projects run on your device. With Miyo connected, **All** and **Notes** use your configured Miyo server.
 - In **Copilot Chat**, **Miyo document processing** gives agents Copilot's Miyo parse tool, which asks the connected Miyo service to parse PDF and EPUB files. A configured remote Miyo server parses vault files there and can't reach files outside the vault. If Miyo cannot parse a file, the agent reads it with its own tools.
 - In **Quick Chat**, **Miyo document processing** uses the connected Miyo service to read PDFs. A configured remote Miyo server processes the document there rather than on this computer. Without Miyo document processing, Quick Chat does not send PDFs anywhere and tells you to use Miyo or Copilot Chat.
 - Saved **project context** is not converted. The agent receives the path of each file, such as a PDF or Office document, and reads it itself. It fetches a saved web page or YouTube link only when a question needs it, through its own tools or Copilot's Plus tools.
 - An agent can read a local note and include relevant text in the prompt sent to the selected model. Opening Copilot Chat alone does not upload the whole vault.
 
-For a workflow that does not send task content to Brevilabs, use direct Markdown context, local tools or local Miyo, and a local model. Under **Settings → Copilot → Plus**, turn off **Premium web search**, **YouTube**, **X** and **AI chat status**.
+For a workflow that does not send task content to Brevilabs, use direct Markdown context, local tools or local Miyo, and a local model. Under **Settings → Copilot → Plus**, turn off **Premium web search**, **YouTube**, **X**, **AI chat status** and **AI boost search**.
 
 The [privacy policy](https://www.obsidiancopilot.com/en/privacy) describes how Copilot's hosted requests are processed. Your model provider and Miyo server have their own boundaries and terms.
 

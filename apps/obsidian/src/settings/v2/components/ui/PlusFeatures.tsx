@@ -42,46 +42,43 @@ export interface PlusFeature {
 export const PLUS_FEATURES: Readonly<Record<PlusFeatureId, PlusFeature>> = Object.freeze({
   premiumWebSearch: {
     title: "Premium web search",
-    description: "Search the web and read pages, with sources.",
+    description: "Search the web and read pages that the default agent search can't find.",
     guide: "premium-web-search",
     icon: Globe,
   },
   youtubeTranscripts: {
     title: "YouTube",
-    description: "Read a video's transcript to summarize or quote it.",
+    description: "Summarize and quote videos from transcripts that agents can't get on their own.",
     guide: "youtube",
     icon: SquarePlay,
   },
   xPosts: {
     title: "X",
-    description: "Read posts and threads from links you share.",
+    description: "Read posts and threads that agents can't open on their own. Just share the link.",
     guide: "x-posts",
     icon: AtSign,
   },
   openArtifacts: {
     title: "OpenArtifacts",
-    description:
-      "Publish a note as a web page and share the link, from a chat or the Publish command.",
+    description: "Publish a note as a web page to share with others.",
     guide: "openartifacts",
     icon: Share,
   },
   flagChatsWaitingOnYou: {
     title: "AI chat status",
-    description:
-      "Copilot reads how each reply ends and keeps chats waiting on your answer with the ones that need you. The end of each reply is sent to Brevilabs to check.",
+    description: "Reads how each chat ends and marks the ones that need your attention.",
     guide: "ai-chat-status",
     icon: Flag,
   },
   aiBoostSearch: {
     title: "AI boost search",
-    description:
-      "Put the most relevant notes first in Copilot search. Your search, file details and note excerpts are sent to Brevilabs to score.",
+    description: "Puts the most relevant notes first in Copilot search.",
     guide: "ai-boost",
     icon: Sparkle,
   },
   premiumModels: {
     title: "Premium models",
-    description: "Copilot Plus Flash and more, with no API keys to set up.",
+    description: "Copilot Plus Flash and more, no API keys needed.",
     guide: "premium-models",
     icon: Cpu,
   },
@@ -138,6 +135,8 @@ export interface PlusFeaturesProps {
 }
 
 const PLANS_URL = createProductUrl(PRODUCT_URLS.COPILOT_PRICING, "plus_settings");
+const SHARED_DATA_URL =
+  "https://docs.obsidiancopilot.com/copilot-plus-and-self-host/#what-each-plus-feature-shares";
 
 interface PlusFeatureRowProps {
   id: PlusFeatureId;
@@ -274,6 +273,18 @@ export function PlusFeatures({
           </a>
         </div>
       )}
+      <p className="tw-m-0 tw-text-xs tw-text-muted">
+        Copilot Plus features need to send some of your data to Copilot servers. We don&apos;t train
+        on it, and we don&apos;t keep it, except for pages you publish.{" "}
+        <a
+          href={SHARED_DATA_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="tw-text-accent tw-no-underline hover:tw-underline"
+        >
+          See what each feature shares
+        </a>
+      </p>
     </div>
   );
 }

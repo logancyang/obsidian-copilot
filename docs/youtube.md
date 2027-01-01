@@ -21,8 +21,12 @@ In [Quick Chat](chat-interface.md), including on mobile, choose **Copilot Plus**
 
 ## Turn YouTube reading on or off
 
-YouTube is on by default. To turn it off for every agent, open **Settings → Copilot → Plus** and turn off **YouTube**.
+YouTube is on by default. To turn it off, open **Settings → Copilot → Plus** and turn off **YouTube**.
 
-## YouTube privacy
+## What's shared with Copilot
 
-Copilot sends the video link to Brevilabs to get the transcript. With [custom services](self-host.md) and a Supadata key, it gets the transcript through your own Supadata account instead.
+Copilot sends the video's link to Brevilabs to get the transcript. Your question and your notes aren't part of that request. Brevilabs passes the link to a transcript provider, which may process it outside the US. Brevilabs doesn't keep the link or transcript after returning the result, or use them to train models.
+
+With [custom services](self-host.md) and a Supadata key, Copilot gets the transcript through your own Supadata account instead.
+
+See [what each Plus feature shares](copilot-plus-and-self-host.md#what-each-plus-feature-shares).

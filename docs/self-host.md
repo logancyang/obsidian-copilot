@@ -37,7 +37,7 @@ Click **Open BYOK** and add [Ollama, LM Studio or another compatible server](llm
 
 ## Keep a task on your computer
 
-Use a local model, Miyo running on your computer, and notes instead of web pages. Under **Settings → Copilot → Plus**, turn off **Premium web search**, **YouTube**, **X** and **AI chat status**.
+Use a local model, Miyo running on your computer, and notes instead of web pages. Under **Settings → Copilot → Plus**, turn off **Premium web search**, **YouTube**, **X**, **AI chat status** and **AI boost search**.
 
 ## Related
 

@@ -22,9 +22,10 @@ const PLAN_ITEMS: readonly PlanItem[] = Object.freeze([
   { name: "Copilot Teammates", detail: ", an AI team that takes on tasks with you" },
   { name: "Connectors", detail: ", to Notion, Linear, Jira and 30+ more apps" },
   {
-    name: "Premium web search, YouTube, X and OpenArtifacts",
-    detail: ", to read the web and publish your notes",
+    name: "Premium web search, YouTube and X",
+    detail: ", to let agents find more relevant information on the internet",
   },
+  { name: "OpenArtifacts", detail: ", to publish and share your work with others" },
   {
     name: "AI boost search and AI chat status",
     detail: ", to find the right notes and the chats that need you",
