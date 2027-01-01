@@ -27,9 +27,17 @@ export interface CustomAgentProfile {
   model: ModelSelection | null;
 }
 
+export interface ConnectorOff {
+  service: string;
+  account?: string;
+}
+
+const NO_CONNECTORS_OFF: readonly ConnectorOff[] = Object.freeze([]);
+
 export interface InstructionsFile extends CustomAgentProfile {
   instruction: string;
   pinnedAt: number | null;
+  connectorsOff: readonly ConnectorOff[];
 }
 
 export function deriveAgentSlug(name: string): string {
@@ -97,6 +105,7 @@ export function parseInstructionsFile(content: string): InstructionsFile {
     title: readString(properties.title),
     model: parseModel(properties.model),
     pinnedAt: parsePinnedAt(properties.pinnedAt),
+    connectorsOff: parseConnectorsOff(properties.connectorsOff),
     instruction: content.slice(info.contentStart),
   };
 }
@@ -129,6 +138,39 @@ function parseModel(value: unknown): ModelSelection | null {
   } catch {
     return null;
   }
+}
+
+// The new list is built from the property as written, so two switches flipped in a row both land.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/954
+export function connectorsOffProperty(
+  written: unknown,
+  service: string,
+  on: boolean
+): string | null {
+  const others = parseConnectorsOff(written).filter(
+    (entry) => entry.service !== service || entry.account !== undefined
+  );
+  const next = on ? others : [...others, { service }];
+  return next.length > 0 ? JSON.stringify(next) : null;
+}
+
+// A hand edit can break the list; the teammate then keeps every connector instead of failing to load.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/954
+function parseConnectorsOff(value: unknown): readonly ConnectorOff[] {
+  let entries: unknown;
+  try {
+    entries = JSON.parse(readString(value));
+  } catch {
+    return NO_CONNECTORS_OFF;
+  }
+  if (!Array.isArray(entries)) return NO_CONNECTORS_OFF;
+  const off = entries.flatMap((entry: unknown): ConnectorOff[] => {
+    if (!entry || typeof entry !== "object") return [];
+    const { service, account } = entry as Record<string, unknown>;
+    if (typeof service !== "string" || !service) return [];
+    return [typeof account === "string" && account ? { service, account } : { service }];
+  });
+  return off.length > 0 ? Object.freeze(off) : NO_CONNECTORS_OFF;
 }
 
 export type FaceImage = { kind: "preset"; bytes: ArrayBuffer } | { kind: "upload"; image: Blob };
