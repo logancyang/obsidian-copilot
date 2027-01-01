@@ -115,6 +115,10 @@ export function isEntitlementVerificationPending(): boolean {
   return entitlementToken !== "" && verified.token !== entitlementToken;
 }
 
+export function useIsEntitlementVerificationPending(): boolean {
+  return React.useSyncExternalStore(subscribeToEntitlementChange, isEntitlementVerificationPending);
+}
+
 export function useIsPaidUser(): boolean | undefined {
   return useSettingsValue().isPaidUser;
 }
@@ -271,13 +275,19 @@ export function markPaidPendingEntitlement(): void {
   });
 }
 
+const CLEARED_ENTITLEMENT = Object.freeze({
+  isPaidUser: false,
+  isPlusUser: false,
+  entitlementToken: "",
+  entitlementExpiresAt: 0,
+});
+
 function clearEntitlement(): void {
-  setSettings({
-    isPaidUser: false,
-    isPlusUser: false,
-    entitlementToken: "",
-    entitlementExpiresAt: 0,
-  });
+  setSettings(CLEARED_ENTITLEMENT);
+}
+
+export function removeLicense(): void {
+  setSettings({ ...CLEARED_ENTITLEMENT, plusLicenseKey: "" });
 }
 
 export function turnOffPaid(app?: App): void {

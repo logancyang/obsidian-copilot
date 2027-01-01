@@ -45,7 +45,7 @@ export const MiyoConnectionControl: React.FC<MiyoConnectionControlProps> = ({
   <div className="tw-flex tw-w-full tw-flex-wrap tw-items-center tw-justify-end tw-gap-2">
     <Button
       variant="secondary"
-      size="sm"
+      size="md"
       className="tw-shadow-none"
       onClick={onRetry}
       disabled={checking}
@@ -54,7 +54,7 @@ export const MiyoConnectionControl: React.FC<MiyoConnectionControlProps> = ({
     </Button>
     <Button
       variant="secondary"
-      size="sm"
+      size="md"
       className="tw-shadow-none"
       onClick={onDisconnect}
       disabled={checking}

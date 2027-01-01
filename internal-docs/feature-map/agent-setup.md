@@ -5,7 +5,7 @@ Choosing and installing an agent, signing in, and its defaults: the `Select your
 ## Sub-features
 
 - setup-select: when the default agent cannot start and no chat is open, the chat shows `Select your agent`: each agent with a line on what it runs, a `Recommended` or status badge such as `Installed`, `Update required`, or `Sign in required`, then `Start chat` or `Configure`.
-- setup-status: each agent's tab in Settings shows its status, such as `Ready`, the path it runs from, which service it sends requests to, and `Configure`.
+- setup-status: each agent's tab in Settings starts with its status. A working agent shows `Ready`, the path it runs from, which service it sends requests to, and `Configure`. An agent that can't run says why and offers the fix: `Install <agent>`, `Sign in`, `Update` with its progress, or `Retry`. `Configure` stays beside `Sign in`, `Update`, and `Retry`.
 - setup-configure: `Configure <agent>` sets up the installation. OpenCode and Codex offer `Managed by Copilot` (`Download & install`, `Update`, `Reinstall & use managed`, `Uninstall`) or `My own installation` (`Auto-detect`, `Apply`); Claude offers `Auto-detect` and the `Install Claude Code` command.
 - setup-sign-in: under Authentication, `Sign in with your browser` or `Sign in using a terminal instead`; once signed in, `Signed in as <account>` and `Sign out`.
 - setup-default-agent: Settings `Default agent` picks the agent for the first chat and for `New Copilot Chat` in the command palette; `New chat` inside a chat keeps that chat's agent; picking another agent's model in a chat, or `Start chat` in `Select your agent`, also changes it.
@@ -17,7 +17,7 @@ Choosing and installing an agent, signing in, and its defaults: the `Select your
 
 ## How to get to it
 
-- Settings → Copilot → Basic → Agents: `Default agent` and `Notification`, then a tab per agent (OpenCode, Claude, Codex) with its status, `Configure`, defaults, models, and options. Claude's, OpenCode's, and Codex's tabs also offer `Edit approved rules`.
+- Settings → Copilot → Basic: under `Agents`, `Default agent`, then a tab per agent (OpenCode, Claude, Codex) with its status, `Configure` or the fix it needs, defaults, models, and options. Claude's, OpenCode's, and Codex's tabs also offer `Edit approved rules`. `Notification` is under `General`.
 - Copilot Chat shows `Select your agent` when the default agent cannot start and no chat is open.
 - `Install <agent>`, `Configure <agent>`, `Update`, and `Sign in` on a [status card](status-and-error-cards.md).
 
@@ -26,6 +26,9 @@ Choosing and installing an agent, signing in, and its defaults: the `Select your
 - Select: set `Default agent` to an agent that is not set up and open Copilot Chat with no active conversation. The chat shows `Select your agent` with OpenCode (`Recommended`), Claude (`Installed`), and Codex. With the agent that is not set up picked, it reads "<agent> isn't set up on this machine yet." and offers `Configure`.
 - Start: pick Claude and choose `Start chat`. A new chat opens on Claude, and `Default agent` in Settings reads Claude.
 - Status: open Settings → Claude. It shows `Ready`, the path to `claude`, an icon whose tooltip names where requests go, "Anthropic", and `Configure`.
+- Status, not installed: open the tab of an agent that is not set up. It reads "<agent> isn't installed" with one button, `Install <agent>`, which opens the same dialog as `Configure`.
+- Status, signed out: sign out of Claude in `Configure Claude` and choose `Done`. The Claude tab reads "Claude not signed in" with `Configure` and `Sign in`. `Sign in` opens the sign-in page in your browser, and the tab offers `Open sign-in page` until you finish.
+- Status, update: with an OpenCode or Codex version Copilot no longer supports, the tab reads "<agent> update required" with the version you have and the one Copilot needs. `Update` shows the download's progress and ends at `Ready`; if it fails, the tab shows why and offers `Retry`. Claude offers `Configure` instead of `Update`, since Copilot cannot update Claude Code.
 - Configure, managed agent: in `Select your agent`, pick Codex and choose `Configure`. `Configure Codex` shows its status, `Managed by Copilot` with Platform, Version, Location, and its install action. `My own installation` shows `Auto-detect` and `Apply`. `Done` closes it.
 - Configure, Claude: in Settings → Claude, choose `Configure`. `Configure Claude` shows `Auto-detect`, `Install Claude Code` with its npm command, and Authentication.
 - Sign in: in `Configure Claude`, Authentication reads `Signed in` and "Signed in as <account> (<plan>)." with `Sign out`. Signed out, it offers `Sign in with your browser` and `Sign in using a terminal instead`.

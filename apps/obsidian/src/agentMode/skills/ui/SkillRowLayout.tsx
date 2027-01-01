@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils";
+import { SETTING_LIST_ROW_CLASS } from "@/components/ui/setting-section";
 import React from "react";
 
 export interface SkillRowLayoutProps {
@@ -7,7 +7,6 @@ export interface SkillRowLayoutProps {
   annotations?: React.ReactNode;
   controls: React.ReactNode;
   actions: React.ReactNode;
-  menuOpen?: boolean;
 }
 
 export function SkillRowLayout({
@@ -16,24 +15,14 @@ export function SkillRowLayout({
   annotations,
   controls,
   actions,
-  menuOpen,
 }: SkillRowLayoutProps) {
   return (
-    <div
-      data-menu-open={menuOpen ? "true" : undefined}
-      className={cn(
-        "tw-flex tw-flex-wrap tw-items-center tw-gap-x-4 tw-gap-y-2",
-        "tw-rounded-md tw-border tw-border-solid tw-border-border tw-bg-primary",
-        "tw-px-3.5 tw-py-2.5",
-        "tw-transition-colors hover:tw-border-border-hover hover:tw-bg-primary-alt",
-        "data-[menu-open=true]:tw-bg-primary-alt data-[menu-open=true]:tw-border-normal/100"
-      )}
-    >
+    <div className={SETTING_LIST_ROW_CLASS}>
       <div className="tw-min-w-0 tw-max-w-full tw-flex-1 tw-basis-48 tw-@container/skill-title">
         <div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
           <span
             title={name}
-            className="tw-max-w-full tw-truncate tw-text-ui-small tw-font-semibold tw-text-normal"
+            className="tw-max-w-full tw-truncate tw-text-sm tw-font-medium tw-leading-4 tw-text-normal"
           >
             {name}
           </span>
@@ -42,14 +31,16 @@ export function SkillRowLayout({
         {description.length > 0 && (
           <div
             title={description}
-            className="tw-mt-0.5 tw-max-w-[540px] tw-truncate tw-text-ui-smaller tw-text-muted"
+            className="tw-mt-1 tw-truncate tw-text-xs tw-leading-4 tw-text-muted"
           >
             {description}
           </div>
         )}
       </div>
-      {controls}
-      {actions}
+      <div className="tw-flex tw-shrink-0 tw-items-center tw-gap-3">
+        {controls}
+        {actions}
+      </div>
     </div>
   );
 }

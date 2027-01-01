@@ -109,7 +109,13 @@ function replyState(
   entry: AgentSessionIndexEntry
 ): Pick<
   ChatHistoryItem,
-  "unread" | "lastReplyAt" | "lastMessageAt" | "lastMessage" | "reply" | "changedFiles"
+  | "unread"
+  | "lastReplyAt"
+  | "lastMessageAt"
+  | "lastMessage"
+  | "reply"
+  | "changedFiles"
+  | "attention"
 > {
   return {
     unread: entry.unread,
@@ -118,5 +124,6 @@ function replyState(
     lastMessage: entry.lastMessage,
     reply: entry.reply,
     changedFiles: entry.changedFiles,
+    attention: entry.attention,
   };
 }

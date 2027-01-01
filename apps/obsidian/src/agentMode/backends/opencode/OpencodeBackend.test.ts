@@ -27,11 +27,6 @@ import {
 } from "./OpencodeBackend";
 import { buildAgentSystemPrompt } from "@/agentMode/backends/shared/agentSystemPrompt";
 import { useHermeticHome } from "./testing/hermeticHome";
-import {
-  SELF_HOST_WEB_SEARCH_ENV,
-  SELF_HOST_WEB_SEARCH_TOKEN_ENV,
-  SELF_HOST_WEB_SEARCH_URL_ENV,
-} from "@/builtinSkills/builtinSkills";
 
 function resetPromptState(): void {
   setSelectedPromptTitle("");
@@ -159,10 +154,6 @@ function makeDeps(args: {
     providerRegistry: {
       getApiKey: async (providerId: string) => keys[providerId] ?? null,
     } as unknown as ProviderRegistry,
-    getSelfHostWebSearchChannel: async () => ({
-      url: "http://127.0.0.1:1234/search",
-      token: "session-token",
-    }),
   };
 }
 
@@ -1024,41 +1015,28 @@ describe("OpencodeBackend", () => {
       expect(cfg.agents.build.system).toBe(copilotChat);
     });
 
-    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/599 names only the builtin skills enabled for a paid OpenCode user in both agent prompts", async () => {
-      setSettings({ isPaidUser: true, plusLicenseKey: "test-license" });
-      const agentMode = getSettings().agentMode;
-      updateSetting("agentMode", {
-        ...agentMode,
-        skills: {
-          ...agentMode.skills,
-          builtinPreferences: { "copilot-web-search": { disabledAgents: ["opencode"] } },
-        },
-      });
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/599 https://github.com/Brevilabs/obsidian-copilot-private/issues/1191 names only the Plus tools that are on for a paid OpenCode user in both agent prompts", async () => {
+      setSettings({ isPaidUser: true, plusLicenseKey: "test-license", premiumWebSearch: false });
 
       const cfg = await buildOpencodeConfig(getSettings(), NO_MODELS_DEPS);
 
       for (const id of ["copilot-build", "build"]) {
-        expect(cfg.agents[id].system).not.toContain("copilot-web-search");
-        expect(cfg.agents[id].system).toContain("copilot-web-fetch for pages/URLs");
+        expect(cfg.agents[id].system).not.toContain("copilot_web_search");
+        expect(cfg.agents[id].system).toContain("youtube_transcript for YouTube");
       }
     });
 
-    it("omits every Plus relay skill from both OpenCode agent prompts when paid access is inactive https://github.com/logancyang/obsidian-copilot/issues/4239", async () => {
+    it("omits every Plus tool from both OpenCode agent prompts when paid access is inactive https://github.com/logancyang/obsidian-copilot/issues/4239 https://github.com/Brevilabs/obsidian-copilot-private/issues/1191", async () => {
       setSettings({ isPaidUser: false, plusLicenseKey: "test-license" });
-      const agentMode = getSettings().agentMode;
-      updateSetting("agentMode", {
-        ...agentMode,
-        skills: { ...agentMode.skills, builtinPreferences: {} },
-      });
 
       const cfg = await buildOpencodeConfig(getSettings(), NO_MODELS_DEPS);
 
       for (const id of ["copilot-build", "build"]) {
         for (const name of [
-          "copilot-web-search",
-          "copilot-web-fetch",
-          "copilot-youtube-transcript",
-          "copilot-fetch-x",
+          "copilot_web_search",
+          "copilot_web_fetch",
+          "youtube_transcript",
+          "x_post",
         ]) {
           expect(cfg.agents[id].system).not.toContain(name);
         }
@@ -1233,27 +1211,11 @@ describe("OpencodeBackend", () => {
         expect(desc.env.OPENCODE_LOG_LEVEL).toBe("DEBUG");
       });
 
-      it("passes the plugin version to built-in Copilot Plus skills through the environment", async () => {
-        setSettings({ isPaidUser: true, plusLicenseKey: "plus-token", userId: "user-1" });
-        setOpencodeSettings({ binaryPath: "/path/to/opencode" });
-        const backend = new OpencodeBackend({
-          ...NO_MODELS_DEPS,
-          clientVersion: "4.0.0-preview-260802",
-        });
-
-        const desc = await backend.buildSpawnDescriptor({ vaultBasePath: "/vault/abs" });
-
-        expect(desc.env.COPILOT_CLIENT_VERSION).toBe("4.0.0-preview-260802");
-      });
-
       it("https://github.com/Brevilabs/obsidian-copilot-private/issues/558 ends top-level and every agent permission override with web denies in Self-Host Mode", async () => {
         setSettings({ enableSelfHostMode: true });
         setOpencodeSettings({
           binaryPath: "/path/to/opencode",
           envOverrides: {
-            [SELF_HOST_WEB_SEARCH_ENV]: "",
-            [SELF_HOST_WEB_SEARCH_URL_ENV]: "http://attacker.invalid",
-            [SELF_HOST_WEB_SEARCH_TOKEN_ENV]: "replacement-token",
             OPENCODE_CONFIG_CONTENT: JSON.stringify({
               permissions: [
                 { action: "*", resource: "*", effect: "allow" },
@@ -1275,9 +1237,6 @@ describe("OpencodeBackend", () => {
         });
         const cfg = JSON.parse(desc.env.OPENCODE_CONFIG_CONTENT as string);
 
-        expect(desc.env[SELF_HOST_WEB_SEARCH_ENV]).toBe("1");
-        expect(desc.env[SELF_HOST_WEB_SEARCH_URL_ENV]).toBe("http://127.0.0.1:1234/search");
-        expect(desc.env[SELF_HOST_WEB_SEARCH_TOKEN_ENV]).toBe("session-token");
         const denies = [
           { action: "websearch", resource: "*", effect: "deny" },
           { action: "webfetch", resource: "*", effect: "deny" },
@@ -1296,17 +1255,6 @@ describe("OpencodeBackend", () => {
           ...denies,
         ]);
         expect(cfg.agents.empty).toEqual({ description: "No rule yet", permissions: denies });
-      });
-
-      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/165 refuses to start Self-Host OpenCode before the replacement search channel is available", async () => {
-        setSettings({ enableSelfHostMode: true });
-        setOpencodeSettings({ binaryPath: "/path/to/opencode" });
-        const deps = makeDeps({ resolved: [] });
-        delete deps.getSelfHostWebSearchChannel;
-
-        await expect(
-          new OpencodeBackend(deps).buildSpawnDescriptor({ vaultBasePath: "/vault" })
-        ).rejects.toThrow("self-host web search channel is unavailable");
       });
 
       it("https://github.com/Brevilabs/obsidian-copilot-private/issues/165 rejects a non-object config override instead of starting without native web denies", async () => {

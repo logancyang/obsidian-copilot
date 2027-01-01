@@ -1,7 +1,7 @@
-import { Badge } from "@/components/ui/badge";
 import type { CapabilityStatus } from "@/miyo/miyoStatusStore";
 import { Input } from "@/components/ui/input";
 import { SettingSection } from "@/components/ui/setting-section";
+import { StatusPill } from "@/components/ui/status-pill";
 import { cn } from "@/lib/utils";
 import React from "react";
 
@@ -38,12 +38,15 @@ export function MiyoConnectionPanel({
   const connected = enabled && (status === "available" || status === "stale");
   const statusLabel = checking ? "Checking…" : connected ? "Connected" : "Offline";
   return (
-    <SettingSection label={<span id={`${groupId}-label`}>Connection</span>}>
-      <div className="tw-space-y-3 tw-py-4">
+    <SettingSection>
+      <div className="tw-flex tw-flex-col tw-items-start tw-gap-3 tw-py-2.5">
+        <span id={`${groupId}-label`} className="tw-sr-only">
+          Connection
+        </span>
         <div
           role="radiogroup"
           aria-labelledby={`${groupId}-label`}
-          className="tw-flex tw-flex-wrap tw-gap-3"
+          className="tw-flex tw-w-full tw-flex-wrap tw-gap-3"
         >
           {(["local", "remote"] as const).map((value) => {
             const unavailable = value === "local" && !localSupported;
@@ -51,15 +54,15 @@ export function MiyoConnectionPanel({
               <label
                 key={value}
                 className={cn(
-                  "tw-min-w-0 tw-flex-1 tw-basis-48 tw-space-y-1 tw-rounded-lg tw-border tw-border-solid tw-p-3 focus-within:tw-ring-2 focus-within:tw-ring-ring",
+                  "tw-min-w-0 tw-flex-1 tw-basis-48 tw-rounded-lg tw-border tw-border-solid tw-p-3 focus-within:tw-ring-2 focus-within:tw-ring-ring",
                   unavailable ? "tw-cursor-not-allowed tw-opacity-45" : "tw-cursor-pointer",
                   mode === value
                     ? "tw-border-interactive-accent tw-bg-interactive-accent/10"
-                    : "tw-border-border tw-bg-secondary"
+                    : "tw-border-border"
                 )}
                 aria-disabled={unavailable}
               >
-                <div className="tw-flex tw-flex-wrap tw-items-center tw-gap-1.5">
+                <div className="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
                   <span className="tw-inline-flex tw-items-center tw-gap-2">
                     <input
                       type="radio"
@@ -75,28 +78,24 @@ export function MiyoConnectionPanel({
                     </span>
                   </span>
                   {activeMode === value && !unavailable && (
-                    <Badge
-                      role="status"
-                      variant={connected && !checking ? "success" : "secondary"}
-                      className="tw-px-1 tw-text-xs"
-                    >
-                      {statusLabel}
-                    </Badge>
+                    <span role="status" className="tw-inline-flex">
+                      <StatusPill tone={connected && !checking ? "success" : "neutral"}>
+                        {statusLabel}
+                      </StatusPill>
+                    </span>
                   )}
                 </div>
-                <span className="tw-block tw-text-xs tw-text-muted">
-                  {value === "remote"
-                    ? "Connect using a server address."
-                    : unavailable
-                      ? "Needs Miyo running on this device. Use Remote server instead."
-                      : "Connect to Miyo running locally."}
-                </span>
+                {unavailable && (
+                  <span className="tw-mt-1 tw-block tw-text-xs tw-text-muted">
+                    Needs Miyo running on this device. Use Remote server instead.
+                  </span>
+                )}
               </label>
             );
           })}
         </div>
         {mode === "remote" ? (
-          <div className="tw-space-y-2">
+          <div className="tw-w-full tw-space-y-2">
             <label htmlFor={`${groupId}-address`} className="tw-block tw-text-xs tw-font-medium">
               Server address
             </label>
@@ -108,14 +107,14 @@ export function MiyoConnectionPanel({
               aria-invalid={Boolean(error)}
             />
           </div>
-        ) : (
+        ) : connected && activeMode === "local" ? null : (
           <div className="tw-text-xs tw-text-muted">
             Open Miyo on this computer, then connect. Don&apos;t have it yet?{" "}
             <a
               href={downloadUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="tw-text-accent"
+              className="tw-text-accent tw-no-underline hover:tw-underline"
             >
               Download
             </a>

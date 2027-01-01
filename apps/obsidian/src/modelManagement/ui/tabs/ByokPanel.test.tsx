@@ -106,6 +106,13 @@ describe("ByokPanel", () => {
     mockEnsureLoaded.mockResolvedValue(undefined);
   });
   describe("ByokPanel()", () => {
+    it("starts with the page heading and what the tab is for (https://github.com/Brevilabs/obsidian-copilot-private/issues/1200)", () => {
+      render(<ByokPanel />);
+
+      expect(screen.getByRole("heading", { level: 2, name: /^Bring your own key/ })).toBeTruthy();
+      expect(screen.getByText("Use your own provider accounts and local models.")).toBeTruthy();
+    });
+
     it("renders configured providers and their models after the catalog loads", async () => {
       render(<ByokPanel />);
       const providerCard = await screen.findByText("Anthropic");
@@ -121,7 +128,7 @@ describe("ByokPanel", () => {
       fireEvent.click(screen.getByRole("button", { name: /Add a provider/i }));
       expect(mockAddProviderOpen).toHaveBeenCalled();
     });
-    it("checks each provider independently and clears progress only after every result (https://github.com/logancyang/obsidian-copilot/issues/3147)", async () => {
+    it("shows each result as it arrives and one spinner beside the title until the last one (https://github.com/logancyang/obsidian-copilot/issues/3147)", async () => {
       let resolveFirst!: (result: { ok: boolean; checkedAt: number }) => void;
       let resolveSecond!: (result: { ok: boolean; code: string; checkedAt: number }) => void;
       mockVerify.mockImplementation((id: string) =>
@@ -137,13 +144,11 @@ describe("ByokPanel", () => {
       await screen.findByText("Anthropic");
       expect(mockListByOrigin).toHaveBeenCalledWith("byok");
       expect(mockVerify.mock.calls).toEqual([["p1"], ["p2"]]);
-      expect(screen.getAllByText("Checking…")).toHaveLength(2);
-      expect(screen.getByRole("status")).toBeTruthy();
+      expect(screen.getByRole("status").textContent).toBe("Checking providers");
       await act(async () => {
         resolveFirst({ ok: true, checkedAt: 0 });
       });
       expect(screen.getByText("Verified")).toBeTruthy();
-      expect(screen.getByText("Checking…")).toBeTruthy();
       expect(screen.getByRole("status")).toBeTruthy();
       await act(async () => {
         resolveSecond({ ok: false, code: "invalid_api_key", checkedAt: 0 });

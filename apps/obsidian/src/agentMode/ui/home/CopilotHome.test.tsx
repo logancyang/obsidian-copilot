@@ -101,7 +101,7 @@ const mockOpenArchivedProjects = jest.fn(
 const ISSUE_1137 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1137";
 const ISSUE_1183 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1183";
 let mockProfileAgent: { slug: string } | null = null;
-let mockShowChatTabsOnboarding: ReturnType<CopilotHomeFeatures["useChatTabsOnboarding"]> = null;
+let mockShowOneTimeDialog: ReturnType<CopilotHomeFeatures["useOneTimeDialog"]> = null;
 const ISSUE_1164 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1164";
 const CustomAgentsContext = React.createContext<AgentChatViewProps["customAgents"]>(undefined);
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1132";
@@ -135,7 +135,7 @@ const FEATURES: CopilotHomeFeatures = {
       : { project: undefined, folderPath: undefined },
   useProjectNames: () => ({ "fall-launch": "Fall launch", archived: "Old trip" }),
   useTabManagement: () => useSettingsValue().enableTabManagement,
-  useChatTabsOnboarding: () => mockShowChatTabsOnboarding,
+  useOneTimeDialog: () => mockShowOneTimeDialog,
 };
 const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
 const HISTORY: {
@@ -412,7 +412,7 @@ describe("CopilotHome", () => {
     mockWaiting = NO_IDS;
     jest.useFakeTimers({ now: NOW });
     mockProfileAgent = null;
-    mockShowChatTabsOnboarding = null;
+    mockShowOneTimeDialog = null;
   });
 
   afterEach(() => {
@@ -807,12 +807,12 @@ describe("CopilotHome", () => {
       expect(screen.queryByRole("button", { name: "Filter chats" })).toBeNull();
 
       fireEvent.click(backButton());
-      expect(screen.getByText("What can I do for you?")).toBeTruthy();
+      expect(screen.getByText("What's next for Fall launch?")).toBeTruthy();
       expect(document.activeElement).toBe(archiveRow());
 
       fireEvent.click(archiveRow());
       fireEvent.keyDown(screen.getByRole("button", { name: /Kickoff agenda/ }), { key: "Escape" });
-      expect(screen.getByText("What can I do for you?")).toBeTruthy();
+      expect(screen.getByText("What's next for Fall launch?")).toBeTruthy();
       expect(document.activeElement).toBe(archiveRow());
     });
 
@@ -1904,14 +1904,14 @@ describe("CopilotHome", () => {
         listedChat({ id: "chats/old.md", title: "Old trip notes", archivedAt: 1 }),
       ];
       const show = jest.fn();
-      mockShowChatTabsOnboarding = show;
+      mockShowOneTimeDialog = show;
       const { rerender } = renderHome(true);
       expect(show).not.toHaveBeenCalled();
 
       rerender(false);
       expect(show).toHaveBeenCalledTimes(1);
 
-      mockShowChatTabsOnboarding = null;
+      mockShowOneTimeDialog = null;
       rerender(false);
       openAllChats();
       expect(show).toHaveBeenCalledTimes(1);

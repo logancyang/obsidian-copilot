@@ -161,7 +161,7 @@ import { MiyoRequestError } from "@/miyo/MiyoClient";
 import { MiyoSettings } from "./MiyoSettings";
 import { refreshMiyoStatus } from "@/miyo/miyoStatusStore";
 
-const toggle = () => screen.getByLabelText("Enable Miyo semantic search for agents");
+const toggle = () => screen.getByLabelText("Semantic search for agents");
 
 function disconnectedMiyo() {
   mockMiyoBackend = "unavailable";
@@ -213,6 +213,15 @@ describe("MiyoSettings", () => {
   });
 
   describe("MiyoSettings()", () => {
+    it("starts with the page heading and what the tab is for (https://github.com/Brevilabs/obsidian-copilot-private/issues/1200)", () => {
+      render(<MiyoSettings />);
+
+      expect(screen.getByRole("heading", { level: 2, name: "Miyo" })).toBeTruthy();
+      expect(
+        screen.getByText("The companion app that lets Copilot find notes by meaning.")
+      ).toBeTruthy();
+    });
+
     it("shows an Offline badge on the saved option while disconnected and omits the intro and Tailscale hint — https://github.com/Brevilabs/obsidian-copilot-private/issues/466", async () => {
       currentSettings = {
         ...currentSettings,
@@ -238,7 +247,7 @@ describe("MiyoSettings", () => {
       render(<MiyoSettings />);
       await act(async () => {});
       const documentSwitch = screen.getByRole("switch", {
-        name: "Enable Miyo document processing",
+        name: "Miyo document processing",
       });
       expect(documentSwitch.getAttribute("aria-checked")).toBe("true");
 
@@ -251,10 +260,10 @@ describe("MiyoSettings", () => {
       currentSettings.enableMiyoDocumentProcessing = false;
       render(<MiyoSettings />);
       await act(async () => {});
-      expect(screen.getByText("Miyo parses PDF and EPUB files on your computer.")).toBeTruthy();
+      expect(screen.getByText("Read PDF and EPUB files on your computer.")).toBeTruthy();
       expect(
         screen
-          .getByRole("switch", { name: "Enable Miyo document processing" })
+          .getByRole("switch", { name: "Miyo document processing" })
           .getAttribute("aria-checked")
       ).toBe("false");
     });
@@ -346,7 +355,7 @@ describe("MiyoSettings", () => {
       expect(updateSetting).toHaveBeenCalledWith("miyoExtraSearchFolders", ["Research", "ChatGPT"]);
     });
 
-    it("shows no folder list and fetches none while the scope is Unrestricted — https://github.com/logancyang/obsidian-copilot/issues/3508", async () => {
+    it("shows no folder list and fetches none while the scope is Everything in Miyo — https://github.com/logancyang/obsidian-copilot/issues/3508", async () => {
       currentSettings = {
         ...currentSettings,
         enableMiyo: true,
@@ -385,7 +394,7 @@ describe("MiyoSettings", () => {
       currentSettings = { ...currentSettings, enableMiyoSearchSkill: true };
       render(<MiyoSettings />);
       await act(async () => {});
-      expect(screen.queryByLabelText("Enable Miyo semantic search for agents")).toBeNull();
+      expect(screen.queryByLabelText("Semantic search for agents")).toBeNull();
       expect(screen.queryByText("Semantic search for agents")).toBeNull();
     });
 
@@ -497,7 +506,7 @@ describe("MiyoSettings", () => {
       expect(mockProbeUrls).toContain("http://127.0.0.1:8742");
       expect(lastModalOptions).toBeNull();
       expect(addFolderBodies).toEqual([]);
-      expect(await screen.findByText("Connected")).toBeTruthy();
+      expect(await screen.findByText("Connected", { selector: "[role=status] *" })).toBeTruthy();
       expect(screen.queryByText(/Current vault isn't confirmed/)).toBeNull();
       expect(screen.queryByText("Current vault registered on this server.")).toBeNull();
       expect(screen.getByText("Set up Relay on the Miyo host.")).toBeTruthy();
@@ -533,7 +542,7 @@ describe("MiyoSettings", () => {
       fireEvent.click(screen.getByRole("radio", { name: /Local/ }));
       expect(currentSettings.enableMiyo).toBe(true);
       expect(currentSettings.miyoConnectionMode).not.toBe("local");
-      expect(await screen.findByText("Connected")).toBeTruthy();
+      expect(await screen.findByText("Connected", { selector: "[role=status] *" })).toBeTruthy();
       expect(screen.getByRole("status").closest("label")?.textContent).toContain("Remote server");
       expect(screen.getByRole("button", { name: "Connect" })).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Check connection" })).toBeNull();
@@ -555,13 +564,13 @@ describe("MiyoSettings", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
       await waitFor(() => expect(mockProbeUrls).toContain(undefined));
       expect(currentSettings.miyoConnectionMode).toBe("local");
-      expect(await screen.findByText("Connected")).toBeTruthy();
+      expect(await screen.findByText("Connected", { selector: "[role=status] *" })).toBeTruthy();
     });
 
     it("preserves local capabilities while drafting remote and changes the endpoint only on Connect — https://github.com/Brevilabs/obsidian-copilot-private/issues/466", async () => {
       currentSettings = { ...currentSettings, enableMiyo: true, miyoConnectionMode: "local" };
       render(<MiyoSettings />);
-      await screen.findByText("Connected");
+      await screen.findByText("Connected", { selector: "[role=status] *" });
       fireEvent.click(screen.getByRole("radio", { name: /Remote server/ }));
       fireEvent.change(screen.getByLabelText("Server address"), {
         target: { value: "http://new:8742" },
@@ -569,7 +578,7 @@ describe("MiyoSettings", () => {
       expect(currentSettings.miyoConnectionMode).toBe("local");
       expect(currentSettings.miyoServerUrl).toBe("");
       expect(currentSettings.enableMiyo).toBe(true);
-      expect(screen.getByText("Connected")).toBeTruthy();
+      expect(screen.getByText("Connected", { selector: "[role=status] *" })).toBeTruthy();
       expect(screen.getByRole("status").closest("label")?.textContent).toContain("Local");
       expect(screen.queryByRole("button", { name: "Check connection" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Disconnect" })).toBeNull();
@@ -583,13 +592,13 @@ describe("MiyoSettings", () => {
         miyoServerUrl: "http://new:8742",
         enableMiyo: true,
       });
-      expect(await screen.findByText("Connected")).toBeTruthy();
+      expect(await screen.findByText("Connected", { selector: "[role=status] *" })).toBeTruthy();
     });
 
     it("shows only Connect for a changed remote address while keeping the badge on the active remote option — https://github.com/Brevilabs/obsidian-copilot-private/issues/466", async () => {
       currentSettings = { ...currentSettings, enableMiyo: true, miyoServerUrl: "http://old:8742" };
       render(<MiyoSettings />);
-      await screen.findByText("Connected");
+      await screen.findByText("Connected", { selector: "[role=status] *" });
       fireEvent.change(screen.getByLabelText("Server address"), {
         target: { value: "http://new:8742" },
       });
@@ -673,7 +682,7 @@ describe("MiyoSettings", () => {
       expect(currentSettings.miyoConnectionMode).toBe("remote");
       expect(screen.getByRole<HTMLInputElement>("radio", { name: /Local/ }).checked).toBe(true);
       rerender(<MiyoSettings />);
-      expect(await screen.findByText("Connected")).toBeTruthy();
+      expect(await screen.findByText("Connected", { selector: "[role=status] *" })).toBeTruthy();
       expect(lastModalOptions).toBeNull();
     });
 
@@ -785,14 +794,10 @@ describe("MiyoSettings", () => {
       expect(NoticeMock).not.toHaveBeenCalled();
     });
 
-    it("describes the switch as a Miyo search tool for agents https://github.com/Brevilabs/obsidian-copilot-private/issues/736", () => {
+    it("says what agents can do with the switch on https://github.com/Brevilabs/obsidian-copilot-private/issues/736", () => {
       render(<MiyoSettings />);
 
-      expect(
-        screen.getByText(
-          "Gives Copilot agents a Miyo search tool to find notes by meaning, not just keywords."
-        )
-      ).toBeTruthy();
+      expect(screen.getByText("Find notes by meaning, not just keywords.")).toBeTruthy();
     });
 
     it("blocks ENABLING agent search while Miyo is disconnected (switch off)", async () => {

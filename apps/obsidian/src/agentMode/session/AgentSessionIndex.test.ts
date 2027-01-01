@@ -19,6 +19,7 @@ const ISSUE_1063 = "https://github.com/Brevilabs/obsidian-copilot-private/issues
 const ISSUE_1064 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1064";
 const ISSUE_1134 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1134";
 const ISSUE_1135 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1135";
+const ISSUE_1187 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1187";
 const WAITING_REPLY = Object.freeze({
   kind: "waiting" as const,
   text: "Bash: echo hi",
@@ -90,6 +91,16 @@ function asked(overrides: Partial<AskedConversation> = {}): AskedConversation {
 
 describe("AgentSessionIndex", () => {
   describe("recordSession()", () => {
+    it(`keeps whether the chat waits on the user when the chat's details are saved again (${ISSUE_1187})`, async () => {
+      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
+      await index.recordSession(entry());
+      await index.setAttention("opencode", "s1", "waiting");
+
+      await index.recordSession(entry({ title: "Renamed" }));
+
+      expect((await index.getEntry("opencode", "s1"))?.attention).toBe("waiting");
+    });
+
     it("keeps a follow-up across metadata touches and reload without replacing the older reply (https://github.com/Brevilabs/obsidian-copilot-private/issues/1060)", async () => {
       const storage = makeStorage();
       const index = new AgentSessionIndex(storage, INDEX_PATH);
@@ -197,6 +208,16 @@ describe("AgentSessionIndex", () => {
   });
 
   describe("recordReply()", () => {
+    it(`drops the verdict on the previous reply, so the new reply is judged afresh (${ISSUE_1187})`, async () => {
+      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
+      await index.recordSession(entry());
+      await index.setAttention("opencode", "s1", "waiting");
+
+      await index.recordReply("opencode", "s1", FINISHED_REPLY, true, 7_000);
+
+      expect((await index.getEntry("opencode", "s1"))?.attention).toBeUndefined();
+    });
+
     it(`saves when the reply landed, whether it is unread, and its summary, all kept after a reload (${ISSUE_1059})`, async () => {
       const storage = makeStorage();
       const first = new AgentSessionIndex(storage, INDEX_PATH);
@@ -388,6 +409,55 @@ describe("AgentSessionIndex", () => {
 
       expect(await index.markRead("opencode", "s1")).toBe(false);
       expect(await index.markRead("opencode", "missing")).toBe(false);
+    });
+  });
+
+  describe("markDone()", () => {
+    it(`marks an unread chat done and read, drops its changed files, keeps its reply, and keeps it done after a reload (${ISSUE_1187})`, async () => {
+      const storage = makeStorage();
+      const first = new AgentSessionIndex(storage, INDEX_PATH);
+      await first.recordSession(entry());
+      await first.recordReply("opencode", "s1", FINISHED_REPLY, true, 7_000, [
+        [change("Budget.md", "modified")],
+      ]);
+      await first.setAttention("opencode", "s1", "waiting");
+
+      expect(await first.markDone("opencode", "s1")).toBe(true);
+      await first.flush();
+
+      const saved = await new AgentSessionIndex(storage, INDEX_PATH).getEntry("opencode", "s1");
+      expect(saved).toMatchObject({ attention: "done", reply: FINISHED_REPLY });
+      expect(saved?.unread).toBeUndefined();
+      expect(saved?.changedFiles).toBeUndefined();
+    });
+
+    it(`reports false for a chat that is already done and read, or not listed (${ISSUE_1187})`, async () => {
+      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
+      await index.recordSession(entry());
+      await index.markDone("opencode", "s1");
+
+      expect(await index.markDone("opencode", "s1")).toBe(false);
+      expect(await index.markDone("opencode", "missing")).toBe(false);
+    });
+  });
+
+  describe("setAttention()", () => {
+    it(`saves whether the chat waits on the user, clears it when given nothing, and reports each change (${ISSUE_1187})`, async () => {
+      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
+      await index.recordSession(entry());
+
+      expect(await index.setAttention("opencode", "s1", "waiting")).toBe(true);
+      expect((await index.getEntry("opencode", "s1"))?.attention).toBe("waiting");
+      expect(await index.setAttention("opencode", "s1", "waiting")).toBe(false);
+      expect(await index.setAttention("opencode", "s1", undefined)).toBe(true);
+      expect((await index.getEntry("opencode", "s1"))?.attention).toBeUndefined();
+    });
+
+    it(`reports false for a chat the index does not list (${ISSUE_1187})`, async () => {
+      const index = new AgentSessionIndex(makeStorage(), INDEX_PATH);
+
+      expect(await index.setAttention("opencode", "missing", "waiting")).toBe(false);
+      expect(await index.getEntries()).toEqual([]);
     });
   });
 
@@ -716,6 +786,25 @@ describe("AgentSessionIndex", () => {
   });
 
   describe("getEntries()", () => {
+    it(`loads a saved verdict and drops one the build does not know (${ISSUE_1187})`, async () => {
+      const storage = makeStorage({
+        [INDEX_PATH]: JSON.stringify({
+          version: 1,
+          entries: [
+            entry({ sessionId: "waiting", attention: "waiting" }),
+            { ...entry({ sessionId: "unknown" }), attention: "snoozed" },
+          ],
+        }),
+      });
+
+      const loaded = await new AgentSessionIndex(storage, INDEX_PATH).getEntries();
+
+      expect(loaded.map((e) => [e.sessionId, e.attention])).toEqual([
+        ["waiting", "waiting"],
+        ["unknown", undefined],
+      ]);
+    });
+
     it(`lists a chat from an index file without reply fields as read with no reply summary (${ISSUE_1059})`, async () => {
       const storage = makeStorage({
         [INDEX_PATH]: JSON.stringify({ version: 1, entries: [entry()] }),

@@ -6,9 +6,9 @@ const noop = () => {};
 const args: BuiltinSkillsTableProps = {
   skills: [
     {
-      name: "copilot-youtube-transcript",
-      description: "Get a YouTube video transcript.",
-      content: "# YouTube transcript\n\nRetrieve the transcript for a supplied video URL.",
+      name: "obsidian-markdown",
+      description: "Write Obsidian-flavored Markdown.",
+      content: "# Obsidian Markdown\n\nWrite wikilinks, callouts and embeds.",
     },
   ],
   agents: [
@@ -16,7 +16,7 @@ const args: BuiltinSkillsTableProps = {
     { id: "codex", displayName: "Codex", Icon: Bot },
     { id: "opencode", displayName: "OpenCode", Icon: Bot },
   ],
-  preferences: { "copilot-youtube-transcript": { disabledAgents: ["codex"] } },
+  preferences: { "obsidian-markdown": { disabledAgents: ["codex"] } },
   availableAgents: ["claude", "codex"],
   pendingSkills: [],
   onToggleSkill: noop,
@@ -62,15 +62,7 @@ export const UpdatingOneSkill: StoryObj<BuiltinSkillsTableProps> = {
     pendingSkills: [args.skills[0].name],
     skills: [
       ...args.skills,
-      { ...args.skills[0], name: "copilot-fetch-x", description: "Fetch an X post." },
+      { ...args.skills[0], name: "obsidian-bases", description: "Create and edit Bases." },
     ],
-  },
-};
-
-export const InactivePlus: StoryObj<BuiltinSkillsTableProps> = {
-  args: {
-    ...args,
-    preferences: { [args.skills[0].name]: { disabled: true } },
-    unavailableReasons: { [args.skills[0].name]: "An active Copilot Plus license is required." },
   },
 };

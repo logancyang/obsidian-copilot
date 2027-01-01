@@ -11,9 +11,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { SETTING_LIST_ROW_CLASS } from "@/components/ui/setting-section";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { cn } from "@/lib/utils";
-import { AlertCircle, Copy, Loader2, MoreHorizontal } from "lucide-react";
+import { AlertCircle, Copy, Loader2, MoreVertical } from "lucide-react";
 import React, { useId, useRef, useState } from "react";
 
 // Obsidian shows every aria-label as its own tooltip, which floated service names over the rows below.
@@ -41,21 +42,15 @@ export function ConnectorRow({
   return (
     <li
       aria-labelledby={nameId}
-      className={cn(
-        "tw-flex tw-flex-col tw-gap-1.5 tw-rounded-md tw-border tw-border-solid tw-px-3.5 tw-py-2.5",
-        NO_OBSIDIAN_TOOLTIP,
-        highlighted
-          ? "tw-border-interactive-accent tw-bg-primary-alt"
-          : "tw-border-border tw-bg-primary"
-      )}
+      className={cn(NO_OBSIDIAN_TOOLTIP, highlighted && "tw-bg-primary-alt")}
     >
-      <div className="tw-flex tw-flex-wrap tw-items-center tw-gap-x-3 tw-gap-y-2">
+      <div className={SETTING_LIST_ROW_CLASS}>
         <ConnectorLogo service={service} />
         <div className="tw-min-w-0 tw-flex-1 tw-basis-24">
           <div className="tw-flex tw-min-w-0 tw-flex-wrap tw-items-center tw-gap-x-1.5 tw-gap-y-0.5">
             <div
               id={nameId}
-              className="tw-truncate tw-text-ui-small tw-font-semibold tw-text-normal"
+              className="tw-truncate tw-text-sm tw-font-medium tw-leading-4 tw-text-normal"
             >
               {service.name}
             </div>
@@ -65,42 +60,18 @@ export function ConnectorRow({
               </Badge>
             )}
           </div>
-          <div className="tw-text-ui-smaller tw-text-muted">{detail}</div>
+          <div className="tw-mt-1 tw-text-xs tw-leading-4 tw-text-muted">{detail}</div>
         </div>
         {actions && (
-          <div className="tw-ml-auto tw-flex tw-max-w-full tw-shrink-0 tw-flex-wrap tw-items-center tw-justify-end tw-gap-1">
+          <div className="tw-ml-auto tw-flex tw-max-w-full tw-shrink-0 tw-flex-wrap tw-items-center tw-justify-end tw-gap-3">
             {actions}
           </div>
         )}
       </div>
-      {footer && <div className="tw-pl-11 tw-text-ui-smaller tw-text-muted">{footer}</div>}
+      {footer && (
+        <div className="tw-pb-3 tw-pl-[60px] tw-pr-3 tw-text-xs tw-text-muted">{footer}</div>
+      )}
     </li>
-  );
-}
-
-export type StatusTone = "ok" | "attention" | "idle";
-
-interface StatusLineProps {
-  tone: StatusTone;
-  children: React.ReactNode;
-}
-
-export function StatusLine({ tone, children }: StatusLineProps): React.ReactElement {
-  return (
-    <span
-      className={cn("tw-flex tw-items-start tw-gap-1.5", tone === "attention" && "tw-text-error")}
-    >
-      <span
-        aria-hidden="true"
-        className={cn(
-          "tw-mt-1.5 tw-size-1.5 tw-shrink-0 tw-rounded-full tw-bg-current",
-          tone === "ok" && "tw-text-success",
-          tone === "attention" && "tw-text-error",
-          tone === "idle" && "tw-text-faint"
-        )}
-      />
-      <span className="tw-min-w-0">{children}</span>
-    </span>
   );
 }
 
@@ -116,8 +87,9 @@ export function ConnectedStatus({
   onShowTools,
 }: ConnectedStatusProps): React.ReactElement {
   return (
-    <StatusLine tone="ok">
-      {accountLabel ? `Connected · ${accountLabel}` : "Connected"}
+    <>
+      <span className="tw-text-success">Connected</span>
+      {accountLabel && ` · ${accountLabel}`}
       {toolCount !== null && " · "}
       {/* A service that lists no tools has no tools page to open.
         https://github.com/Brevilabs/obsidian-copilot-private/issues/878 */}
@@ -127,7 +99,7 @@ export function ConnectedStatus({
           {toolCount} {toolCount === 1 ? "tool" : "tools"}
         </TextButton>
       )}
-    </StatusLine>
+    </>
   );
 }
 
@@ -156,7 +128,7 @@ export function WaitingConnectorRow({
         </span>
       }
       actions={
-        <Button size="sm" variant="secondary" onClick={() => waitingLogin.cancel()}>
+        <Button size="md" variant="secondary" onClick={() => waitingLogin.cancel()}>
           Cancel
         </Button>
       }
@@ -229,8 +201,13 @@ export function RowMenu({ name, items }: RowMenuProps): React.ReactElement {
     <div ref={menuContainer}>
       <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost2" size="icon" aria-label={`More actions for ${name}`}>
-            <MoreHorizontal className="tw-size-4" />
+          <Button
+            variant="ghost2"
+            size="icon"
+            className="tw-text-muted"
+            aria-label={`More actions for ${name}`}
+          >
+            <MoreVertical className="tw-size-4" />
           </Button>
         </DropdownMenuTrigger>
         {/* A menu outside the settings modal loses focus to the modal, which closes it at once.

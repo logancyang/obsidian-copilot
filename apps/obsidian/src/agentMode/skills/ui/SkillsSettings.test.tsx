@@ -112,25 +112,23 @@ describe("SkillsSettings", () => {
       });
     });
 
-    it("turns relay agent buttons off when Plus becomes inactive and restores them after renewal https://github.com/logancyang/obsidian-copilot/issues/4239", async () => {
+    it("lists no row for web search, page reading, YouTube or X, which became Copilot tools https://github.com/Brevilabs/obsidian-copilot-private/issues/1191", async () => {
       mockAgents = [{ id: "claude", displayName: "Claude", Icon: Bot }];
       mockInstallStates = { claude: { kind: "ready", source: "managed" } };
       await act(async () => {
         renderSettings();
       });
-      const button = () => screen.getByRole("button", { name: "copilot-fetch-x for Claude" });
-      expect(button().getAttribute("aria-pressed")).toBe("true");
-      await act(async () => {
-        updateSetting("isPaidUser", false);
-      });
-      expect(button().getAttribute("aria-pressed")).toBe("false");
-      expect(button().getAttribute("aria-disabled")).toBe("true");
-      expect(screen.getAllByText("An active Copilot Plus license is required.")).toHaveLength(4);
-      await act(async () => {
-        updateSetting("isPaidUser", true);
-      });
-      expect(button().getAttribute("aria-pressed")).toBe("true");
-      expect(button().getAttribute("aria-disabled")).toBe("false");
+      for (const name of [
+        "copilot-web-search",
+        "copilot-web-fetch",
+        "copilot-youtube-transcript",
+        "copilot-fetch-x",
+      ]) {
+        expect(screen.queryByRole("button", { name: `More actions for ${name}` })).toBeNull();
+      }
+      expect(
+        screen.getByRole("button", { name: "More actions for obsidian-markdown" })
+      ).toBeTruthy();
     });
 
     it("shows a new install's Markdown and Bases skills on for every agent and Canvas off for Claude and Codex, and an existing install's saved opt-outs unchanged https://github.com/Brevilabs/obsidian-copilot-private/issues/726 https://github.com/logancyang/obsidian-copilot/issues/3868 https://github.com/Brevilabs/obsidian-copilot-private/issues/453", async () => {
@@ -192,7 +190,7 @@ describe("SkillsSettings", () => {
             ...current.skills,
             builtinPreferences: {
               ...current.skills.builtinPreferences,
-              "copilot-youtube-transcript": { disabled: true },
+              "obsidian-bases": { disabled: true },
             },
           },
         });
@@ -200,12 +198,12 @@ describe("SkillsSettings", () => {
       expect(Icon).toHaveBeenCalledTimes(1);
       expect(
         screen
-          .getByRole("button", { name: "copilot-youtube-transcript for Claude" })
+          .getByRole("button", { name: "obsidian-bases for Claude" })
           .getAttribute("aria-disabled")
       ).toBe("true");
       expect(
         screen
-          .getByRole("button", { name: "copilot-fetch-x for Claude" })
+          .getByRole("button", { name: "obsidian-markdown for Claude" })
           .getAttribute("aria-disabled")
       ).toBe("false");
       Icon.mockClear();
@@ -285,7 +283,7 @@ describe("SkillsSettings", () => {
           ...initial.agentMode,
           skills: {
             ...initial.agentMode.skills,
-            builtinPreferences: { "copilot-youtube-transcript": { disabled: true } },
+            builtinPreferences: { "obsidian-bases": { disabled: true } },
           },
         },
       });
@@ -295,14 +293,14 @@ describe("SkillsSettings", () => {
       expect(screen.getByRole("region", { name: "Your skills" })).toBeTruthy();
       expect(screen.getByRole("region", { name: "Built-in skills" })).toBeTruthy();
       fireEvent.pointerDown(
-        screen.getByRole("button", { name: "More actions for copilot-youtube-transcript" }),
+        screen.getByRole("button", { name: "More actions for obsidian-bases" }),
         { button: 0, ctrlKey: false }
       );
       const toggle = screen.getByRole("menuitem", { name: "Enable skill" });
       await act(async () => {
         fireEvent.click(toggle);
       });
-      expect(setBuiltinSkillEnabled).toHaveBeenCalledWith("copilot-youtube-transcript", true);
+      expect(setBuiltinSkillEnabled).toHaveBeenCalledWith("obsidian-bases", true);
     });
 
     it("shows builtin update failures inline for https://github.com/logancyang/obsidian-copilot/issues/3022", async () => {
@@ -314,7 +312,7 @@ describe("SkillsSettings", () => {
         renderSettings();
       });
       fireEvent.pointerDown(
-        screen.getByRole("button", { name: "More actions for copilot-youtube-transcript" }),
+        screen.getByRole("button", { name: "More actions for obsidian-bases" }),
         { button: 0, ctrlKey: false }
       );
       await act(async () => {
@@ -327,12 +325,10 @@ describe("SkillsSettings", () => {
       await act(async () => {
         renderSettings();
       });
-      fireEvent.change(screen.getByRole("textbox", { name: "Search skills" }), {
+      fireEvent.change(screen.getByPlaceholderText("Search skills…"), {
         target: { value: "no-such-skill-xyz" },
       });
-      expect(
-        screen.queryByRole("button", { name: "More actions for copilot-youtube-transcript" })
-      ).toBeNull();
+      expect(screen.queryByRole("button", { name: "More actions for obsidian-bases" })).toBeNull();
       expect(screen.getByText("No built-in skills match your search.")).toBeTruthy();
     });
 
@@ -379,7 +375,7 @@ describe("SkillsSettings", () => {
         renderSettings();
       });
       expect(screen.getByRole("alert").textContent).toBe("Cleanup failed");
-      fireEvent.pointerDown(screen.getByLabelText("More actions for copilot-youtube-transcript"), {
+      fireEvent.pointerDown(screen.getByLabelText("More actions for obsidian-bases"), {
         button: 0,
         ctrlKey: false,
       });
@@ -403,7 +399,7 @@ describe("SkillsSettings", () => {
       });
       expect(
         screen
-          .getByRole("button", { name: "copilot-youtube-transcript for Claude" })
+          .getByRole("button", { name: "obsidian-bases for Claude" })
           .getAttribute("aria-pressed")
       ).toBe("true");
       mockInstallStates = { ...mockInstallStates, claude: { kind: "checking", source: "managed" } };
@@ -412,7 +408,7 @@ describe("SkillsSettings", () => {
       });
       expect(
         screen
-          .getByRole("button", { name: "copilot-youtube-transcript for Claude" })
+          .getByRole("button", { name: "obsidian-bases for Claude" })
           .getAttribute("aria-pressed")
       ).toBe("true");
       expect(
@@ -427,11 +423,11 @@ describe("SkillsSettings", () => {
       mockInstallStates = { claude: { kind: "checking", source: "managed" } };
       mockManagedSkills = [
         {
-          name: "copilot-youtube-transcript",
+          name: "obsidian-bases",
           description: "Read transcripts",
           body: "",
-          filePath: "/vault/copilot/skills/copilot-youtube-transcript/SKILL.md",
-          dirPath: "/vault/copilot/skills/copilot-youtube-transcript",
+          filePath: "/vault/copilot/skills/obsidian-bases/SKILL.md",
+          dirPath: "/vault/copilot/skills/obsidian-bases",
           enabledAgents: ["claude"],
           location: { kind: "canonical" },
           builtin: true,
@@ -442,7 +438,7 @@ describe("SkillsSettings", () => {
       });
       expect(
         screen
-          .getByRole("button", { name: "copilot-youtube-transcript for Claude" })
+          .getByRole("button", { name: "obsidian-bases for Claude" })
           .getAttribute("aria-pressed")
       ).toBe("true");
     });
@@ -454,15 +450,15 @@ describe("SkillsSettings", () => {
         mockInstallStates = { claude: { kind: "ready", source: "managed" } };
         mockRejectedSkills = [
           makeRejectedSkill({
-            name: "copilot-youtube-transcript",
-            dirPath: `/vault/${folder}/copilot-youtube-transcript`,
-            filePath: `/vault/${folder}/copilot-youtube-transcript/SKILL.md`,
+            name: "obsidian-bases",
+            dirPath: `/vault/${folder}/obsidian-bases`,
+            filePath: `/vault/${folder}/obsidian-bases/SKILL.md`,
           }),
         ];
         await act(async () => {
           renderSettings();
         });
-        const agent = screen.getByRole("button", { name: "copilot-youtube-transcript for Claude" });
+        const agent = screen.getByRole("button", { name: "obsidian-bases for Claude" });
         expect(agent.getAttribute("aria-disabled")).toBe(String(folder === "copilot/skills"));
         expect(screen.queryByRole("table")).toBeNull();
         expect(screen.getByRole("region", { name: "Your skills" })).toBeTruthy();
@@ -470,18 +466,28 @@ describe("SkillsSettings", () => {
       }
     );
 
+    it("describes each built-in skill in a few words for people, not with the text agents read: https://github.com/Brevilabs/obsidian-copilot-private/issues/1200", async () => {
+      await act(async () => {
+        renderSettings();
+      });
+
+      expect(screen.getByText("Write notes with links, embeds, and callouts.")).toBeTruthy();
+      expect(screen.getByText("Create and edit Bases.")).toBeTruthy();
+      expect(screen.getByText("Create and edit Canvas files.")).toBeTruthy();
+    });
+
     it("re-derives the displayed skills folder and re-scans when the Copilot root changes", async () => {
       await act(async () => {
         renderSettings();
       });
-      expect(screen.getByText(/copilot\/skills/)).not.toBeNull();
+      expect(screen.getByText(/Add your own in copilot\/skills\./)).not.toBeNull();
       expect(refresh).toHaveBeenCalledTimes(1);
 
       await act(async () => {
         updateSetting("copilotFolder", "vault-tools");
       });
 
-      expect(screen.getByText(/vault-tools\/skills/)).not.toBeNull();
+      expect(screen.getByText(/Add your own in vault-tools\/skills\./)).not.toBeNull();
       expect(screen.queryByText(/copilot\/skills/)).toBeNull();
       expect(refresh).toHaveBeenCalledTimes(2);
     });

@@ -69,7 +69,7 @@ export function SegmentedControl<T extends string>({
       aria-labelledby={labelId}
       aria-disabled={disabled || undefined}
       className={cn(
-        "tw-inline-flex tw-overflow-hidden tw-rounded-md tw-border tw-border-solid tw-border-border tw-text-ui-smaller tw-font-medium",
+        "tw-inline-flex tw-gap-0.5 tw-rounded-md tw-bg-interactive-normal tw-p-0.5",
         className
       )}
     >
@@ -93,11 +93,10 @@ export function SegmentedControl<T extends string>({
             onClick={() => !isDisabled && onChange(option.value)}
             onKeyDown={(event) => handleKeyDown(event, index)}
             className={cn(
-              "tw-cursor-pointer !tw-rounded-none tw-border-none !tw-px-3 !tw-py-1.5 !tw-shadow-none tw-transition-colors focus-visible:tw-outline-none focus-visible:tw-ring-1 focus-visible:tw-ring-ring",
-              index > 0 && "tw-border-l tw-border-solid tw-border-border",
+              "!tw-h-7 tw-cursor-pointer !tw-rounded-sm tw-border-none !tw-px-2.5 !tw-py-0 !tw-text-ui-small !tw-shadow-none tw-transition-colors focus-visible:tw-outline-none focus-visible:tw-ring-1 focus-visible:tw-ring-ring",
               isSelected
-                ? "!tw-bg-interactive-accent !tw-text-on-accent"
-                : "!tw-bg-secondary tw-text-muted hover:!tw-bg-modifier-hover hover:tw-text-normal",
+                ? "!tw-bg-primary !tw-text-normal"
+                : "!tw-bg-transparent !tw-text-muted hover:!tw-text-normal",
               isDisabled && "tw-cursor-not-allowed tw-opacity-50"
             )}
           >

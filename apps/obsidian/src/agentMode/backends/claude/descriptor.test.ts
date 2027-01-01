@@ -570,7 +570,7 @@ describe("descriptor", () => {
       mockProbeClaudeAutoMemoryFolder.mockResolvedValue("/home/.claude/projects/-vault/memory");
       updateClaudeFields({ autoMemory: true, envOverrides: { HTTPS_PROXY: "http://proxy" } });
 
-      await expect(findClaudeAutoMemoryFolder("/vault", "4.0.0")).resolves.toBe(
+      await expect(findClaudeAutoMemoryFolder("/vault")).resolves.toBe(
         "/home/.claude/projects/-vault/memory"
       );
 
@@ -585,7 +585,7 @@ describe("descriptor", () => {
     it(`finds no memory folder, without starting Claude Code, when Claude Code is not installed (${ISSUE})`, async () => {
       mockResolveClaudeBinary.mockReturnValue(null);
 
-      await expect(findClaudeAutoMemoryFolder("/vault", "4.0.0")).resolves.toBeUndefined();
+      await expect(findClaudeAutoMemoryFolder("/vault")).resolves.toBeUndefined();
       expect(mockProbeClaudeAutoMemoryFolder).not.toHaveBeenCalled();
     });
   });

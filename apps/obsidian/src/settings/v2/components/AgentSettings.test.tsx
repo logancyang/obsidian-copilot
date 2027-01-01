@@ -3,24 +3,16 @@ const mockAuthStatuses: Record<string, BackendAuthStatus | null> = {};
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import React from "react";
 import { setSettings } from "@/settings/model";
-import { playNotificationSound } from "@/utils/notificationSound";
 import { TabProvider } from "@/contexts/TabContext";
 import { SettingsSubPageHost } from "@/settings/v2/SettingsSubPage";
 import { AgentSettings } from "./AgentSettings";
 
 jest.mock("@/logger", () => ({ logInfo: jest.fn(), logWarn: jest.fn(), logError: jest.fn() }));
 
-jest.mock("@/utils/notificationSound", () => {
-  const actual = jest.requireActual<object>("@/utils/notificationSound");
-  return { ...actual, playNotificationSound: jest.fn() };
-});
-
 let mockSettings: {
   agentMode: {
     activeBackend: string;
     backends: Record<string, unknown>;
-    notificationSound: boolean;
-    notificationSoundId: string;
   };
   enableSelfHostMode: boolean;
 };
@@ -44,7 +36,8 @@ const installStates: Record<string, { kind: string; [key: string]: unknown }> = 
   codex: { kind: "ready", source: "custom" },
 };
 const managedInstallStates: Record<string, { kind: string; [key: string]: unknown }> = {};
-const runManagedInstall = jest.fn().mockResolvedValue(undefined);
+const runManagedUpdate = jest.fn();
+const signIn = jest.fn();
 
 let resolvedPaths: Record<string, string | null> = {};
 
@@ -74,11 +67,7 @@ function makeDescriptor(id: string, displayName: string, selfHostable = false) {
     ...(id === "claude" ? { approvedRules: claudeRuleStore } : {}),
     ...(id === "codex"
       ? {
-          managedInstall: {
-            getState: () => managedInstallStates.codex ?? { kind: "idle" },
-            subscribe: () => () => {},
-            run: runManagedInstall,
-          },
+          managedInstall: {},
         }
       : {}),
   };
@@ -107,6 +96,7 @@ jest.mock("@/agentMode", () => ({
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the actual hook export
   useBackendAuthState: (descriptor: { id: string }) => ({
     status: mockAuthStatuses[descriptor.id],
+    signIn: () => void signIn(descriptor.id),
   }),
   AgentBackendHeader: jest.requireActual<
     typeof import("@/agentMode/backends/shared/ui/AgentBackendHeader")
@@ -125,8 +115,10 @@ jest.mock("@/agentMode", () => ({
     return React.useSyncExternalStore(subscribe, read, read);
   },
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real hook export
-  useManagedInstallActionState: (descriptor: { id: string }) =>
-    managedInstallStates[descriptor.id] ?? { kind: "idle" },
+  useManagedUpdate: (descriptor: { id: string; managedInstall?: unknown }) => ({
+    managedInstall: managedInstallStates[descriptor.id] ?? { kind: "idle" },
+    update: descriptor.managedInstall && runManagedUpdate,
+  }),
   AgentDefaultModelSetting: ({ descriptor }: { descriptor: { id: string } }) => (
     <div data-testid={`default-model-${descriptor.id}`}>default model</div>
   ),
@@ -163,18 +155,14 @@ describe("AgentSettings", () => {
         agentMode: {
           activeBackend: "opencode",
           backends: {},
-          notificationSound: true,
-          notificationSoundId: "piano",
         },
         enableSelfHostMode: false,
       };
       (setSettings as jest.Mock).mockClear();
-      (playNotificationSound as jest.Mock).mockClear();
       installStates.opencode = { kind: "ready", source: "managed" };
       installStates.claude = { kind: "ready", source: "custom" };
       installStates.codex = { kind: "ready", source: "custom" };
       delete managedInstallStates.codex;
-      runManagedInstall.mockReset().mockResolvedValue(undefined);
       mockGetCachedModelCatalog.mockReset().mockReturnValue({ availableModels: [] });
       mockPreloadModels.mockReset().mockResolvedValue(undefined);
       resolvedPaths = {};
@@ -233,7 +221,8 @@ describe("AgentSettings", () => {
         mockAuthStatuses[id] = { signedIn: false };
         const view = renderAgentSettings();
         fireEvent.click(screen.getByRole("tab", { name: id === "claude" ? "Claude" : "Codex" }));
-        expect(screen.getByText("Sign in required")).toBeTruthy();
+        fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+        expect(signIn).toHaveBeenCalledWith(id);
         expect(screen.queryByText("Ready")).toBeNull();
         mockAuthStatuses[id] = null;
         view.rerender(<AgentSettings />);
@@ -265,47 +254,21 @@ describe("AgentSettings", () => {
       expect(tabs).toEqual(["OpenCode", "Claude", "Codex", "Quick Chat"]);
     });
 
-    it("keeps the default agent picker outside the tab strip", () => {
+    it("asks for the default agent before the agent tabs (https://github.com/Brevilabs/obsidian-copilot-private/issues/1200)", () => {
       renderAgentSettings();
-      const tablist = screen.getByRole("tablist");
-      expect(within(tablist).queryByText("Default agent")).toBeNull();
-      expect(screen.getByText("Default agent")).not.toBeNull();
+      const order = screen
+        .getByText("Default agent")
+        .compareDocumentPosition(screen.getByRole("tablist"));
+      expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
-    it("mutes the chime when the notification sound switch is turned off", () => {
-      renderAgentSettings();
-      const toggle = screen.getByRole("switch");
-      expect(toggle.getAttribute("aria-checked")).toBe("true");
-
-      fireEvent.click(toggle);
-
-      const applyUpdate = (setSettings as jest.Mock).mock.calls[0][0] as (
-        current: typeof mockSettings
-      ) => { agentMode: typeof mockSettings.agentMode };
-      expect(applyUpdate(mockSettings)).toEqual({
-        agentMode: { ...mockSettings.agentMode, notificationSound: false },
-      });
-    });
-
-    it("plays a sound as soon as one is picked, and remembers the pick", () => {
-      renderAgentSettings();
-
-      fireEvent.change(screen.getByDisplayValue("Piano key"), { target: { value: "doorbell" } });
-
-      const applyUpdate = (setSettings as jest.Mock).mock.calls[0][0] as (
-        current: typeof mockSettings
-      ) => { agentMode: typeof mockSettings.agentMode };
-      expect(applyUpdate(mockSettings).agentMode.notificationSoundId).toBe("doorbell");
-      expect(playNotificationSound).toHaveBeenCalledWith("doorbell");
-    });
-
-    it("shows the first backend's content by default and the default-model picker above the model list", () => {
+    it("shows the first backend's models by default, then the default-model picker (https://github.com/Brevilabs/obsidian-copilot-private/issues/1200)", () => {
       renderAgentSettings();
       const picker = screen.getByTestId("default-model-opencode");
       const list = screen.getByTestId("model-list-opencode");
       expect(picker).not.toBeNull();
       expect(list).not.toBeNull();
-      expect(picker.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(list.compareDocumentPosition(picker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(screen.queryByTestId("default-model-codex")).toBeNull();
     });
 
@@ -317,6 +280,22 @@ describe("AgentSettings", () => {
       expect(screen.queryByTestId("model-list-opencode")).toBeNull();
     });
 
+    it("opens on the agent whose models were asked for, scrolls its tab strip into view and reports it shown (https://github.com/Brevilabs/obsidian-copilot-private/issues/1194)", () => {
+      const scrollIntoView = jest.fn();
+      Element.prototype.scrollIntoView = scrollIntoView;
+      const onModelsRevealed = jest.fn();
+      render(<AgentSettings revealModelsOf="codex" onModelsRevealed={onModelsRevealed} />, {
+        wrapper: SettingsView,
+      });
+
+      expect(screen.getByTestId("model-list-codex")).not.toBeNull();
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" });
+      expect(
+        (scrollIntoView.mock.contexts[0] as HTMLElement).querySelector("[role=tablist]")
+      ).not.toBeNull();
+      expect(onModelsRevealed).toHaveBeenCalledTimes(1);
+    });
+
     it("shows the Quick Chat model list on the Quick Chat tab", () => {
       renderAgentSettings();
       expect(screen.queryByTestId("chat-model-list")).toBeNull();
@@ -325,20 +304,18 @@ describe("AgentSettings", () => {
     });
 
     it("shows an incompatible-version message and hides ready-only model controls", () => {
-      const message =
-        "Claude Code 2.1.205 is not supported. Copilot requires Claude Code 2.1.206 or newer.";
       installStates.claude = {
         kind: "incompatible",
         source: "custom",
         currentVersion: "2.1.205",
         minVersion: "2.1.206",
-        message,
+        message: "Claude Code 2.1.205 is not supported.",
       };
 
       renderAgentSettings();
       fireEvent.click(screen.getByRole("tab", { name: "Claude" }));
 
-      expect(screen.getByText(message)).toBeTruthy();
+      expect(screen.getByText("You have v2.1.205. Copilot needs v2.1.206 or newer.")).toBeTruthy();
       expect(screen.queryByTestId("default-model-claude")).toBeNull();
       expect(screen.queryByTestId("model-list-claude")).toBeNull();
     });
@@ -352,12 +329,12 @@ describe("AgentSettings", () => {
     });
 
     it.each(DESCRIPTORS)(
-      "opens $displayName configuration while the binary is absent",
+      "opens $displayName's install dialog while the binary is absent",
       (descriptor) => {
         installStates[descriptor.id] = { kind: "absent" };
         renderAgentSettings();
         fireEvent.click(screen.getByRole("tab", { name: descriptor.displayName }));
-        fireEvent.click(screen.getByRole("button", { name: "Configure" }));
+        fireEvent.click(screen.getByRole("button", { name: `Install ${descriptor.displayName}` }));
         expect(descriptor.openInstallUI).toHaveBeenCalledTimes(1);
         expect(screen.queryByText("Recommended")).toBeNull();
         expect(screen.queryByRole("button", { name: "Download opencode" })).toBeNull();
@@ -367,7 +344,7 @@ describe("AgentSettings", () => {
     it("shows the resolved binary when configuration finishes installing OpenCode", async () => {
       installStates.opencode = { kind: "absent" };
       renderAgentSettings();
-      fireEvent.click(screen.getByRole("button", { name: "Configure" }));
+      fireEvent.click(screen.getByRole("button", { name: "Install OpenCode" }));
       expect(DESCRIPTORS[0].openInstallUI).toHaveBeenCalledTimes(1);
 
       act(() => {
@@ -381,33 +358,26 @@ describe("AgentSettings", () => {
       expect(screen.getByRole("button", { name: "Configure" })).not.toBeNull();
     });
 
-    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/531 opens configuration for outdated agents and shares update progress and failures", () => {
+    it("updates an outdated agent from its tab and keeps its configuration one click away (https://github.com/Brevilabs/obsidian-copilot-private/issues/1200)", () => {
       installStates.codex = {
         kind: "incompatible",
         source: "managed",
         currentVersion: "1.9.0",
         minVersion: "1.10.0",
-        message: "Codex adapter 1.9.0 does not match this Copilot release (1.10.0).",
+        message: "Codex adapter 1.9.0 is not supported.",
       };
       const view = renderAgentSettings();
       fireEvent.click(screen.getByRole("tab", { name: "Codex" }));
+
       fireEvent.click(screen.getByRole("button", { name: "Configure" }));
       expect(DESCRIPTORS.find((d) => d.id === "codex")!.openInstallUI).toHaveBeenCalledTimes(1);
-      expect(runManagedInstall).not.toHaveBeenCalled();
+      expect(runManagedUpdate).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Update" }));
+      expect(runManagedUpdate).toHaveBeenCalledTimes(1);
 
       managedInstallStates.codex = { kind: "running", label: "Installing… 30%" };
       view.rerender(<AgentSettings />);
       expect(screen.getByText("Installing… 30%")).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Configure" }).hasAttribute("disabled")).toBe(
-        false
-      );
-
-      managedInstallStates.codex = { kind: "error", message: "npm unavailable" };
-      view.rerender(<AgentSettings />);
-      expect(screen.getByText("npm unavailable")).toBeTruthy();
-      fireEvent.click(screen.getByRole("button", { name: "Configure" }));
-      expect(DESCRIPTORS.find((d) => d.id === "codex")!.openInstallUI).toHaveBeenCalledTimes(2);
-      expect(runManagedInstall).not.toHaveBeenCalled();
     });
   });
 });

@@ -145,9 +145,9 @@ export class AiBooster {
           if (signal.aborted || request !== this.newestRequest) {
             throw new Error("AI boost was dropped while reading notes");
           }
-          // Consent or Plus access can end while the note excerpts are being read.
+          // The switch or Plus access can turn off while the note excerpts are being read.
           // https://github.com/Brevilabs/obsidian-copilot-private/issues/1143
-          if (!isBoostEnabled(this.app)) throw new Error("Note search access expired");
+          if (!isBoostEnabled()) throw new Error("Note search access expired");
           return this.client.broca(
             { query, now: now.toFormat("yyyy-MM-dd cccc HH:mm", { locale: "en-US" }) },
             Object.fromEntries(questions.entries())

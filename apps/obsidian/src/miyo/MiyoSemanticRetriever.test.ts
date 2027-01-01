@@ -276,7 +276,7 @@ describe("MiyoSemanticRetriever", () => {
         });
       });
 
-      it("ignores ticked extra folders when the scope is Unrestricted — https://github.com/logancyang/obsidian-copilot/issues/3508", async () => {
+      it("ignores ticked extra folders when the scope is Everything in Miyo — https://github.com/logancyang/obsidian-copilot/issues/3508", async () => {
         mockSettings({ miyoSearchAll: true, miyoExtraSearchFolders: ["Research"] });
         mockSearch.mockResolvedValue({ results: [] });
 

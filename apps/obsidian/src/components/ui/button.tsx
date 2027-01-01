@@ -25,6 +25,7 @@ const buttonVariants = cva(
       size: {
         default: "tw-h-9 tw-px-4 tw-py-2",
         sm: "tw-h-6 tw-rounded-md tw-px-3 tw-text-xs",
+        md: "tw-h-[30px] tw-gap-1.5 tw-px-3 tw-text-ui-small",
         lg: "tw-h-10 tw-rounded-md tw-px-8",
         icon: "tw-size-7",
         fit: "tw-gap-1 tw-px-1 tw-text-xs",
@@ -59,6 +60,18 @@ export function TextButton({ className, ...props }: ButtonProps): React.ReactEle
       size="fit"
       className={cn(
         "clickable-icon tw-h-auto tw-border-none tw-bg-transparent tw-p-0 tw-text-ui-smaller tw-shadow-none hover:tw-bg-transparent",
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
+export function QuietButton({ className, ...props }: ButtonProps): React.ReactElement {
+  return (
+    <TextButton
+      className={cn(
+        "tw-py-1.5 tw-text-ui-small tw-text-muted tw-no-underline hover:tw-text-normal hover:tw-no-underline",
         className
       )}
       {...props}

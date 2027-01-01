@@ -19,6 +19,7 @@ import type {
   Provider,
 } from "@/modelManagement";
 import { TOP_LEVEL_SECRET_FIELDS } from "@/services/settingsSecretTransforms";
+import { sanitizePlusToolSettings } from "@/settings/migrations/plusToolsMigration";
 import { isNotificationSoundId, type NotificationSoundId } from "@/utils/notificationSoundCatalog";
 import { type SortStrategy, isSortStrategy } from "@/utils/recentUsageManager";
 import {
@@ -73,6 +74,13 @@ export interface CopilotSettings {
   noteSelectionToolbar: boolean;
   enableTabManagement: boolean;
   chatTabsOnboardingSeen: boolean;
+  flagChatsWaitingOnYou: boolean;
+  premiumWebSearch: boolean;
+  youtubeTranscripts: boolean;
+  xPosts: boolean;
+  openArtifacts: boolean;
+  aiBoostSearch: boolean;
+  plusToolsMigration?: boolean;
   customPromptsFolder: string;
   chatNoteContextPath: string;
   chatNoteContextTags: string[];
@@ -149,7 +157,6 @@ export interface CopilotSettings {
     offerFeedbackCards: boolean;
     notificationSound: boolean;
     notificationSoundId: NotificationSoundId;
-    lastTeammate?: string;
     lastProject?: string;
     defaultTeammate?: string;
     firstTeammateBannerDismissed?: boolean;
@@ -621,6 +628,20 @@ export function sanitizeSettings(settings: CopilotSettings): CopilotSettings {
     sanitizedSettings.chatTabsOnboardingSeen = DEFAULT_SETTINGS.chatTabsOnboardingSeen;
   }
 
+  if (typeof sanitizedSettings.flagChatsWaitingOnYou !== "boolean") {
+    sanitizedSettings.flagChatsWaitingOnYou = DEFAULT_SETTINGS.flagChatsWaitingOnYou;
+  }
+
+  if (typeof sanitizedSettings.openArtifacts !== "boolean") {
+    sanitizedSettings.openArtifacts = DEFAULT_SETTINGS.openArtifacts;
+  }
+
+  if (typeof sanitizedSettings.aiBoostSearch !== "boolean") {
+    sanitizedSettings.aiBoostSearch = DEFAULT_SETTINGS.aiBoostSearch;
+  }
+
+  Object.assign(sanitizedSettings, sanitizePlusToolSettings(rawSettings));
+
   // Settings saved before this switch existed must keep showing the note selection toolbar. https://github.com/Brevilabs/obsidian-copilot-private/issues/1105
   if (typeof sanitizedSettings.noteSelectionToolbar !== "boolean") {
     sanitizedSettings.noteSelectionToolbar = DEFAULT_SETTINGS.noteSelectionToolbar;
@@ -873,7 +894,6 @@ function sanitizeAgentMode(raw: unknown): CopilotSettings["agentMode"] {
     notificationSound,
     notificationSoundId,
     skills,
-    ...(typeof r.lastTeammate === "string" ? { lastTeammate: r.lastTeammate } : {}),
     ...(typeof r.lastProject === "string" ? { lastProject: r.lastProject } : {}),
     ...(typeof r.defaultTeammate === "string" ? { defaultTeammate: r.defaultTeammate } : {}),
     ...(r.firstTeammateBannerDismissed === true ? { firstTeammateBannerDismissed: true } : {}),

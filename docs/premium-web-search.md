@@ -6,20 +6,9 @@ Ask in plain words, with the note open that you want it to work from:
 
 ![A question that asks for this year's cherry blossom forecast and checks it against an open trip plan](https://images.brevilabs.com/newsletters/copilot-docs/premium-web-search/ask-the-web-165079fb.png)
 
-## Turn on web search
-
-Web search requires Plus and is off by default.
-
-1. Open **Settings → Copilot → Skills** and scroll to **Built-in skills**.
-2. Beside **copilot-web-search**, click **⋮**, then **Enable skill**.
-3. Do the same for **copilot-web-fetch**, so the agent can open a page you link to.
-4. If an open chat shows **settings changed**, click **Reload**.
-
-![Enabling copilot-web-search and copilot-web-fetch under Built-in skills](https://images.brevilabs.com/newsletters/copilot-docs/premium-web-search/enable-web-search-634ffafa.webp)
-
-The icons on each row show which agents can use the skill. Click one to turn it on or off for that agent.
-
 ## Ask a question
+
+Premium web search works as soon as [your Plus license is active](plus-getting-started.md#2-add-your-license).
 
 Ask for what you need and say you want a web search:
 
@@ -27,7 +16,11 @@ Ask for what you need and say you want a web search:
 - "Find three recent reviews of this espresso machine and add a comparison table to this note."
 - "Read this article and tell me what it adds to my notes: (link)"
 
-In **Safe** mode, the agent asks before it searches. Click **Allow once**, or the agent's "always" option, such as **Always allow** in OpenCode or **Allow always** in Claude, to skip the question next time.
+## Turn premium web search on or off
+
+Premium web search is on by default. To turn it off, open **Settings → Copilot → Plus** and turn off **Premium web search**. One switch covers both searching and reading pages.
+
+With it off, the agent uses its own web tools if it has any.
 
 ## Search in Quick Chat and on mobile
 
@@ -35,12 +28,17 @@ In [Quick Chat](chat-interface.md), choose **Copilot Plus** in the mode menu and
 
 ## If the agent doesn't use it
 
-- Check that both skills are on for the agent you're chatting with.
+- Check that **Premium web search** is on under **Settings → Copilot → Plus**.
 - Start your message with "Search the web".
 - Check that your license is active under **Settings → Copilot → Basic**.
 
-With these skills off, the agent uses its own web tools if it has any.
+## What's shared with Copilot
 
-## Web search privacy
+- **When an agent searches:** the search text the agent writes.
+- **When an agent reads a page:** the page's link.
 
-Copilot sends the search text or page link to Brevilabs to get the result. [Self-Host Mode](self-host.md) lets you use your own search provider instead.
+Your notes aren't sent, but an agent can use words from them in a search. Brevilabs passes the request to a search provider, which may process it outside the US. Brevilabs doesn't keep the search, link or page after returning the result, or use them to train models.
+
+With [custom services](self-host.md) on, searches go to your own search provider once you add its key, and agents can't read a full page.
+
+See [what each Plus feature shares](copilot-plus-and-self-host.md#what-each-plus-feature-shares).

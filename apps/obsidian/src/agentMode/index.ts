@@ -12,7 +12,8 @@ import {
 } from "@/settings/model";
 import { openCopilotSettings } from "@/settings/openSettings";
 import { ChatTabsOnboardingModal } from "@/components/modals/ChatTabsOnboardingModal";
-import { useCallback } from "react";
+import { PlusToolsUpdateModal } from "@/components/modals/PlusToolsUpdateModal";
+import { useCallback, useMemo } from "react";
 import { useApp } from "@/context";
 import { deriveSkillsFolder } from "@/settings/copilotFolder";
 import { subscribeToSystemPromptChange } from "@/system-prompts/state";
@@ -64,7 +65,10 @@ import {
 import { getExcalidrawApi } from "@/excalidraw/excalidrawApi";
 import { createExcalidrawTools, EXCALIDRAW_TOOL_NAMES } from "@/excalidraw/excalidrawTools";
 import { OpenArtifactsClient } from "@/openArtifacts/OpenArtifactsClient";
-import { createOpenArtifactsTools } from "@/openArtifacts/openArtifactsTools";
+import {
+  createOpenArtifactsTools,
+  OPENARTIFACTS_TOOL_NAMES,
+} from "@/openArtifacts/openArtifactsTools";
 import { getVaultBase } from "@/utils/vaultPath";
 import { buildNativeChatId } from "@/utils/nativeChatId";
 import { createLicensedActionGate } from "@/entitlement/paidActions";
@@ -115,7 +119,20 @@ import { ProjectPicker } from "@/projects/ui/ProjectPicker";
 import { useProjectNamesById } from "@/projects/state";
 import { FEEDBACK_OFFER_EXTENSION } from "@/agentMode/session/feedback/feedbackOffer";
 import { SIGN_IN_OFFER_EXTENSION } from "@/agentMode/session/signInOffer";
-import { runsRelaySkillScript } from "@/builtinSkills/builtinSkills";
+import { isWaitingOnYouEnabled, judgeWaitingOnYou } from "@/agentMode/session/waitingOnYou";
+import {
+  hasSelfHostSearchKey,
+  selfHostWebSearch,
+  selfHostYoutube4llm,
+} from "@/LLMProviders/selfHostServices";
+import { isSelfHostModeValid, useLicenseState } from "@/plusUtils";
+import {
+  createPlusTools,
+  isPlusSwitchOn,
+  isPlusTool,
+  isPlusToolOn,
+  plusToolsChanged,
+} from "@/services/plusTools/plusTools";
 import {
   createDefaultAskUserQuestionPrompter,
   createDefaultPermissionPrompter,
@@ -125,7 +142,7 @@ export { startCustomAgentChat } from "@/agents/agentMode/agentChats";
 export { default as CopilotAgentView } from "./ui/CopilotAgentView";
 export type { CopilotHomeFeatures } from "./ui/home/CopilotHome";
 export { closeRetiredNavigatorLeaves } from "./navigator/closeRetiredNavigatorLeaves";
-export { useBackendInstallState, useManagedInstallActionState } from "./ui/useBackendDescriptor";
+export { useBackendInstallState, useManagedUpdate } from "./ui/useBackendDescriptor";
 export type { AgentSessionManager } from "./session/AgentSessionManager";
 export type { HiddenAgentChats } from "@/agents/agentMode/hiddenAgentChats";
 export type {
@@ -143,6 +160,7 @@ export type { ModelEnableGroup } from "@/components/ui/ModelEnableList";
 export { PlanPreviewView } from "./ui/PlanPreviewView";
 export { NoteQuotes } from "@/noteQuotes/NoteQuotes";
 export { openReportIssueModal } from "./ui/ReportIssueModal";
+export { CopilotPlusUsageReader } from "./backends/shared/copilotPlusUsage";
 export { closeRestoredTurnDiffs, registerTurnDiffCommands, TurnDiffView } from "./ui/TurnDiffView";
 export {
   backendDisplayOrder,
@@ -153,16 +171,41 @@ export { frameSink as acpFrameSink, setFrameSinkVaultBasePath } from "./session/
 export { MAX_PROVIDED_TOOL_NAME_LENGTH } from "./session/copilotMcpServer";
 export { getManagedSkills, SkillManager, SkillsSettings } from "./skills";
 export type { Skill } from "./skills";
-function useChatTabsOnboarding(): ReturnType<CopilotHomeFeatures["useChatTabsOnboarding"]> {
+// Each one-time dialog waits for a load where no other one showed, so a user who updates past several never
+// gets them stacked. https://github.com/Brevilabs/obsidian-copilot-private/issues/1195
+const oneTimeDialogShownThisLoad = new WeakSet<App>();
+
+function useOneTimeDialog(): ReturnType<CopilotHomeFeatures["useOneTimeDialog"]> {
   const app = useApp();
-  const { enableTabManagement, chatTabsOnboardingSeen } = useSettingsValue();
-  const show = useCallback(() => {
+  const settings = useSettingsValue();
+  const license = useLicenseState().status;
+  const { enableTabManagement, chatTabsOnboardingSeen, plusToolsMigration } = settings;
+  const { premiumWebSearch, youtubeTranscripts, xPosts } = settings;
+  const showChatTabs = useCallback(() => {
+    oneTimeDialogShownThisLoad.add(app);
     updateSetting("chatTabsOnboardingSeen", true);
     new ChatTabsOnboardingModal(app, (ownerWindow) =>
-      openCopilotSettings(app, ownerWindow, "advanced")
+      openCopilotSettings(app, ownerWindow, "basic", "enableTabManagement")
     ).open();
   }, [app]);
-  return enableTabManagement || chatTabsOnboardingSeen ? null : show;
+  const showPlusToolsUpdate = useMemo(
+    () =>
+      plusToolsMigration
+        ? () => {
+            oneTimeDialogShownThisLoad.add(app);
+            updateSetting("plusToolsMigration", undefined);
+            new PlusToolsUpdateModal(
+              app,
+              { premiumWebSearch, youtubeTranscripts, xPosts },
+              (ownerWindow) => openCopilotSettings(app, ownerWindow, "plus")
+            ).open();
+          }
+        : null,
+    [app, plusToolsMigration, premiumWebSearch, youtubeTranscripts, xPosts]
+  );
+  if (oneTimeDialogShownThisLoad.has(app)) return null;
+  if (!enableTabManagement && !chatTabsOnboardingSeen) return showChatTabs;
+  return license === "active" ? showPlusToolsUpdate : null;
 }
 
 function isAgentModeEnabled(): boolean {
@@ -182,7 +225,7 @@ export const copilotHomeFeatures: CopilotHomeFeatures = {
   useProject: useChatProject,
   useProjectNames: useProjectNamesById,
   useTabManagement: () => useSettingsValue().enableTabManagement,
-  useChatTabsOnboarding,
+  useOneTimeDialog,
   teammateTitle: agentTitle,
 };
 
@@ -232,8 +275,8 @@ function spawnModelConfigKey(
     .join("\n");
 }
 
-// The OpenArtifacts tools have no switch: a user without Copilot Plus gets the upgrade offer when they call one.
-// https://github.com/Brevilabs/obsidian-copilot-private/issues/746
+// The OpenArtifacts tools follow their Plus switch and the license, like the web tools, so free users' agents never see them.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1193
 // The Excalidraw tools follow the Excalidraw plugin rather than a setting, so they appear only where drawings can be made.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/787
 // obsidian_cli follows Obsidian's per-device CLI setting, since every call fails while that setting is off.
@@ -253,6 +296,12 @@ export function isCopilotToolOn(toolName: string, settings: CopilotSettings, app
   }
   if (toolName === OBSIDIAN_CLI_TOOL_NAME) {
     return isObsidianCliEnabled();
+  }
+  if (isPlusTool(toolName)) {
+    return isPlusToolOn(toolName, settings);
+  }
+  if (OPENARTIFACTS_TOOL_NAMES.has(toolName)) {
+    return isPlusSwitchOn("openArtifacts", settings);
   }
   return true;
 }
@@ -375,6 +424,16 @@ export function createAgentSessionManager(
         getVaultBase: () => getVaultBase(app),
         openInBrowser: (url) => window.open(url, "_blank", "noopener,noreferrer"),
       }),
+      ...createPlusTools({
+        brevilabs: plugin.brevilabsClient,
+        customServices: {
+          isOn: isSelfHostModeValid,
+          hasSearchKey: hasSelfHostSearchKey,
+          hasYoutubeKey: () => !!getSettings().supadataApiKey,
+          webSearch: selfHostWebSearch,
+          youtube4llm: selfHostYoutube4llm,
+        },
+      }),
       ...createExcalidrawTools(() => getExcalidrawApi(app)),
       {
         definition: OBSIDIAN_CLI_TOOL,
@@ -435,20 +494,12 @@ export function createAgentSessionManager(
           ]
         : []),
     ],
-    connectorTools,
-    runsRelaySkillScript
+    connectorTools
   );
   plugin.register(relistOnAgentsChange(customAgents, () => copilotMcpServer.notifyToolsChanged()));
   const backendStartServices: BackendStartServices = {
     clientVersion: plugin.manifest.version,
     modelManagement: plugin.modelManagement,
-    getSelfHostWebSearchChannel: () => {
-      const bridge = plugin.selfHostWebSearchAgentBridge;
-      if (!bridge) {
-        throw new Error("Copilot self-host web search channel is unavailable.");
-      }
-      return bridge.getChannel();
-    },
     findCallingChat: (backendId, backendSessionId) =>
       managerRef?.findCallingChat(backendId, backendSessionId) ?? null,
   };
@@ -498,6 +549,10 @@ export function createAgentSessionManager(
     ],
     copilotMcpServer,
     teammateAccess,
+    judgeWaitingOnYou: async (replyText) =>
+      isWaitingOnYouEnabled(getSettings())
+        ? judgeWaitingOnYou(plugin.brevilabsClient, replyText)
+        : null,
     resolveAgent: async (slug) => {
       const vaultBase = getVaultBase(app);
       return vaultBase ? loadAgentSessionPrompt(customAgents, slug, vaultBase) : null;
@@ -573,6 +628,16 @@ export function createAgentSessionManager(
     }
   };
   subscribeToSystemPromptChange(refreshSystemPromptAffected);
+  // Open chats list the Plus tools again when a switch or the license changes, and the agents that bake the
+  // tool line into their prompt pick it up. https://github.com/Brevilabs/obsidian-copilot-private/issues/1191
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1193
+  plugin.register(
+    subscribeToSettingsChange((prev, next) => {
+      if (!plusToolsChanged(prev, next)) return;
+      copilotMcpServer.notifyToolsChanged();
+      refreshSystemPromptAffected();
+    })
+  );
   // Codex and OpenCode bake the feedback pointer into their prompt at spawn, so toggling cards must reach a running backend.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/672
   subscribeToSettingsChange((prev, next) => {
@@ -615,16 +680,12 @@ export function createAgentSessionManager(
     }
     const prevFolder = deriveSkillsFolder(prev);
     const nextFolder = deriveSkillsFolder(next);
-    // Removing a key must refresh relay skills even before paid status updates.
-    // https://github.com/logancyang/obsidian-copilot/issues/4239
     const builtinSkillAvailabilityChanged =
       prev.enableMiyoSearchSkill !== next.enableMiyoSearchSkill ||
       prev.enableMiyoDocumentProcessing !== next.enableMiyoDocumentProcessing ||
       prev.enableMiyo !== next.enableMiyo ||
       prev.miyoConnectionMode !== next.miyoConnectionMode ||
-      prev.miyoServerUrl !== next.miyoServerUrl ||
-      prev.isPaidUser !== next.isPaidUser ||
-      prev.plusLicenseKey !== next.plusLicenseKey;
+      prev.miyoServerUrl !== next.miyoServerUrl;
     if (
       prevFolder !== nextFolder ||
       builtinSkillAvailabilityChanged ||

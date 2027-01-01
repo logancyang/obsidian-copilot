@@ -55,7 +55,7 @@ describe("CustomConnectorRow", () => {
       const { row, onShowTools } = renderRow({ kind: "connected", tools: THREE_TOOLS });
 
       expect(row.getByText("Custom")).toBeTruthy();
-      expect(row.getByText(/^Connected ·/)).toBeTruthy();
+      expect(row.getByText("Connected")).toBeTruthy();
       expect(row.queryByRole("button", { name: "Try again" })).toBeNull();
       fireEvent.click(row.getByRole("button", { name: "3 tools" }));
       expect(onShowTools).toHaveBeenCalledWith("github");
@@ -93,8 +93,7 @@ describe("CustomConnectorRow", () => {
     ])("colors %j red only when it needs the user (%s: %s)", (status, text, red) => {
       const { row } = renderRow(status);
 
-      const line = row.getByText(text).parentElement?.parentElement;
-      expect(line?.className.includes("tw-text-error")).toBe(red);
+      expect(row.getByText(text).className.includes("tw-text-error")).toBe(red);
     });
 
     it(`keeps a long reason, such as a whole HTTP error page, on one truncated line: ${ISSUE}`, () => {

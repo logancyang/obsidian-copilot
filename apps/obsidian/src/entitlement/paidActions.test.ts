@@ -77,7 +77,6 @@ describe("paidActions", () => {
   describe("authorizePaidAction()", () => {
     it.each([
       ["ai_boost_attempt", "search_ai_boost"],
-      ["ai_boost_enable", "search_ai_boost"],
       ["teammate_create", "custom_agents"],
       ["connector_activate", "connectors"],
     ] as const)(

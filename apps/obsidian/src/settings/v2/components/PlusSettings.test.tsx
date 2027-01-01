@@ -1,25 +1,22 @@
 import { DEFAULT_SETTINGS } from "@/constants";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 
-const updateSetting = jest.fn<void, unknown[]>();
+const setSettings = jest.fn<void, unknown[]>();
 const mockApp = {};
 let currentSettings = { ...DEFAULT_SETTINGS };
 jest.mock("@/settings/model", () => ({
-  updateSetting: (...a: unknown[]) => updateSetting(...a),
+  setSettings: (...a: unknown[]) => setSettings(...a),
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real hook; name must match the export
   useSettingsValue: () => currentSettings,
 }));
 
 let mockLicenseState: { status: string; plan?: string } = { status: "none" };
-let mockIsPaidUser: boolean | undefined = false;
 const navigateToPlusPage = jest.fn<void, unknown[]>();
 const checkIsPaidUser = jest.fn<Promise<boolean | undefined>, unknown[]>();
 jest.mock("@/plusUtils", () => ({
   // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real hook
   useLicenseState: () => mockLicenseState,
-  // eslint-disable-next-line @eslint-react/hooks-extra/no-unnecessary-use-prefix -- mocks the real hook
-  useIsPaidUser: () => mockIsPaidUser,
   checkIsPaidUser: (...a: unknown[]) => checkIsPaidUser(...a),
   navigateToPlusPage: (...a: unknown[]) => navigateToPlusPage(...a),
 }));
@@ -29,20 +26,43 @@ jest.mock("@/context", () => ({
   useApp: () => mockApp,
 }));
 
+const mockWelcomeOpened = jest.fn<void, unknown[]>();
 jest.mock("@/components/modals/CopilotPlusWelcomeModal", () => ({
   CopilotPlusWelcomeModal: class {
+    constructor(...args: unknown[]) {
+      mockWelcomeOpened(...args);
+    }
     open() {}
   },
 }));
 
+const mockConfirmRemoveLicense = jest.fn<void, unknown[]>();
+jest.mock("@/settings/v2/components/confirmRemoveLicense", () => ({
+  confirmRemoveLicense: (...args: unknown[]) => mockConfirmRemoveLicense(...args),
+}));
+
 import { PlusSettings } from "./PlusSettings";
+
+const ISSUE_1195 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1195";
+const ISSUE_1200 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1200";
+
+const button = (name: string) => screen.getByRole("button", { name });
+
+const typeKey = (key: string) =>
+  fireEvent.change(screen.getByLabelText("License key"), { target: { value: key } });
+
+const applyKey = async (key: string) => {
+  typeKey(key);
+  await act(async () => {
+    button("Apply").click();
+  });
+};
 
 describe("PlusSettings", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     currentSettings = { ...DEFAULT_SETTINGS };
     mockLicenseState = { status: "none" };
-    mockIsPaidUser = false;
   });
 
   describe("PlusSettings()", () => {
@@ -51,84 +71,125 @@ describe("PlusSettings", () => {
 
       expect(screen.getByText("Current plan: Free")).toBeTruthy();
       expect(screen.queryByText("Copilot license")).toBeNull();
-      screen.getByRole("button", { name: "Upgrade to Plus" }).click();
+      fireEvent.click(button("Upgrade to Plus"));
       expect(navigateToPlusPage).toHaveBeenCalledWith("settings");
     });
 
-    it("tags the Miyo link in the license section with its surface", () => {
+    it(`shows nothing once a key works, so the page starts with its settings (${ISSUE_1200})`, () => {
       mockLicenseState = { status: "active", plan: "plus" };
-      mockIsPaidUser = true;
 
-      render(<PlusSettings />);
+      const { container } = render(<PlusSettings onSeeFeatures={jest.fn()} />);
 
-      expect(screen.getByRole("link", { name: "Miyo" }).getAttribute("href")).toBe(
-        "https://www.miyo.md/?utm_source=obsidian_copilot&utm_medium=license_settings"
-      );
+      expect(container.textContent).toBe("");
     });
 
-    it("sends the paid plans link to pricing with settings attribution — https://github.com/Brevilabs/obsidian-copilot-private/issues/640", () => {
-      mockLicenseState = { status: "active", plan: "plus" };
-      mockIsPaidUser = true;
-
-      render(<PlusSettings />);
-
-      expect(screen.getByRole("link", { name: "Copilot paid plans" }).getAttribute("href")).toBe(
-        "https://www.obsidiancopilot.com/pricing?utm_source=obsidian_copilot&utm_medium=settings"
-      );
-    });
-
-    it("names a lifetime purchase Lifetime rather than its stored plan", () => {
-      mockLicenseState = { status: "active", plan: "believer" };
-      mockIsPaidUser = true;
-
-      render(<PlusSettings />);
-
-      expect(screen.getByText("Lifetime")).toBeTruthy();
-      expect(screen.queryByText(/believer/i)).toBeNull();
-    });
-
-    it("shows a recurring plan under its own name", () => {
-      mockLicenseState = { status: "active", plan: "lite" };
-      mockIsPaidUser = true;
-
-      render(<PlusSettings />);
-
-      expect(screen.getByText("lite")).toBeTruthy();
-    });
-
-    it("reports a stored key that grants nothing as inactive, alongside the pitch", () => {
+    it(`offers another key, renewing and removing when the stored key is inactive, without filling that key in (${ISSUE_1200})`, () => {
+      currentSettings = { ...DEFAULT_SETTINGS, plusLicenseKey: "expired-key" };
       mockLicenseState = { status: "inactive" };
-
       render(<PlusSettings />);
 
       expect(screen.getByText("Inactive")).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Upgrade to Plus" })).toBeTruthy();
-      expect(screen.getByPlaceholderText("Enter your license key")).toBeTruthy();
+      fireEvent.click(button("Renew plan"));
+      expect(navigateToPlusPage).toHaveBeenCalledWith("settings");
+      fireEvent.click(button("Remove"));
+      expect(mockConfirmRemoveLicense).toHaveBeenCalledWith(mockApp);
+      fireEvent.click(button("Enter another key"));
+      expect(screen.getByLabelText<HTMLInputElement>("License key").value).toBe("");
+      expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
     });
 
-    it("says nothing about a key while its validation is still in flight", async () => {
-      mockLicenseState = { status: "inactive" };
+    it("opens the Plus tab from a free user's card — https://github.com/Brevilabs/obsidian-copilot-private/issues/1194", () => {
+      const onSeeFeatures = jest.fn();
+      render(<PlusSettings onSeeFeatures={onSeeFeatures} />);
+
+      fireEvent.click(button("on the Plus tab"));
+      expect(onSeeFeatures).toHaveBeenCalledTimes(1);
+    });
+
+    it(`keeps a free user's card in place while their key is checked and after it is rejected, until they type again (${ISSUE_1200})`, async () => {
       let resolveValidation: (value: boolean) => void = () => {};
       checkIsPaidUser.mockReturnValue(
         new Promise<boolean>((resolve) => {
           resolveValidation = resolve;
         })
       );
-
-      render(<PlusSettings />);
-      act(() => {
-        screen.getByRole("button", { name: "Apply" }).click();
-      });
+      const { rerender } = render(<PlusSettings />);
+      fireEvent.click(button("Enter license key"));
+      await applyKey("wrong-key");
+      mockLicenseState = { status: "inactive" };
+      rerender(<PlusSettings />);
 
       expect(checkIsPaidUser).toHaveBeenCalledWith(mockApp, { trigger: "manual" });
-      expect(screen.queryByText("Inactive")).toBeNull();
-      expect(screen.getByPlaceholderText("Enter your license key")).toBeTruthy();
+      expect(screen.getByText("Current plan: Free")).toBeTruthy();
+      expect(button("Apply")).toHaveProperty("disabled", true);
 
       await act(async () => {
-        resolveValidation(true);
+        resolveValidation(false);
       });
+      expect(screen.getByText("Current plan: Free")).toBeTruthy();
+      expect(screen.getByRole("alert")).toBeTruthy();
 
-      expect(screen.getByText("Inactive")).toBeTruthy();
+      typeKey("wrong-key-2");
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+
+    it(`starts from Enter license key again when a license that worked is removed (${ISSUE_1200})`, async () => {
+      checkIsPaidUser.mockResolvedValue(true);
+      const { rerender } = render(<PlusSettings />);
+      fireEvent.click(button("Enter license key"));
+      await applyKey("key-123");
+      mockLicenseState = { status: "active", plan: "plus" };
+      rerender(<PlusSettings />);
+      mockLicenseState = { status: "none" };
+      rerender(<PlusSettings />);
+
+      expect(button("Enter license key")).toBeTruthy();
+      expect(screen.queryByLabelText("License key")).toBeNull();
+    });
+
+    it.each([
+      ["with the Plus tab link on Basic", jest.fn()],
+      ["with no link on the Plus tab itself", undefined],
+    ])(`welcomes a key that applies, %s (${ISSUE_1195})`, async (_where, onSeeFeatures) => {
+      checkIsPaidUser.mockResolvedValue(true);
+      render(<PlusSettings onSeeFeatures={onSeeFeatures} />);
+
+      fireEvent.click(button("Enter license key"));
+      await applyKey("key-123");
+
+      expect(mockWelcomeOpened.mock.calls).toEqual([[mockApp, onSeeFeatures]]);
+    });
+
+    it(`drops the Plus tools update record with the key it saves, before the license can turn active (${ISSUE_1195})`, async () => {
+      currentSettings = { ...DEFAULT_SETTINGS, plusToolsMigration: true };
+      checkIsPaidUser.mockReturnValue(new Promise(() => {}));
+      render(<PlusSettings />);
+
+      fireEvent.click(button("Enter license key"));
+      await applyKey("key-123");
+
+      expect(setSettings.mock.calls).toStrictEqual([
+        [{ plusLicenseKey: "key-123", plusToolsMigration: undefined }],
+      ]);
+      expect(setSettings.mock.invocationCallOrder[0]).toBeLessThan(
+        checkIsPaidUser.mock.invocationCallOrder[0]
+      );
+    });
+
+    it(`puts the Plus tools update record back when the key fails to apply, since no welcome dialog replaces it (${ISSUE_1195})`, async () => {
+      currentSettings = { ...DEFAULT_SETTINGS, plusToolsMigration: true };
+      checkIsPaidUser.mockResolvedValue(false);
+      render(<PlusSettings />);
+
+      fireEvent.click(button("Enter license key"));
+      await applyKey("expired-key");
+
+      expect(setSettings.mock.calls).toStrictEqual([
+        [{ plusLicenseKey: "expired-key", plusToolsMigration: undefined }],
+        [{ plusToolsMigration: true }],
+      ]);
+      expect(screen.getByRole("alert")).toBeTruthy();
+      expect(mockWelcomeOpened).not.toHaveBeenCalled();
     });
   });
 });

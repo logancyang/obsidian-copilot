@@ -10,10 +10,10 @@ for which models work where.
 
 ## Enable models and choose defaults
 
-Open **Settings → Copilot → Basic → Agents**.
+Open **Settings → Copilot → Basic**.
 
-1. Set **Default agent** to the agent you want when a new chat opens.
-2. Select **OpenCode**, **Claude**, **Codex**, or **Quick Chat**.
+1. Under **Agents**, set **Default agent** to the agent you want when a new chat opens.
+2. Select the tab for **OpenCode**, **Claude**, **Codex**, or **Quick Chat**.
 3. Turn on the models you want shown in that experience's model picker.
 4. Choose **Default model**. For an agent, **Agent default** leaves the choice
    to that agent.
@@ -27,7 +27,7 @@ The four lists are independent:
 - **Claude** and **Codex** show only models reported by their installed tools.
   Their CLI accounts own access and billing; BYOK models are not added to these
   lists.
-- **Quick Chat models** contains Copilot-hosted and BYOK chat models. Agent-owned
+- **Quick Chat** contains Copilot-hosted and BYOK chat models. Agent-owned
   models do not appear here.
 
 New BYOK chat models start enabled for both Quick Chat and OpenCode. You can
@@ -62,7 +62,7 @@ defaults are used for new chats. Changes to an explicit
 default apply to open chats on their next turn; choosing **Agent default**
 leaves open chats unchanged.
 
-In **Quick Chat**, the picker shows only enabled **Quick Chat models**. Its
+In **Quick Chat**, the picker shows only the models turned on in the **Quick Chat** tab. Its
 **Default model** is the model new Quick Chat conversations start with.
 
 ### Effort and reloads

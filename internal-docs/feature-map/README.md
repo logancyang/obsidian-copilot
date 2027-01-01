@@ -25,7 +25,7 @@ The feature file a change touches defines its coverage set. Also drive every jou
 ## Start
 
 - [copilot-home](copilot-home.md): start a chat, pick a teammate and project, switch chats and browse `All chats`.
-- [copilot-search](copilot-search.md): search notes, chats, actions, teammates and projects. With Miyo connected, Plus users can turn on AI boost.
+- [copilot-search](copilot-search.md): search notes, chats, actions, teammates and projects. With Miyo connected, AI boost ranks the notes for Plus users.
 - [new-teammate-dialog](new-teammate-dialog.md): the `New teammate` dialog that makes a teammate.
 
 ## Chats
@@ -33,7 +33,7 @@ The feature file a change touches defines its coverage set. Also drive every jou
 - [find-in-chat](find-in-chat.md): the bar that slides down over the chat’s top bar to find text in the open chat.
 - [teammate-profile](teammate-profile.md): a teammate's page in the sidebar: its name, face and title, its two files, its model, a new chat with it, and Delete.
 - [chat-rows](chat-rows.md): one chat in a list, wherever chats are listed.
-- [chat-tabs](chat-tabs.md): optional tabs in Copilot Chat, one per opened chat, with `Enable tab management` (Advanced) on.
+- [chat-tabs](chat-tabs.md): optional tabs in Copilot Chat, one per opened chat, with `Enable tab management` (Basic) on.
 - [chat-controls](chat-controls.md): project files, Usage, tasks, saving and More actions above the chat input.
 
 ## Conversation
@@ -52,7 +52,8 @@ The feature file a change touches defines its coverage set. Also drive every jou
 
 - [projects](projects.md): create and pick a project, manage its files and link context in a chat.
 - [relevant-notes](relevant-notes.md): Relevant Notes over the Copilot home and in its own pane.
-- [builtin-skills](builtin-skills.md): bundled skills, Plus availability, and saved agent choices.
+- [builtin-skills](builtin-skills.md): bundled Obsidian skills and saved agent choices.
+- [plus-tab](plus-tab.md): the license on `Basic` and the Plus tab, and the Plus tab's switch for each Plus tool and feature, its guide, and where the rest of the plan is set up.
 - [agent-setup](agent-setup.md): choose and install an agent, sign in, default model and effort.
 - [report-issue](report-issue.md): the Report an issue flow.
 

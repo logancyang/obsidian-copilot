@@ -76,13 +76,15 @@ import {
   isSelfHostModeValid,
   markPaidPendingEntitlement,
   navigateToPlusPage,
+  removeLicense,
   turnOffPaid,
   subscribeToEntitlementChange,
   useIsSelfHostEligible,
+  useIsEntitlementVerificationPending,
   useLicenseState,
   verifyCachedEntitlement,
 } from "@/plusUtils";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { Notice } from "obsidian";
 
 const FUTURE_EXP_SECONDS = 9_999_999_999;
@@ -549,6 +551,18 @@ describe("plusUtils", () => {
     });
   });
 
+  describe("useIsEntitlementVerificationPending()", () => {
+    it("is true while the stored token is unverified and turns false once it is verified", async () => {
+      mockGetSettings.mockReturnValue(tokenBackedSettings({ entitlementToken: "fresh-token" }));
+      const { result } = renderHook(() => useIsEntitlementVerificationPending());
+      expect(result.current).toBe(true);
+
+      await act(() => verifySessionFeatures(["connectors"]));
+
+      expect(result.current).toBe(false);
+    });
+  });
+
   describe("isEntitlementExpired()", () => {
     it("is true only for a stored expiry that has passed", () => {
       expect(isEntitlementExpired(buildSettings({ entitlementExpiresAt: Date.now() - 1 }))).toBe(
@@ -599,6 +613,24 @@ describe("plusUtils", () => {
       mockGetSettings.mockReturnValue(buildSettings({ enableSelfHostMode: true, ...pendingState }));
       expect(hasVerifiedFeature("multi_agent")).toBe(false);
       expect(isSelfHostModeValid()).toBe(false);
+    });
+  });
+
+  describe("removeLicense()", () => {
+    it("clears the stored key and everything it granted in one settings write https://github.com/Brevilabs/obsidian-copilot-private/issues/1200", () => {
+      removeLicense();
+
+      expect(mockSetSettings.mock.calls).toEqual([
+        [
+          {
+            plusLicenseKey: "",
+            isPaidUser: false,
+            isPlusUser: false,
+            entitlementToken: "",
+            entitlementExpiresAt: 0,
+          },
+        ],
+      ]);
     });
   });
 

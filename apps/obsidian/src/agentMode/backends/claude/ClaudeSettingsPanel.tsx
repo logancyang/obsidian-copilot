@@ -2,7 +2,7 @@ import { EnvOverridesSetting } from "@/agentMode/backends/shared/EnvOverridesSet
 import { ClaudeAutoMemorySetting } from "@/agentMode/backends/claude/ui/ClaudeAutoMemorySetting";
 import { ClaudeAutoModePermissionSetting } from "@/agentMode/backends/claude/ui/ClaudeAutoModePermissionSetting";
 import { SettingItem } from "@/components/ui/setting-item";
-import type { App, PluginManifest } from "obsidian";
+import type { App } from "obsidian";
 import { useSettingsValue } from "@/settings/model";
 import { openWithSystemDefault } from "@/utils/openWithSystemDefault";
 import { getVaultBase } from "@/utils/vaultPath";
@@ -15,13 +15,11 @@ import {
 
 interface Props {
   app: App;
-  manifest: PluginManifest;
 }
 
-export const ClaudeSettingsPanel: React.FC<Props> = ({ app, manifest }) => {
+export const ClaudeSettingsPanel: React.FC<Props> = ({ app }) => {
   const settings = useSettingsValue();
   const vaultBase = getVaultBase(app);
-  const clientVersion = manifest.version;
   const autoMemory = settings.agentMode?.backends?.claude?.autoMemory;
   const envOverridesKey = JSON.stringify(settings.agentMode?.backends?.claude?.envOverrides ?? {});
   const [memoryFolder, setMemoryFolder] = React.useState<string | undefined>();
@@ -29,13 +27,13 @@ export const ClaudeSettingsPanel: React.FC<Props> = ({ app, manifest }) => {
   React.useEffect(() => {
     if (!vaultBase) return;
     let current = true;
-    void findClaudeAutoMemoryFolder(vaultBase, clientVersion).then((folder) => {
+    void findClaudeAutoMemoryFolder(vaultBase).then((folder) => {
       if (current) setMemoryFolder(folder);
     });
     return () => {
       current = false;
     };
-  }, [vaultBase, clientVersion, autoMemory, envOverridesKey]);
+  }, [vaultBase, autoMemory, envOverridesKey]);
 
   return (
     <>
@@ -47,7 +45,7 @@ export const ClaudeSettingsPanel: React.FC<Props> = ({ app, manifest }) => {
       <SettingItem
         type="switch"
         title="Show extended thinking"
-        description="Show the model's reasoning as it works. Uses more tokens."
+        description="Uses more tokens."
         checked={Boolean(settings.agentMode?.backends?.claude?.enableThinking)}
         onCheckedChange={(checked) => updateClaudeFields({ enableThinking: checked })}
       />
@@ -57,12 +55,12 @@ export const ClaudeSettingsPanel: React.FC<Props> = ({ app, manifest }) => {
         title="Claude in Chrome"
         description={
           <>
-            Let Claude use your Chrome browser. Requires the{" "}
+            Requires the{" "}
             <a
               href="https://claude.com/chrome"
               target="_blank"
               rel="noopener noreferrer"
-              className="tw-text-accent"
+              className="tw-text-accent tw-no-underline hover:tw-underline"
             >
               Claude in Chrome extension
             </a>
@@ -81,10 +79,9 @@ export const ClaudeSettingsPanel: React.FC<Props> = ({ app, manifest }) => {
       />
 
       <EnvOverridesSetting
-        backendDisplayName="Claude"
         value={settings.agentMode?.backends?.claude?.envOverrides}
         onChange={(next) => updateClaudeFields({ envOverrides: next })}
-        hintExamples={["CLAUDE_CONFIG_DIR", "HTTPS_PROXY"]}
+        nameExample="CLAUDE_CONFIG_DIR"
       />
     </>
   );

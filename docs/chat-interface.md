@@ -25,7 +25,7 @@ In the phone's right sidebar, the message box sits above the keyboard while typi
 
 Use the model picker below the message box. It shows only models enabled under **Settings → Copilot → Basic → Agents → Quick Chat**, including Copilot-hosted and bring-your-own-key models.
 
-To change the list, open that tab and turn models on or off. **Default model** there is the model new Quick Chats start with. On mobile, the list is under **Basic → Quick Chat models**.
+To change the list, open that tab and turn models on or off. **Default model** there is the model new Quick Chats start with. On mobile, the list is under **Basic → Quick Chat**.
 
 ## Choose a chat mode
 

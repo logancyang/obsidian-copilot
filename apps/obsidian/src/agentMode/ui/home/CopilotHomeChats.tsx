@@ -8,6 +8,8 @@ import { openChangedNote } from "@/agentMode/ui/openChangedNote";
 import {
   groupHomeChats,
   homeChatStatus,
+  isUnread,
+  isWaitingOnYou,
   type LiveChatIds,
 } from "@/agentMode/ui/home/homeChatGroups";
 import type { HomeChatPicks } from "@/agentMode/ui/home/homeChatPicks";
@@ -49,6 +51,7 @@ export interface CopilotHomeChatsProps {
   onOpen: (id: string) => void;
   onOpenFile: (path: string) => void;
   onMarkRead: (id: string) => void;
+  onMarkDone: (id: string) => void;
   onFocusLost: () => void;
   oneLine?: boolean;
   currentChatId?: string;
@@ -56,8 +59,9 @@ export interface CopilotHomeChatsProps {
 
 const STEP = 50;
 const NO_CHATS: readonly ChatHistoryItem[] = Object.freeze([]);
+const CARD_TILE_CLASS = "tw-rounded-[10px] tw-border tw-border-solid tw-border-transparent";
 const TINTED_CARD_CLASS =
-  "tw-rounded-[10px] tw-border tw-border-solid tw-border-transparent tw-bg-[color-mix(in_srgb,var(--color-blue)_9%,var(--background-secondary))] [--recent-chat-badge:color-mix(in_srgb,var(--text-normal)_9%,transparent)]";
+  "tw-bg-[color-mix(in_srgb,var(--color-blue)_9%,var(--background-secondary))] [--recent-chat-badge:color-mix(in_srgb,var(--text-normal)_9%,transparent)]";
 const GROUP_LABEL_CLASS =
   "tw-px-1 tw-pb-1.5 tw-text-ui-small tw-font-medium tw-leading-[1.4] tw-text-faint";
 const SHORT_GROUP_LABEL_CLASS = "tw-pb-0.5 tw-pt-3";
@@ -249,6 +253,7 @@ export function CopilotHomeChats({
   onOpen,
   onOpenFile,
   onMarkRead,
+  onMarkDone,
   onFocusLost,
   oneLine: paneIsShort = false,
   currentChatId,
@@ -326,6 +331,7 @@ export function CopilotHomeChats({
       key={item.id}
       item={item}
       status={homeChatStatus(item, live)}
+      waitingDetectedByAi={isWaitingOnYou(item, live)}
       current={item.id === currentChatId}
       teammate={getTeammate(item)}
       projectName={item.projectId ? projectNamesById[item.projectId] : undefined}
@@ -335,6 +341,9 @@ export function CopilotHomeChats({
       // Mark as read cannot dismiss a chat whose agent waits on the user; only an answer can.
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/1063
       onMarkRead={item.unread && !live.waiting.has(item.id) ? onMarkRead : undefined}
+      // Copilot can misjudge a reply as waiting on the user, and only the user can say the chat is done.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1187
+      onMarkDone={isWaitingOnYou(item, live) ? onMarkDone : undefined}
       onArchive={archive}
       onFocusLost={onFocusLost}
       actions={actions}
@@ -358,7 +367,13 @@ export function CopilotHomeChats({
     }
   };
   const tinted = (item: ChatHistoryItem) => (
-    <div key={item.id} data-chat-tile="" className={TINTED_CARD_CLASS}>
+    <div
+      key={item.id}
+      data-chat-tile=""
+      // Only an unread chat is tinted, so a read chat still waiting on the user stands apart from new replies.
+      // https://github.com/Brevilabs/obsidian-copilot-private/issues/1187
+      className={cn(CARD_TILE_CLASS, isUnread(item, live) && TINTED_CARD_CLASS)}
+    >
       {renderCard(item)}
     </div>
   );
@@ -436,7 +451,7 @@ export function CopilotHomeChats({
             >
               {needYouHeading(needYou.length)}
             </div>
-            {/* All chats tints each card that needs the user as the home does; its one-line rows keep them in one shaded
+            {/* All chats tints each unread card that needs the user as the home does; its one-line rows keep them in one shaded
                 group. https://github.com/Brevilabs/obsidian-copilot-private/issues/1146 */}
             <div className={cn("tw-flex tw-flex-col tw-gap-2", oneLine && "tw-gap-0 tw-pb-0.5")}>
               {needYou.map((item) => (oneLine ? renderCard(item) : tinted(item)))}
@@ -464,7 +479,13 @@ export function CopilotHomeChats({
 
 export type HomeChatData = Pick<
   CopilotHomeChatsProps,
-  "live" | "openChatIds" | "actions" | "resolveImageSrc" | "onOpenFile" | "onMarkRead"
+  | "live"
+  | "openChatIds"
+  | "actions"
+  | "resolveImageSrc"
+  | "onOpenFile"
+  | "onMarkRead"
+  | "onMarkDone"
 >;
 
 export function useHomeChatData(
@@ -506,6 +527,14 @@ export function useHomeChatData(
       manager
         .markRead(id)
         .catch((error) => logError("[AgentMode] mark chat as read failed", error));
+    },
+    [manager]
+  );
+  const onMarkDone = useCallback(
+    (id: string) => {
+      manager
+        .markDone(id)
+        .catch((error) => logError("[AgentMode] mark chat as done failed", error));
     },
     [manager]
   );
@@ -559,5 +588,6 @@ export function useHomeChatData(
     resolveImageSrc: resolveReplyImage,
     onOpenFile,
     onMarkRead,
+    onMarkDone,
   };
 }

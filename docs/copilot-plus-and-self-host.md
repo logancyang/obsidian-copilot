@@ -42,6 +42,9 @@ Plus includes everything in Free, and adds:
 - [Premium web search](premium-web-search.md) for your agents.
 - [YouTube videos](youtube.md) and [X posts](x-posts.md) your agents can read for you.
 - [OpenArtifacts](openartifacts.md) to share agent work with anyone.
+- [AI chat status](ai-chat-status.md), where Copilot keeps a chat in view while its reply waits on your answer.
+
+**Settings → Copilot → Plus** lists them all. AI boost search, premium web search, YouTube, X, OpenArtifacts and AI chat status are on by default, each with its own switch. Without Plus, the tab shows each feature with a link to its guide, and **See plans** at the bottom.
 
 Plus is for people who want Copilot to provide both the models and the services around them.
 
@@ -63,27 +66,58 @@ The label in the model picker tells you which service handles the conversation. 
 
 A Claude or ChatGPT subscription is not an API key. Use the Claude or Codex agent setup for those subscriptions. Use BYOK only when you have API access or an OpenAI-compatible endpoint.
 
+## What each Plus feature shares
+
+Plus features need to send some of your data to Brevilabs, the company behind Copilot. Each one sends only what it needs, and only when it runs.
+
+| Feature                                                               | What it sends to Brevilabs                                                                      |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| [Premium models](premium-models.md#whats-shared-with-copilot)         | Your messages, the notes and files you attach or the agent reads, and tool results              |
+| [Copilot Teammates](copilot-teammates.md#whats-shared-with-copilot)   | Nothing extra. With a premium model, the chat is shared like any other                          |
+| [Connectors](connectors.md#whats-shared-with-copilot)                 | Nothing on its way to the service. With a premium model, results are shared as part of the chat |
+| [Premium web search](premium-web-search.md#whats-shared-with-copilot) | The search text or page link                                                                    |
+| [YouTube](youtube.md#whats-shared-with-copilot)                       | The video link                                                                                  |
+| [X](x-posts.md#whats-shared-with-copilot)                             | The post link                                                                                   |
+| [OpenArtifacts](openartifacts.md#whats-shared-with-copilot)           | The page you publish, the people you invite and replies to comments                             |
+| [AI chat status](ai-chat-status.md#whats-shared-with-copilot)         | The last 1,500 characters of each agent reply                                                   |
+| [AI boost search](ai-boost.md#whats-shared-with-copilot)              | Your search text, and details and excerpts of up to 25 matching files                           |
+
+Requests also carry your license key. Most include your Copilot version and a random ID made for your vault.
+
+**What Brevilabs keeps:** the pages you publish with OpenArtifacts, until you delete them, and usage records: which feature or model you used, how much, and whether it worked. The content of every other request is gone once the result comes back. Providers that run a feature may keep limited security logs.
+
+**Training:** your notes, messages and results are never used to train models.
+
+To stop a feature from sending anything, turn it off under **Settings → Copilot → Plus**. The [privacy policy](https://www.obsidiancopilot.com/en/privacy) has the full terms.
+
 ## Understand service data routes
 
 The selected model is only one possible route. A feature may call another service for the part of the task you asked it to perform:
 
-- A **Copilot-hosted Skill** sends the search query or URL needed by that Skill to Brevilabs.
-- In [Copilot search](copilot-search.md), desktop searches for chats, actions, teammates and projects run on your device. With Miyo connected, **All** and **Notes** use your configured Miyo server. If you turn on [AI boost search](ai-boost.md) (Plus), Copilot also sends search text, metadata and excerpts from up to 25 files to Brevilabs for scoring with TypeSafe AI’s Jev. [Learn what gets shared](copilot-search.md#what-gets-shared).
+- Plus features send Brevilabs what they need to work. See [what each Plus feature shares](#what-each-plus-feature-shares).
+- In [Copilot search](copilot-search.md), searches for chats, actions, teammates and projects run on your device. With Miyo connected, **All** and **Notes** use your configured Miyo server.
 - In **Copilot Chat**, **Miyo document processing** gives agents Copilot's Miyo parse tool, which asks the connected Miyo service to parse PDF and EPUB files. A configured remote Miyo server parses vault files there and can't reach files outside the vault. If Miyo cannot parse a file, the agent reads it with its own tools.
 - In **Quick Chat**, **Miyo document processing** uses the connected Miyo service to read PDFs. A configured remote Miyo server processes the document there rather than on this computer. Without Miyo document processing, Quick Chat does not send PDFs anywhere and tells you to use Miyo or Copilot Chat.
-- Saved **project context** is not converted. The agent receives the path of each file, such as a PDF or Office document, and reads it itself. It fetches a saved web page or YouTube link only when a question needs it, through its own tools or a Copilot-hosted Skill.
+- Saved **project context** is not converted. The agent receives the path of each file, such as a PDF or Office document, and reads it itself. It fetches a saved web page or YouTube link only when a question needs it, through its own tools or Copilot's Plus tools.
 - An agent can read a local note and include relevant text in the prompt sent to the selected model. Opening Copilot Chat alone does not upload the whole vault.
 
-For a workflow that does not send task content to Brevilabs, use direct Markdown context, local tools or local Miyo, and a local model. Disable Copilot's cloud-backed Skills for every agent you use.
+For a workflow that does not send task content to Brevilabs, use direct Markdown context, local tools or local Miyo, and a local model. Under **Settings → Copilot → Plus**, turn off **Premium web search**, **YouTube**, **X**, **AI chat status** and **AI boost search**.
 
 The [privacy policy](https://www.obsidiancopilot.com/en/privacy) describes how Copilot's hosted requests are processed. Your model provider and Miyo server have their own boundaries and terms.
 
 ## Add or change a license
 
 1. Open **Settings → Copilot → Basic**.
-2. In the **Copilot Plus** box, select **Enter a key** and paste your license key. If a key is already active, the box is called **Copilot license** and shows the key field.
+2. In the **Copilot Plus** box, select **Enter license key** and paste your key.
 3. Select **Apply**.
 4. Choose which [premium models](premium-models.md#add-or-hide-models) to show.
+
+Once a key works, your license moves to **Settings → Copilot → Plus**. The top of the tab shows your plan and how much of your five-hour and weekly limits you have used.
+
+- **Manage plan** opens the [Copilot dashboard](https://www.obsidiancopilot.com/en/dashboard).
+- **Remove** takes the key off this device and turns Plus features off. To change keys, remove the current one, then enter the new one.
+
+If a key stops working, **Basic** and **Plus** show it as **Inactive**. Select **Enter another key** or **Renew plan**. Your Plus switches keep their settings until a key works again.
 
 Use the [Copilot dashboard](https://www.obsidiancopilot.com/en/dashboard) for current plan, allowance, and credit details. Removing a Copilot license does not remove your BYOK providers or vendor subscriptions.
 

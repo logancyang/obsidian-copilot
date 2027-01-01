@@ -10,13 +10,13 @@ In a few minutes you'll be asking Copilot about your notes with **Copilot Plus F
 ## 2. Add your license
 
 1. Open **Settings → Copilot → Basic**.
-2. In the **Copilot Plus** box, click **Enter a key**, paste your key and click **Apply**.
+2. In the **Copilot Plus** box, click **Enter license key**, paste your key and click **Apply**.
 
-![The Copilot license field and Apply button on the Basic tab](https://images.brevilabs.com/newsletters/copilot-docs/plus-getting-started/enter-license-121d9d1d.png)
+![The Copilot Plus box on the Basic tab, with the license key field and Apply button](https://images.brevilabs.com/newsletters/copilot-docs/plus-getting-started/enter-license-bd37e6e6.png)
 
-3. In **Welcome to Copilot**, click **Apply now** to make Copilot Plus Flash your default model.
+3. In **Welcome to Copilot Plus**, click **Apply now** to make Copilot Plus Flash your default model.
 
-![The Welcome to Copilot dialog offering copilot-plus-flash as the default model](https://images.brevilabs.com/newsletters/copilot-docs/plus-getting-started/apply-plus-flash-68a56cf2.png)
+![The Welcome to Copilot Plus dialog asking to use Copilot Plus Flash as the default model, with Apply now highlighted](https://images.brevilabs.com/newsletters/copilot-docs/plus-getting-started/apply-plus-flash-0dd8ea4c.png)
 
 ## 3. Choose OpenCode
 
@@ -59,5 +59,8 @@ A few more to try:
 - [Premium web search](premium-web-search.md): let agents search the web and check it against your notes.
 - [YouTube videos](youtube.md) and [X posts](x-posts.md): paste a link and ask about it.
 - [OpenArtifacts](openartifacts.md): share agent work as a web page.
+- [AI chat status](ai-chat-status.md): Copilot keeps a chat in view while it waits on your answer.
+
+**Settings → Copilot → Plus** lists everything your plan includes. Each feature you can turn off has its own switch there, and all of them start on.
 
 [Compare plans](copilot-plus-and-self-host.md) to see what else is included.

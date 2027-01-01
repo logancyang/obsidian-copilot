@@ -14,7 +14,7 @@ The `Report an issue` dialog: the user describes what went wrong, picks diagnost
 ## How to get to it
 
 - `More actions` → `Report an issue` in the [chat controls](chat-controls.md), once the chat has a message.
-- Settings → Copilot → Advanced → Debugging & support → `Report an issue`.
+- Settings → Copilot → Advanced → `Report an issue`.
 - `Review & report` on a `Report this to the Copilot team?` card in [status and error cards](status-and-error-cards.md).
 
 ## Driving it

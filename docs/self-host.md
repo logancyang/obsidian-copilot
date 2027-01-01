@@ -1,6 +1,6 @@
 # Self-Host Mode
 
-Self-Host Mode lets OpenCode and Quick Chat search the web with your own provider, and puts your local models first. It comes with Supporter and earlier Believer licenses.
+Self-Host Mode turns on custom services: your agents and Quick Chat search the web and read YouTube videos with your own provider accounts. It also puts your local models first. It comes with Supporter and earlier Believer licenses.
 
 You don't need it to use [a local model](llm-providers.md#local-and-custom-endpoints) or Miyo on your computer. Both work on any plan.
 
@@ -17,15 +17,19 @@ OpenCode restarts right away, so no chat keeps searching the old way.
 
 1. Choose a **Web search provider**: **Firecrawl**, **Perplexity Sonar**, **Parallel** or **Exa**.
 2. Paste your API key for that provider.
-3. Open **Settings → Copilot → Skills** and check that **copilot-web-search** is on.
+3. Check that **Premium web search** is on under **Settings → Copilot → Plus**.
 
-Use **OpenCode** or **Quick Chat** to search with your provider. In this mode OpenCode can search, but it can't open a full web page. Claude and Codex don't use your provider.
+OpenCode, Claude, Codex and Quick Chat then search with your provider. Without a provider key, agents search through Brevilabs.
+
+Agents can't read a full web page with custom services on. They tell you so, and answer from search results when those are enough.
 
 These providers are separate services with their own prices and privacy terms.
 
 ## Read YouTube videos
 
-Paste a [Supadata](https://supadata.ai) key under **Supadata API key**. **Quick Chat** then gets transcripts through your own account. In Copilot Chat, [YouTube](youtube.md) still uses Copilot's service.
+Paste a [Supadata](https://supadata.ai) key under **Supadata API key**. Agents and Quick Chat then get [YouTube](youtube.md) transcripts through your own account.
+
+[X posts](x-posts.md) still go through Brevilabs.
 
 ## Use your own models
 
@@ -33,7 +37,7 @@ Click **Open BYOK** and add [Ollama, LM Studio or another compatible server](llm
 
 ## Keep a task on your computer
 
-Use a local model, Miyo running on your computer, and notes instead of web pages. Turn off **copilot-web-search**, **copilot-web-fetch**, **copilot-youtube-transcript** and **copilot-fetch-x** in [Skills](skills.md).
+Use a local model, Miyo running on your computer, and notes instead of web pages. Under **Settings → Copilot → Plus**, turn off **Premium web search**, **YouTube**, **X**, **AI chat status** and **AI boost search**.
 
 ## Related
 

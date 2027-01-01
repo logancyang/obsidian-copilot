@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useId, useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -25,7 +25,7 @@ interface SelectOption {
 
 interface BaseSettingItemProps {
   type: InputType;
-  title: string;
+  title: React.ReactNode;
   description?: string | React.ReactNode;
   className?: string;
   disabled?: boolean;
@@ -58,6 +58,7 @@ interface SelectSettingItemProps extends BaseSettingItemProps {
   onChange?: (value: string) => void;
   options: SelectOption[];
   placeholder?: string;
+  controlClassName?: string;
 }
 
 interface CustomSettingItemProps extends BaseSettingItemProps {
@@ -85,6 +86,7 @@ type SettingItemProps =
 
 export function SettingItem(props: SettingItemProps) {
   const { title, description, className, disabled } = props;
+  const titleId = useId();
 
   const onChange: ((value: string | number) => void) | undefined =
     "onChange" in props ? props.onChange : undefined;
@@ -144,13 +146,16 @@ export function SettingItem(props: SettingItemProps) {
           <SettingSwitch
             checked={props.checked}
             onCheckedChange={props.onCheckedChange}
+            aria-labelledby={titleId}
             disabled={disabled}
           />
         );
 
       case "select":
         return (
-          <div className="tw-group tw-relative tw-w-full sm:tw-w-[200px]">
+          <div
+            className={cn("tw-group tw-relative tw-w-full sm:tw-w-[200px]", props.controlClassName)}
+          >
             <select
               value={props.value?.toString()}
               onChange={(e) => props.onChange?.(e.target.value)}
@@ -197,7 +202,7 @@ export function SettingItem(props: SettingItemProps) {
             step={props.step}
             suffix={props.suffix}
             disabled={disabled}
-            className="tw-w-full sm:tw-w-[300px]"
+            className="tw-w-full sm:tw-w-[208px]"
           />
         );
 
@@ -209,16 +214,20 @@ export function SettingItem(props: SettingItemProps) {
   return (
     <div
       className={cn(
-        "tw-flex tw-flex-col tw-items-start tw-justify-between tw-gap-4 tw-py-4 sm:tw-flex-row sm:tw-items-center",
-        "tw-w-full",
+        "tw-flex tw-w-full tw-flex-col tw-items-start tw-justify-between tw-gap-4 tw-py-2.5 sm:tw-min-h-[52px] sm:tw-flex-row sm:tw-flex-wrap sm:tw-items-center sm:tw-gap-x-6 sm:tw-gap-y-3",
         className
       )}
     >
-      <div className="tw-w-full tw-space-y-1.5 sm:tw-w-[300px]">
-        <div className="tw-text-sm tw-font-medium tw-leading-none">{title}</div>
-        {description && <div className="tw-text-xs tw-text-muted">{description}</div>}
+      <div className="tw-w-full tw-space-y-1.5 sm:tw-w-auto sm:tw-max-w-[400px] sm:tw-flex-1 sm:tw-basis-48">
+        <div
+          id={titleId}
+          className="tw-flex tw-items-center tw-gap-2 tw-text-sm tw-font-medium tw-leading-4"
+        >
+          {title}
+        </div>
+        {description && <div className="tw-text-xs tw-leading-4 tw-text-muted">{description}</div>}
       </div>
-      <div className="tw-w-full tw-flex-1 sm:tw-flex sm:tw-justify-end">{renderControl()}</div>
+      <div className="tw-w-full sm:tw-w-auto sm:tw-max-w-full">{renderControl()}</div>
     </div>
   );
 }

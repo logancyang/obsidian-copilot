@@ -1,38 +1,83 @@
 import React from "react";
-import { App, Modal } from "obsidian";
-import { Root } from "react-dom/client";
-import { Button } from "@/components/ui/button";
-import { createPluginRoot } from "@/utils/react/createPluginRoot";
-import { createProductUrl, PRODUCT_URLS } from "@/lib/productLinks";
+import { App } from "obsidian";
+import { CopilotDialogHeading } from "@/components/modals/CopilotDialogHeading";
+import { ReactModal } from "@/components/modals/ReactModal";
+import { Button, TextButton } from "@/components/ui/button";
 import { logError } from "@/logger";
-import { DEFAULT_COPILOT_PLUS_CHAT_MODEL, applyLicenseSettings } from "@/plusUtils";
+import { applyLicenseSettings } from "@/plusUtils";
 
 export interface CopilotPlusWelcomeModalContentProps {
+  onOpenPlusTab?: () => void;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
+interface PlanItem {
+  name: string;
+  detail: string;
+}
+
+const PLAN_ITEMS: readonly PlanItem[] = Object.freeze([
+  { name: "Premium models", detail: ", with no API keys to set up" },
+  { name: "Copilot Teammates", detail: ", an AI team that takes on tasks with you" },
+  { name: "Connectors", detail: ", to Notion, Linear, Jira and 30+ more apps" },
+  {
+    name: "Premium web search, YouTube and X",
+    detail: ", to let agents find more relevant information on the internet",
+  },
+  { name: "OpenArtifacts", detail: ", to publish and share your work with others" },
+  {
+    name: "AI boost search and AI chat status",
+    detail: ", to find the right notes and the chats that need you",
+  },
+]);
+
 export function CopilotPlusWelcomeModalContent({
+  onOpenPlusTab,
   onConfirm,
   onCancel,
 }: CopilotPlusWelcomeModalContentProps) {
   return (
     <div className="tw-flex tw-flex-col tw-gap-4">
-      <div>
-        <p>
-          Thanks for purchasing! Your license includes Copilot exclusive models, cross-agent skills,
-          access to the{" "}
-          <a href={createProductUrl(PRODUCT_URLS.OPENARTIFACTS, "welcome_modal")}>OpenArtifacts</a>{" "}
-          doc sharing service, and much more!
+      <CopilotDialogHeading>Welcome to Copilot Plus</CopilotDialogHeading>
+      <div className="tw-flex tw-flex-col tw-gap-2 tw-text-sm tw-text-muted">
+        <p className="tw-m-0">Thanks for purchasing! Your plan includes:</p>
+        <ul className="tw-m-0 tw-flex tw-flex-col tw-gap-1.5 tw-pl-5">
+          {PLAN_ITEMS.map((item) => (
+            <li key={item.name} className="tw-m-0">
+              <strong className="tw-font-semibold tw-text-normal">{item.name}</strong>
+              {item.detail}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <p className="tw-m-0 tw-text-ui-small tw-text-muted">
+        Manage each setting in{" "}
+        {onOpenPlusTab ? (
+          <TextButton
+            className="tw-text-ui-small"
+            onClick={() => {
+              onOpenPlusTab();
+              onCancel();
+            }}
+          >
+            the Plus tab
+          </TextButton>
+        ) : (
+          "this tab"
+        )}
+        .
+      </p>
+      <div className="tw-flex tw-flex-col tw-gap-1.5 tw-border-0 tw-border-t tw-border-solid tw-border-border tw-pt-4">
+        <p className="tw-m-0 tw-text-sm tw-font-semibold">
+          Use Copilot Plus Flash as your default model?
         </p>
-        <p>
-          Would you like to make <b className="tw-text-accent">{DEFAULT_COPILOT_PLUS_CHAT_MODEL}</b>{" "}
-          the default model for chat and your agents now? You can always change this later in
-          Settings.
+        <p className="tw-m-0 tw-text-ui-small tw-text-muted">
+          New chats start with it. You can pick another model in any chat.
         </p>
       </div>
       <div className="tw-flex tw-w-full tw-justify-end tw-gap-2">
-        <Button variant="ghost" onClick={onCancel}>
+        <Button variant="secondary" onClick={onCancel}>
           Apply later
         </Button>
         <Button variant="default" onClick={onConfirm}>
@@ -43,36 +88,26 @@ export function CopilotPlusWelcomeModalContent({
   );
 }
 
-export class CopilotPlusWelcomeModal extends Modal {
-  private root: Root;
-
-  constructor(app: App) {
+export class CopilotPlusWelcomeModal extends ReactModal {
+  constructor(
+    app: App,
+    private readonly onOpenPlusTab?: () => void
+  ) {
     super(app);
-    // @ts-ignore
-    this.setTitle("Welcome to Copilot 🚀");
   }
 
-  onOpen() {
-    const { contentEl } = this;
-    this.root = createPluginRoot(contentEl, this.app);
-
-    const handleConfirm = () => {
-      void applyLicenseSettings().catch((error) =>
-        logError("Failed to apply the licensed default model", error)
-      );
-      this.close();
-    };
-
-    const handleCancel = () => {
-      this.close();
-    };
-
-    this.root.render(
-      <CopilotPlusWelcomeModalContent onConfirm={handleConfirm} onCancel={handleCancel} />
+  protected renderContent(close: () => void): React.ReactElement {
+    return (
+      <CopilotPlusWelcomeModalContent
+        onOpenPlusTab={this.onOpenPlusTab}
+        onConfirm={() => {
+          void applyLicenseSettings().catch((error) =>
+            logError("Failed to apply the licensed default model", error)
+          );
+          close();
+        }}
+        onCancel={close}
+      />
     );
-  }
-
-  onClose() {
-    this.root.unmount();
   }
 }

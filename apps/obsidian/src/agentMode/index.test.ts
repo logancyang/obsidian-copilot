@@ -12,6 +12,7 @@ import {
 import { AppContext } from "@/context";
 import { openCopilotSettings } from "@/settings/openSettings";
 import { ChatTabsOnboardingModal } from "@/components/modals/ChatTabsOnboardingModal";
+import { PlusToolsUpdateModal } from "@/components/modals/PlusToolsUpdateModal";
 import { renderHook } from "@testing-library/react";
 import React from "react";
 import { loadAgentSessionPrompt } from "@/agents/agentSessionPrompt";
@@ -45,6 +46,7 @@ jest.mock("@/projects/ui/ProjectInfoPopover", () => ({}));
 jest.mock("@/projects/ui/ProjectFilesView", () => ({}));
 jest.mock("@/logger", () => ({ logError: jest.fn() }));
 jest.mock("@/miyo/MiyoClient", () => ({ MiyoClient: jest.fn() }));
+jest.mock("./backends/shared/copilotPlusUsage", () => ({ CopilotPlusUsageReader: jest.fn() }));
 jest.mock("@/utils", () => ({ err2String: jest.fn() }));
 jest.mock("@/modelManagement", () => ({
   BackendConfigRegistry: jest.requireActual("@/modelManagement/backends/BackendConfigRegistry")
@@ -53,6 +55,9 @@ jest.mock("@/modelManagement", () => ({
 jest.mock("@/settings/openSettings", () => ({ openCopilotSettings: jest.fn() }));
 jest.mock("@/components/modals/ChatTabsOnboardingModal", () => ({
   ChatTabsOnboardingModal: jest.fn(() => ({ open: jest.fn() })),
+}));
+jest.mock("@/components/modals/PlusToolsUpdateModal", () => ({
+  PlusToolsUpdateModal: jest.fn(() => ({ open: jest.fn() })),
 }));
 jest.mock("@/settings/model", () => ({
   getSettings: () => mockSettings,
@@ -77,7 +82,7 @@ jest.mock("@/utils/appPaths", () => ({
 }));
 jest.mock("./backends/shared/agentSystemPrompt", () => ({
   buildAgentSystemPrompt: (id: string, app: { plugins?: { getPlugin(id: string): unknown } }) =>
-    `prompt:${id}:${JSON.stringify(mockSettings.agentMode.skills.builtinPreferences ?? {})}:${mockSettings.agentMode.offerFeedbackCards}:${mockSettings.enableMiyoSearchSkill}:${mockSettings.enableMiyoDocumentProcessing}:${app.plugins?.getPlugin("obsidian-excalidraw-plugin") != null}:${jest.requireMock<typeof import("@/services/obsidianCli/ObsidianCliClient")>("@/services/obsidianCli/ObsidianCliClient").isObsidianCliEnabled()}`,
+    `prompt:${id}:${JSON.stringify(mockSettings.agentMode.skills.builtinPreferences ?? {})}:${mockSettings.agentMode.offerFeedbackCards}:${mockSettings.enableMiyoSearchSkill}:${mockSettings.enableMiyoDocumentProcessing}:${mockSettings.isPaidUser}:${mockSettings.youtubeTranscripts}:${app.plugins?.getPlugin("obsidian-excalidraw-plugin") != null}:${jest.requireMock<typeof import("@/services/obsidianCli/ObsidianCliClient")>("@/services/obsidianCli/ObsidianCliClient").isObsidianCliEnabled()}`,
 }));
 jest.mock("./backends/shared/builtinSkillEnv", () => ({
   getBuiltinSkillEnvRestartPolicy: () => "none",
@@ -156,6 +161,16 @@ jest.mock("@/agents/customAgentsGate", () => ({
   },
 }));
 jest.mock("@/utils/vaultPath", () => ({ getVaultBase: () => "/vault" }));
+let mockLicenseStatus: "none" | "active" | "inactive" = "active";
+jest.mock("@/plusUtils", () => ({
+  isSelfHostModeValid: () => false,
+  useLicenseState: () => ({ status: mockLicenseStatus }),
+}));
+jest.mock("@/LLMProviders/selfHostServices", () => ({
+  hasSelfHostSearchKey: jest.fn(),
+  selfHostWebSearch: jest.fn(),
+  selfHostYoutube4llm: jest.fn(),
+}));
 
 const ISSUE = "https://github.com/logancyang/obsidian-copilot/issues/3022";
 
@@ -274,21 +289,6 @@ describe("agentMode", () => {
       } as unknown as CopilotPlugin;
     });
 
-    it("refreshes built-in availability when a license key is removed without a paid-status change https://github.com/logancyang/obsidian-copilot/issues/4239", async () => {
-      createAgentSessionManager({} as App, plugin, customAgents);
-      await mockManager.registerPreload.mock.calls[0][1];
-      mockRefresh.mockClear();
-      emitSettingsChange(
-        { ...mockSettings, isPaidUser: true, plusLicenseKey: "test-license" },
-        { ...mockSettings, isPaidUser: true, plusLicenseKey: "" }
-      );
-      expect(mockRefresh).toHaveBeenCalledTimes(1);
-      await mockRefresh.mock.results[0].value;
-      expect(reconcile).toHaveBeenLastCalledWith(
-        expect.objectContaining({ settings: expect.objectContaining({ plusLicenseKey: "" }) })
-      );
-    });
-
     it("gives the preloader and the manager the same start services, built from the plugin's version and model registries", () => {
       createAgentSessionManager({} as App, plugin, customAgents);
 
@@ -307,20 +307,6 @@ describe("agentMode", () => {
 
       expect(jest.mocked(AgentSessionManager).mock.calls[0][1].chatHistoryLastAccessedAt).toBe(
         chatHistoryLastAccessedAt
-      );
-    });
-
-    it("opens the plugin's current self-host web search channel each time a backend asks, and fails when the plugin has none", async () => {
-      createAgentSessionManager({} as App, plugin, customAgents);
-      const { getSelfHostWebSearchChannel } = jest.mocked(AgentModelPreloader).mock.calls[0][1];
-      const channel = { url: "http://127.0.0.1:4100/search", token: "t0k3n" };
-
-      plugin.selfHostWebSearchAgentBridge = { getChannel: async () => channel, dispose: jest.fn() };
-      await expect(getSelfHostWebSearchChannel()).resolves.toBe(channel);
-
-      plugin.selfHostWebSearchAgentBridge = undefined;
-      expect(() => getSelfHostWebSearchChannel()).toThrow(
-        "Copilot self-host web search channel is unavailable."
       );
     });
 
@@ -787,6 +773,52 @@ describe("agentMode", () => {
       expect(unsubscribe).toHaveBeenCalledTimes(1);
     });
 
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1191 serves web search, page reading, YouTube and X as Copilot tools", () => {
+      createAgentSessionManager({} as App, plugin, customAgents);
+
+      const hosted = jest.mocked(createCopilotMcpServer).mock.calls[0][1];
+      expect(hosted.map(({ definition }) => definition.name)).toEqual(
+        expect.arrayContaining([
+          "copilot_web_search",
+          "copilot_web_fetch",
+          "youtube_transcript",
+          "x_post",
+        ])
+      );
+    });
+
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1191 has open chats list Copilot's tools again and rebuilds agent prompts when a Plus tool switch or the license changes, and not for other settings", () => {
+      const notifyToolsChanged = jest.fn();
+      const { createCopilotMcpServer: create } = jest.requireActual<
+        typeof import("./session/copilotMcpServer")
+      >("./session/copilotMcpServer");
+      jest
+        .mocked(createCopilotMcpServer)
+        .mockImplementationOnce((...args) => ({ ...create(...args), notifyToolsChanged }));
+      const licensed = {
+        ...mockSettings,
+        isPaidUser: true,
+        plusLicenseKey: "plus-key",
+        premiumWebSearch: true,
+        youtubeTranscripts: true,
+        xPosts: true,
+      } as CopilotSettings;
+      mockSettings = licensed;
+      createAgentSessionManager({} as App, plugin, customAgents);
+
+      emitSettingsChange(licensed, { ...licensed, debug: !licensed.debug });
+      expect(notifyToolsChanged).not.toHaveBeenCalled();
+
+      emitSettingsChange(licensed, { ...licensed, youtubeTranscripts: false });
+      emitSettingsChange(licensed, { ...licensed, isPaidUser: false });
+
+      expect(notifyToolsChanged).toHaveBeenCalledTimes(2);
+      expect(mockManager.noteSpawnConfigChanged).toHaveBeenCalledWith(
+        "opencode",
+        "system prompt changed"
+      );
+    });
+
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/860 offers agents suggest_connector on a device with connectors, and reports connected services in a chat's card outcomes", () => {
       jest.mocked(isConnectorsEnabled).mockReturnValue(true);
       createAgentSessionManager(
@@ -1063,36 +1095,107 @@ describe("agentMode", () => {
     });
   });
 
-  describe("copilotHomeFeatures.useChatTabsOnboarding()", () => {
+  describe("copilotHomeFeatures.useOneTimeDialog()", () => {
     const ISSUE_1164 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1164";
-    const app = {} as App;
-    const renderOnboarding = () =>
-      renderHook(() => copilotHomeFeatures.useChatTabsOnboarding(), {
+    const ISSUE_1195 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1195";
+    const renderDialog = (app: App) =>
+      renderHook(() => copilotHomeFeatures.useOneTimeDialog(), {
         wrapper: ({ children }) =>
           React.createElement(AppContext.Provider, { value: app }, children),
       }).result.current;
+    const noTabsOnboarding = { enableTabManagement: false, chatTabsOnboardingSeen: true };
+    const updatedPlusUser = {
+      ...noTabsOnboarding,
+      premiumWebSearch: true,
+      youtubeTranscripts: true,
+      xPosts: false,
+      plusToolsMigration: true,
+    };
 
-    it(`offers the onboarding while chat tabs are off and it was never seen, and none once tabs are on or it was seen (${ISSUE_1164})`, () => {
-      mockSettings = { ...mockSettings, enableTabManagement: false, chatTabsOnboardingSeen: false };
-      expect(renderOnboarding()).not.toBeNull();
-
-      mockSettings = { ...mockSettings, enableTabManagement: true };
-      expect(renderOnboarding()).toBeNull();
-
-      mockSettings = { ...mockSettings, enableTabManagement: false, chatTabsOnboardingSeen: true };
-      expect(renderOnboarding()).toBeNull();
+    beforeEach(() => {
+      jest.clearAllMocks();
+      mockLicenseStatus = "active";
     });
 
-    it(`marks the onboarding seen as it opens the dialog, whose tabs link opens Copilot settings on Advanced (${ISSUE_1164})`, () => {
+    it(`offers the chat tabs onboarding while chat tabs are off and it was never seen, and none once tabs are on or it was seen (${ISSUE_1164})`, () => {
       mockSettings = { ...mockSettings, enableTabManagement: false, chatTabsOnboardingSeen: false };
-      renderOnboarding()!();
+      expect(renderDialog({} as App)).not.toBeNull();
+
+      mockSettings = { ...mockSettings, enableTabManagement: true };
+      expect(renderDialog({} as App)).toBeNull();
+
+      mockSettings = { ...mockSettings, ...noTabsOnboarding };
+      expect(renderDialog({} as App)).toBeNull();
+    });
+
+    it(`marks the chat tabs onboarding seen as it opens the dialog, whose tabs link opens Copilot settings on Basic at Enable tab management (${ISSUE_1164})`, () => {
+      const app = {} as App;
+      mockSettings = { ...mockSettings, enableTabManagement: false, chatTabsOnboardingSeen: false };
+      renderDialog(app)!();
 
       expect(mockSettings.chatTabsOnboardingSeen).toBe(true);
       const modal = jest.mocked(ChatTabsOnboardingModal);
       expect(modal.mock.results[0].value.open).toHaveBeenCalledTimes(1);
       const turnOnTabs = modal.mock.calls[0][1];
       turnOnTabs(window);
-      expect(openCopilotSettings).toHaveBeenCalledWith(app, window, "advanced");
+      expect(openCopilotSettings).toHaveBeenCalledWith(app, window, "basic", "enableTabManagement");
+    });
+
+    it(`tells a licensed user the update moved their Plus tools, with each tool's switch (${ISSUE_1195})`, () => {
+      const app = {} as App;
+      mockSettings = { ...mockSettings, ...updatedPlusUser };
+      renderDialog(app)!();
+
+      const modal = jest.mocked(PlusToolsUpdateModal);
+      expect(modal).toHaveBeenCalledWith(
+        app,
+        { premiumWebSearch: true, youtubeTranscripts: true, xPosts: false },
+        expect.any(Function)
+      );
+      expect(modal.mock.results[0].value.open).toHaveBeenCalledTimes(1);
+      modal.mock.calls[0][2](window);
+      expect(openCopilotSettings).toHaveBeenCalledWith(app, window, "plus");
+    });
+
+    it(`clears the update record as the dialog opens, so it never shows again (${ISSUE_1195})`, () => {
+      mockSettings = { ...mockSettings, ...updatedPlusUser };
+      renderDialog({} as App)!();
+
+      expect(mockSettings.plusToolsMigration).toBeUndefined();
+      expect(renderDialog({} as App)).toBeNull();
+    });
+
+    it(`offers no update dialog to a fresh install, which has no update record (${ISSUE_1195})`, () => {
+      mockSettings = { ...mockSettings, ...updatedPlusUser, plusToolsMigration: undefined };
+
+      expect(renderDialog({} as App)).toBeNull();
+    });
+
+    it.each(["none", "inactive"] as const)(
+      `offers no update dialog while the license status is %s and keeps the record, which a licensed device sharing the vault still shows (${ISSUE_1195})`,
+      (status) => {
+        mockSettings = { ...mockSettings, ...updatedPlusUser };
+        mockLicenseStatus = status;
+
+        expect(renderDialog({} as App)).toBeNull();
+        expect(mockSettings.plusToolsMigration).toBe(true);
+      }
+    );
+
+    it(`shows the chat tabs onboarding first and no second one-time dialog until the next load (${ISSUE_1195})`, () => {
+      const app = {} as App;
+      mockSettings = {
+        ...mockSettings,
+        ...updatedPlusUser,
+        enableTabManagement: false,
+        chatTabsOnboardingSeen: false,
+      };
+      renderDialog(app)!();
+
+      expect(jest.mocked(ChatTabsOnboardingModal)).toHaveBeenCalledTimes(1);
+      expect(jest.mocked(PlusToolsUpdateModal)).not.toHaveBeenCalled();
+      expect(renderDialog(app)).toBeNull();
+      expect(mockSettings.plusToolsMigration).toBe(true);
     });
   });
 
@@ -1212,11 +1315,61 @@ describe("isCopilotToolOn()", () => {
     }
   );
 
-  it("https://github.com/Brevilabs/obsidian-copilot-private/issues/746 offers the OpenArtifacts tools to every user", () => {
-    expect(
-      isCopilotToolOn("openartifacts_publish", off({ plusLicenseKey: "" }), noExcalidraw)
-    ).toBe(true);
-  });
+  it.each([
+    [
+      "a licensed user with the switch on",
+      { isPaidUser: true, plusLicenseKey: "k", premiumWebSearch: true },
+      true,
+    ],
+    [
+      "a licensed user with the switch off",
+      { isPaidUser: true, plusLicenseKey: "k", premiumWebSearch: false },
+      false,
+    ],
+    [
+      "a free user with the switch on",
+      { isPaidUser: false, plusLicenseKey: "", premiumWebSearch: true },
+      false,
+    ],
+  ])(
+    "https://github.com/Brevilabs/obsidian-copilot-private/issues/1191 offers copilot_web_search and copilot_web_fetch to %s accordingly",
+    (_state, update, on) => {
+      for (const name of ["copilot_web_search", "copilot_web_fetch"]) {
+        expect(isCopilotToolOn(name, off(update), noExcalidraw)).toBe(on);
+      }
+    }
+  );
+
+  it.each([
+    [
+      "a licensed user with the switch on",
+      { isPaidUser: true, plusLicenseKey: "k", openArtifacts: true },
+      true,
+    ],
+    [
+      "a licensed user with the switch off",
+      { isPaidUser: true, plusLicenseKey: "k", openArtifacts: false },
+      false,
+    ],
+    [
+      "a free user with the switch on",
+      { isPaidUser: false, plusLicenseKey: "", openArtifacts: true },
+      false,
+    ],
+  ])(
+    "https://github.com/Brevilabs/obsidian-copilot-private/issues/1193 offers the five OpenArtifacts tools to %s accordingly",
+    (_state, update, on) => {
+      for (const name of [
+        "openartifacts_publish",
+        "openartifacts_share",
+        "openartifacts_open",
+        "openartifacts_comments",
+        "openartifacts_unpublish",
+      ]) {
+        expect(isCopilotToolOn(name, off(update), noExcalidraw)).toBe(on);
+      }
+    }
+  );
 
   it.each([
     ["on", true],

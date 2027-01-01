@@ -93,7 +93,6 @@ export interface BackendAuth {
 export interface BackendStartServices {
   readonly clientVersion: string;
   readonly modelManagement: Pick<ModelManagementApi, "providerRegistry" | "backendConfigRegistry">;
-  readonly getSelfHostWebSearchChannel: () => Promise<Readonly<{ url: string; token: string }>>;
   readonly findCallingChat: (
     backendId: BackendId,
     backendSessionId: string | null
@@ -167,7 +166,7 @@ export interface BackendDescriptor {
 
   createBackendProcess(args: BackendStartArgs): BackendProcess;
 
-  SettingsPanel?: React.FC<{ app: App; manifest: PluginManifest }>;
+  SettingsPanel?: React.FC<{ app: App }>;
 
   onPluginLoad?(app: App, manifest: PluginManifest): Promise<void>;
 

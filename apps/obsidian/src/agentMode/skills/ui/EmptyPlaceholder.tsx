@@ -11,7 +11,7 @@ export const EmptyPlaceholder: React.FC<EmptyPlaceholderProps> = ({ folder }) =>
     <div
       className={cn(
         "tw-flex tw-flex-col tw-items-center tw-justify-center tw-gap-2",
-        "tw-min-h-[320px] tw-rounded-md tw-border tw-border-dashed tw-border-border",
+        "tw-min-h-[320px] tw-rounded-xl tw-border tw-border-dashed tw-border-border",
         "tw-p-12 tw-text-faint"
       )}
     >

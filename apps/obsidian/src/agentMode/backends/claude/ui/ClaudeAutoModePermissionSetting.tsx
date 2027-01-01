@@ -20,9 +20,10 @@ export const ClaudeAutoModePermissionSetting: React.FC<ClaudeAutoModePermissionS
   <SettingItem
     type="select"
     title="Auto mode permissions"
-    description="Auto lets Claude judge each request and still ask about risky ones, Accept edits auto-approves file edits only, and Bypass permissions skips every check."
+    description="Auto asks about risky actions. Accept edits approves file edits only. Bypass permissions never asks."
     value={value}
     options={AUTO_MODE_OPTIONS}
+    controlClassName="sm:tw-w-[220px]"
     onChange={(next) => onChange(next as ClaudeAutoModePermission)}
   />
 );

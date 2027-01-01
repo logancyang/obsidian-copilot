@@ -57,7 +57,7 @@ Miyo decides which files it indexes. To keep a folder out of every search, add a
 Inside Copilot, **Search scope** in **Settings → Copilot → Miyo** narrows searches further. It appears when **Semantic search for agents** is on.
 
 - **Current vault** searches only this vault. It is the default, and the safer choice when Miyo has several folders.
-- **Unrestricted** searches everything registered in that Miyo.
+- **Everything in Miyo** searches everything registered in that Miyo.
 
 With **Current vault** selected, **Also search these Miyo folders** lists the other folders in Miyo, such as a research folder or a second vault. Tick any of them to search them together with this vault. Synced ChatGPT and Claude chat folders are in the list too, tagged **Chat**. Quick Chat and agents then search this vault and the ticked folders, and no other folder.
 
@@ -65,7 +65,7 @@ Searching several folders at once needs a Miyo version that supports it. An olde
 
 In chat sources, a result from another folder shows that folder's name, and a result from a chat folder shows **Chat**. These results are not notes in this vault, so you can't open them from the sources list.
 
-**Search scope** is a search preference, not a security boundary. Keep Miyo's registered folders intentional, especially with **Unrestricted** or a shared remote server.
+**Search scope** is a search preference, not a security boundary. Keep Miyo's registered folders intentional, especially with **Everything in Miyo** or a shared remote server.
 
 ## Read PDFs and EPUBs with Miyo
 

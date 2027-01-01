@@ -42,6 +42,18 @@ function nativeEntry(overrides: Partial<AgentSessionIndexEntry> = {}): AgentSess
 
 describe("chatHistoryMerge", () => {
   describe("mergeChatHistoryItems()", () => {
+    it("lists whether a chat waits on the user from this device's index, for a saved chat and a native one (https://github.com/Brevilabs/obsidian-copilot-private/issues/1187)", () => {
+      const merged = mergeChatHistoryItems(
+        [{ item: mdItem(), backendId: "opencode", sessionId: "s1" }],
+        [
+          nativeEntry({ sessionId: "s1", attention: "waiting" }),
+          nativeEntry({ sessionId: "s2", attention: "done" }),
+        ]
+      );
+
+      expect(merged.map((item) => item.attention)).toEqual(["waiting", "done"]);
+    });
+
     it("a session saved as markdown AND present natively appears exactly once, as the markdown item", () => {
       const item = mdItem();
       const merged = mergeChatHistoryItems(

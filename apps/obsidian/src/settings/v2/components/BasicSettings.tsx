@@ -1,14 +1,10 @@
 import { ConfirmModal } from "@/components/modals/ConfirmModal";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { HelpTooltip } from "@/components/ui/help-tooltip";
 import { Input } from "@/components/ui/input";
 import { SettingItem } from "@/components/ui/setting-item";
-import { SettingDisclosure } from "@/components/ui/setting-disclosure";
 import { SettingSection } from "@/components/ui/setting-section";
 import { DEFAULT_OPEN_AREA, SEND_SHORTCUT } from "@/constants";
 import { useApp } from "@/context";
-import { cn } from "@/lib/utils";
 import { openAgentsFile, writeAgentsFile } from "@/instructions/agentsFile";
 import { useAgentsFileDraft } from "@/instructions/useAgentsFileDraft";
 import { logError } from "@/logger";
@@ -19,19 +15,31 @@ import {
   copilotRootContainsNotes,
   findCopilotRootFileConflict,
 } from "@/settings/copilotRootChange";
-import { updateSetting, useSettingsValue, validateCopilotFolder } from "@/settings/model";
+import {
+  setSettings,
+  updateSetting,
+  useSettingsValue,
+  validateCopilotFolder,
+} from "@/settings/model";
+import { consumeRequestedCopilotSettingRow } from "@/settings/openSettings";
 import { QuickChatPanel } from "@/settings/v2/components/QuickChatPanel";
 import { DesktopOnlySettingsPanel } from "@/settings/v2/components/DesktopOnlySettingsPanel";
 import { CopilotFolderChangeNotice } from "@/settings/v2/components/CopilotFolderChangeNotice";
+import { AgentNotificationSoundSettings } from "@/settings/v2/components/ui/AgentNotificationSoundSettings";
 import { NoteSelectionToolbarSetting } from "@/settings/v2/components/NoteSelectionToolbarSetting";
 import { PlusSettings } from "@/settings/v2/components/PlusSettings";
 import { VaultInstructionsSetting } from "@/settings/v2/components/VaultInstructionsSetting";
 import { formatDateTime } from "@/utils";
 import { isDesktopRuntime } from "@/utils/desktopRuntime";
+import { playNotificationSound } from "@/utils/notificationSound";
+import {
+  NOTIFICATION_SOUND_OPTIONS,
+  isNotificationSoundId,
+} from "@/utils/notificationSoundCatalog";
 import { revealFolderInExplorer } from "@/utils/revealFolderInExplorer";
-import { Folder, Loader2 } from "lucide-react";
+import { Folder } from "lucide-react";
 import { Notice } from "obsidian";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 const LazyAgentSettings = React.lazy(() =>
   import("@/settings/v2/components/AgentSettings").then((module) => ({
@@ -39,32 +47,53 @@ const LazyAgentSettings = React.lazy(() =>
   }))
 );
 
-const AgentsSection: React.FC = () => {
+interface AgentsSectionProps {
+  revealModelsOf?: string | null;
+  onModelsRevealed?: () => void;
+}
+
+const AgentsSection: React.FC<AgentsSectionProps> = (props) => {
   if (!isDesktopRuntime()) {
     // Quick Chat also runs on mobile; its settings must stay outside the desktop import gate.
     // https://github.com/Brevilabs/obsidian-copilot-private/issues/373
     return (
       <>
         <DesktopOnlySettingsPanel message="Agent settings are available on desktop." />
-        <QuickChatPanel />
+        <SettingSection label="Quick Chat">
+          <QuickChatPanel />
+        </SettingSection>
       </>
     );
   }
-  return (
-    <React.Suspense fallback={null}>
-      <LazyAgentSettings />
-    </React.Suspense>
-  );
+  return <LazyAgentSettings {...props} />;
 };
 
-export const BasicSettings: React.FC = () => {
+const AfterAgentsLoad: React.FC<{ run: () => void }> = ({ run }) => {
+  useEffect(run, [run]);
+  return null;
+};
+
+interface BasicSettingsProps extends AgentsSectionProps {
+  onSeePlusFeatures?: () => void;
+}
+
+export const BasicSettings: React.FC<BasicSettingsProps> = ({
+  onSeePlusFeatures,
+  revealModelsOf,
+  onModelsRevealed,
+}) => {
   const app = useApp();
   const settings = useSettingsValue();
-  const [isChecking, setIsChecking] = useState(false);
-  const [templateOpen, setTemplateOpen] = useState(false);
   const [conversationNoteName, setConversationNoteName] = useState(
     settings.defaultConversationNoteName || "{$date}_{$time}__{$topic}"
   );
+
+  const tabManagementRow = useRef<HTMLDivElement>(null);
+  const revealRequestedRow = useCallback(() => {
+    if (consumeRequestedCopilotSettingRow() === "enableTabManagement") {
+      tabManagementRow.current?.scrollIntoView({ block: "center" });
+    }
+  }, []);
 
   const persistedRoot = settings.copilotFolder;
   const [folderDraft, setFolderDraft] = useState(persistedRoot);
@@ -146,8 +175,6 @@ export const BasicSettings: React.FC = () => {
   };
 
   const applyCustomNoteFormat = () => {
-    setIsChecking(true);
-
     try {
       const format = conversationNoteName || "{$date}_{$time}__{$topic}";
       const requiredVars = ["{$date}", "{$time}", "{$topic}"];
@@ -185,22 +212,74 @@ export const BasicSettings: React.FC = () => {
         `Error applying format: ${error instanceof Error ? error.message : String(error)}`,
         4000
       );
-    } finally {
-      setIsChecking(false);
     }
   };
 
   return (
-    <div className="tw-space-y-4">
-      <PlusSettings />
+    <div className="tw-space-y-5">
+      <PlusSettings onSeeFeatures={onSeePlusFeatures} />
 
-      <AgentsSection />
+      <React.Suspense fallback={null}>
+        <AgentsSection revealModelsOf={revealModelsOf} onModelsRevealed={onModelsRevealed} />
+        {/* The agents load late and push every row below them down, so a requested row is scrolled to only once they show.
+            https://github.com/Brevilabs/obsidian-copilot-private/issues/1200 */}
+        <AfterAgentsLoad run={revealRequestedRow} />
+      </React.Suspense>
 
       <SettingSection label="General">
+        <div ref={tabManagementRow}>
+          <SettingItem
+            type="switch"
+            title="Enable tab management"
+            description="Show a tab for each open chat."
+            checked={settings.enableTabManagement}
+            onCheckedChange={(checked) => updateSetting("enableTabManagement", checked)}
+          />
+        </div>
+
+        <SettingItem
+          type="switch"
+          title="Auto-attach active note"
+          description="Attach the note open in the editor to each new chat."
+          checked={settings.autoAttachActiveNote}
+          onCheckedChange={(checked) => updateSetting("autoAttachActiveNote", checked)}
+        />
+
+        <NoteSelectionToolbarSetting
+          checked={settings.noteSelectionToolbar}
+          onCheckedChange={(checked) => updateSetting("noteSelectionToolbar", checked)}
+        />
+
+        <SettingItem
+          type="switch"
+          title="Autosave chats as Markdown"
+          checked={settings.autosaveChat}
+          onCheckedChange={(checked) => updateSetting("autosaveChat", checked)}
+        />
+
+        {isDesktopRuntime() && (
+          <AgentNotificationSoundSettings
+            enabled={settings.agentMode.notificationSound}
+            onEnabledChange={(enabled) =>
+              setSettings((cur) => ({
+                agentMode: { ...cur.agentMode, notificationSound: enabled },
+              }))
+            }
+            onSoundChange={(value) => {
+              if (!isNotificationSoundId(value)) return;
+              setSettings((cur) => ({
+                agentMode: { ...cur.agentMode, notificationSoundId: value },
+              }));
+              playNotificationSound(value);
+            }}
+            soundId={settings.agentMode.notificationSoundId}
+            soundOptions={NOTIFICATION_SOUND_OPTIONS}
+          />
+        )}
+
         <SettingItem
           type="select"
           title="Open plugin in"
-          description="Choose where to open the plugin."
           value={settings.defaultOpenArea}
           onChange={(value) => updateSetting("defaultOpenArea", value as DEFAULT_OPEN_AREA)}
           options={[
@@ -212,22 +291,6 @@ export const BasicSettings: React.FC = () => {
         <SettingItem
           type="select"
           title="Send shortcut"
-          description={
-            <div className="tw-flex tw-items-center tw-gap-1.5">
-              <span className="tw-leading-none">Keyboard shortcut to send messages.</span>
-              <HelpTooltip
-                content={
-                  <div className="tw-flex tw-max-w-96 tw-flex-col tw-gap-2 tw-py-4">
-                    <div className="tw-text-xs tw-text-muted">
-                      If your selected shortcut doesn&#39;t work, check{" "}
-                      <strong>Obsidian → Hotkeys</strong> to see if another command is using the
-                      same key combination.
-                    </div>
-                  </div>
-                }
-              />
-            </div>
-          }
           value={settings.defaultSendShortcut}
           onChange={(value) => updateSetting("defaultSendShortcut", value as SEND_SHORTCUT)}
           options={[
@@ -237,24 +300,31 @@ export const BasicSettings: React.FC = () => {
         />
 
         <SettingItem
-          type="switch"
-          title="Auto-attach active note"
-          description="Attach the note open in the editor to each new chat. With this off, add it from Add context or with @ when you need it."
-          checked={settings.autoAttachActiveNote}
-          onCheckedChange={(checked) => updateSetting("autoAttachActiveNote", checked)}
-        />
-
-        <NoteSelectionToolbarSetting
-          checked={settings.noteSelectionToolbar}
-          onCheckedChange={(checked) => updateSetting("noteSelectionToolbar", checked)}
-        />
+          type="custom"
+          title="Chat note name template"
+          description="Must include the date, time and topic."
+        >
+          <div className="tw-flex tw-min-w-0 tw-items-center tw-gap-2">
+            <Input
+              type="text"
+              className="tw-w-full tw-min-w-0 sm:tw-w-[210px]"
+              placeholder="{$date}_{$time}__{$topic}"
+              label="Chat note name template"
+              value={conversationNoteName}
+              onChange={(e) => setConversationNoteName(e.target.value)}
+            />
+            <Button variant="secondary" className="tw-px-3" onClick={applyCustomNoteFormat}>
+              Apply
+            </Button>
+          </div>
+        </SettingItem>
 
         <SettingItem
           type="custom"
           title="Copilot folder location"
-          description="Where Copilot keeps chats, commands, memory, and more. Its other folders live inside this one."
+          description="Where Copilot keeps chats, commands, memory, and more."
         >
-          <div className="tw-flex tw-items-center tw-gap-2">
+          <div className="tw-flex tw-min-w-0 tw-items-center tw-gap-2">
             <Input
               type="text"
               value={folderDraft}
@@ -266,10 +336,10 @@ export const BasicSettings: React.FC = () => {
                 }
               }}
               placeholder="copilot"
-              className="tw-w-full sm:tw-w-[160px]"
+              className="tw-w-full tw-min-w-0 sm:tw-w-[130px]"
               label="Copilot folder"
             />
-            <Button variant="secondary" onClick={applyFolderChange}>
+            <Button variant="secondary" className="tw-px-3" onClick={applyFolderChange}>
               Apply
             </Button>
             <Button
@@ -278,13 +348,11 @@ export const BasicSettings: React.FC = () => {
               onClick={() => revealFolderInExplorer(app, settings.copilotFolder)}
               aria-label="Open Copilot folder"
             >
-              <Folder className="tw-size-4" />
+              <Folder className="tw-size-3.5" />
             </Button>
           </div>
         </SettingItem>
-      </SettingSection>
 
-      <SettingSection label="Custom instructions">
         {vaultInstructions !== null && (
           <VaultInstructionsSetting
             value={vaultInstructions}
@@ -295,91 +363,6 @@ export const BasicSettings: React.FC = () => {
             onOpen={() => void handleOpenVaultInstructions()}
           />
         )}
-      </SettingSection>
-
-      <SettingSection label="Saving chats">
-        <SettingItem
-          type="switch"
-          title="Autosave chats as Markdown"
-          description="Writes each chat to a Markdown note in your vault after every user message and AI response. With this off, chats still appear in Recent chats; only the Markdown note is skipped."
-          checked={settings.autosaveChat}
-          onCheckedChange={(checked) => updateSetting("autosaveChat", checked)}
-        />
-
-        <Collapsible open={templateOpen} onOpenChange={setTemplateOpen}>
-          <CollapsibleTrigger asChild>
-            <SettingDisclosure open={templateOpen} />
-          </CollapsibleTrigger>
-          <CollapsibleContent>
-            <SettingItem
-              type="custom"
-              title="Chat note name template"
-              description={
-                <div className="tw-flex tw-items-start tw-gap-1.5 ">
-                  <span className="tw-leading-none">Customize the names of saved chat notes.</span>
-                  <HelpTooltip
-                    content={
-                      <div className="tw-flex tw-max-w-96 tw-flex-col tw-gap-2 tw-py-4">
-                        <div className="tw-text-sm tw-font-medium tw-text-accent">
-                          Note: All the following variables must be included in the template.
-                        </div>
-                        <div>
-                          <div className="tw-text-sm tw-font-medium tw-text-muted">
-                            Available variables:
-                          </div>
-                          <ul className="tw-pl-4 tw-text-sm tw-text-muted">
-                            <li>
-                              <strong>{"{$date}"}</strong>: Date in YYYYMMDD format
-                            </li>
-                            <li>
-                              <strong>{"{$time}"}</strong>: Time in HHMMSS format
-                            </li>
-                            <li>
-                              <strong>{"{$topic}"}</strong>: Chat topic
-                            </li>
-                          </ul>
-                          <i className="tw-mt-2 tw-text-sm tw-text-muted">
-                            Example: {"{$date}_{$time}__{$topic}"} →
-                            20250114_153232__polish_this_article_[[Readme]]
-                          </i>
-                        </div>
-                      </div>
-                    }
-                  />
-                </div>
-              }
-            >
-              <div className="tw-flex tw-w-[320px] tw-items-center tw-gap-1.5">
-                <Input
-                  type="text"
-                  className={cn(
-                    "tw-min-w-[80px] tw-grow tw-transition-all tw-duration-200",
-                    isChecking ? "tw-w-[80px]" : "tw-w-[120px]"
-                  )}
-                  placeholder="{$date}_{$time}__{$topic}"
-                  value={conversationNoteName}
-                  onChange={(e) => setConversationNoteName(e.target.value)}
-                  disabled={isChecking}
-                />
-
-                <Button
-                  onClick={() => applyCustomNoteFormat()}
-                  disabled={isChecking}
-                  variant="secondary"
-                >
-                  {isChecking ? (
-                    <>
-                      <Loader2 className="tw-mr-2 tw-size-4 tw-animate-spin" />
-                      Apply
-                    </>
-                  ) : (
-                    "Apply"
-                  )}
-                </Button>
-              </div>
-            </SettingItem>
-          </CollapsibleContent>
-        </Collapsible>
       </SettingSection>
     </div>
   );

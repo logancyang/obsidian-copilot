@@ -1,4 +1,5 @@
 import { ModelEnableList } from "@/components/ui/ModelEnableList";
+import { SettingSection } from "@/components/ui/setting-section";
 import type { Meta, StoryObj } from "@/lib/story";
 import { QuickChatModelSettings, type QuickChatModelSettingsProps } from "./QuickChatModelSettings";
 import React from "react";
@@ -10,7 +11,14 @@ const meta = {
 } satisfies Meta<QuickChatModelSettingsProps>;
 export default meta;
 
+const renderInCard = (args: QuickChatModelSettingsProps) => (
+  <SettingSection>
+    <QuickChatModelSettings {...args} />
+  </SettingSection>
+);
+
 export const Configured: StoryObj<QuickChatModelSettingsProps> = {
+  render: renderInCard,
   args: {
     defaultModelId: "gpt-4.1",
     options: [{ label: "GPT-4.1", value: "gpt-4.1" }],
@@ -38,6 +46,7 @@ export const Configured: StoryObj<QuickChatModelSettingsProps> = {
 };
 
 export const Empty: StoryObj<QuickChatModelSettingsProps> = {
+  render: renderInCard,
   args: {
     defaultModelId: undefined,
     options: [],

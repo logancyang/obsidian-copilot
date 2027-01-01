@@ -15,4 +15,8 @@ const meta = {
 } satisfies Meta<CopilotPlusWelcomeModalContentProps>;
 export default meta;
 
-export const Default: StoryObj<CopilotPlusWelcomeModalContentProps> = {};
+export const OnPlusTab: StoryObj<CopilotPlusWelcomeModalContentProps> = {};
+
+export const OnBasicTab: StoryObj<CopilotPlusWelcomeModalContentProps> = {
+  args: { onOpenPlusTab: () => undefined },
+};

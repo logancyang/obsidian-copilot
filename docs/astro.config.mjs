@@ -21,6 +21,7 @@ const sidebar = [
       { slug: "youtube" },
       { slug: "x-posts" },
       { slug: "openartifacts" },
+      { slug: "ai-chat-status" },
       { slug: "copilot-plus-and-self-host" },
     ],
   },

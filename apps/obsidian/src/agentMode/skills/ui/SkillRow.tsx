@@ -48,7 +48,6 @@ export const SkillRow: React.FC<SkillRowProps> = ({
   containerRef,
 }) => {
   const app = useApp();
-  const [menuOpen, setMenuOpen] = React.useState(false);
   const chips = computeChips(skill);
   const enabledAgents = React.useMemo(() => new Set(skill.enabledAgents), [skill.enabledAgents]);
   const displayName = formatSkillDisplayName(skill);
@@ -128,7 +127,6 @@ export const SkillRow: React.FC<SkillRowProps> = ({
     <SkillRowLayout
       name={displayName}
       description={skill.description}
-      menuOpen={menuOpen}
       annotations={
         <>
           {chips.map((chip) => (
@@ -140,7 +138,7 @@ export const SkillRow: React.FC<SkillRowProps> = ({
         </>
       }
       controls={
-        <div className="tw-flex tw-items-center tw-gap-1.5">
+        <div className="tw-flex tw-items-center tw-gap-2">
           {agents.map((agent) => {
             const enabled = enabledAgents.has(agent.id);
             return (
@@ -162,9 +160,14 @@ export const SkillRow: React.FC<SkillRowProps> = ({
       actions={
         // Non-modal: a modal menu can strand Radix's wheel listener after Reveal in vault.
         // https://github.com/logancyang/obsidian-copilot-preview/issues/118
-        <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen} modal={false}>
+        <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label={`More actions for ${skill.name}`}>
+            <Button
+              variant="ghost2"
+              size="icon"
+              className="tw-text-muted"
+              aria-label={`More actions for ${skill.name}`}
+            >
               <MoreVertical className="tw-size-4" />
             </Button>
           </DropdownMenuTrigger>

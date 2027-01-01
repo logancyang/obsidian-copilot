@@ -124,7 +124,7 @@ export interface CopilotHomeFeatures {
   };
   useProjectNames: () => Readonly<Record<string, string>>;
   useTabManagement: () => boolean;
-  useChatTabsOnboarding: () => (() => void) | null;
+  useOneTimeDialog: () => (() => void) | null;
   teammateTitle: (teammate: Teammate) => string;
 }
 
@@ -209,7 +209,7 @@ function CopilotHomeInternal({
     useProject,
     useProjectNames,
     useTabManagement,
-    useChatTabsOnboarding,
+    useOneTimeDialog,
     teammateTitle,
   },
 }: CopilotHomeProps) {
@@ -316,11 +316,10 @@ function CopilotHomeInternal({
     chatHistoryItems,
     archivedChatItems
   );
-  const pickedProjectId = newChatProject.projects.some(
+  const pickedProject = newChatProject.projects.find(
     (offered) => offered.id === newChatProject.projectId
-  )
-    ? newChatProject.projectId
-    : null;
+  );
+  const pickedProjectId = pickedProject?.id ?? null;
   const pickedProjectFilter = useMemo(
     () => ({ teammate: null, project: pickedProjectId }),
     [pickedProjectId]
@@ -400,11 +399,11 @@ function CopilotHomeInternal({
     [plugin.app, chatTitle, manager, sessionId, focusInput, closeSession, chatId]
   );
   const tabsEnabled = useTabManagement();
-  const showChatTabsOnboarding = useChatTabsOnboarding();
+  const showOneTimeDialog = useOneTimeDialog();
   const onHome = isLanding && view === "home";
   useEffect(() => {
-    if (onHome) showChatTabsOnboarding?.();
-  }, [onHome, showChatTabsOnboarding]);
+    if (onHome) showOneTimeDialog?.();
+  }, [onHome, showOneTimeDialog]);
   const tabStore = useMemo(() => chatTabStoreFor(plugin.app), [plugin.app]);
   const chatTabs = useSyncExternalStore(tabStore.subscribe, tabStore.getTabs);
   const shownChatKey = isLanding ? "" : chatIds.join("\n");
@@ -752,6 +751,7 @@ function CopilotHomeInternal({
               <CopilotHomeLayout
                 centered
                 compact={oneLine}
+                project={pickedProject}
                 who={
                   <>
                     <TeammatePicker
@@ -781,45 +781,37 @@ function CopilotHomeInternal({
                   history.historyLoaded &&
                   (pickedProjectId
                     ? projectChats.listed.length + projectChats.archived.length > 0
-                    : picks.showAllChats) && (
-                    // The chats scroll under the input and All chats stays under them.
-                    // https://github.com/Brevilabs/obsidian-copilot-private/issues/1146
-                    <div className={cn("tw-flex tw-min-h-0 tw-flex-col", !oneLine && "tw-mt-9")}>
-                      {/* A picked project lists all of its chats as All chats does, with its own Archive under them.
-                          https://github.com/Brevilabs/obsidian-copilot-private/issues/1183 */}
-                      {pickedProjectId ? (
-                        projectChatList(false)
-                      ) : (
-                        <>
-                          {homeChatCount > 0 && (
-                            <div className="tw-min-h-0 tw-overflow-y-auto">
-                              <CopilotHomeChats
-                                {...chatData}
-                                picks={picks}
-                                getTeammate={getTeammate}
-                                projectNamesById={projectNamesById}
-                                onOpen={openListedChat}
-                                onFocusLost={focusAllChats}
-                                oneLine={oneLine}
-                              />
-                            </div>
-                          )}
-                          <div
-                            className={cn(
-                              "tw-shrink-0",
-                              oneLine ? "tw-pb-1.5 tw-pt-0.5" : "tw-pt-2"
-                            )}
-                          >
-                            <AllChatsLink
-                              buttonRef={homeListEndRef}
-                              onClick={() => setView("all")}
-                              short={oneLine}
-                            />
-                          </div>
-                        </>
+                    : picks.showAllChats) &&
+                  // A picked project lists all of its chats as All chats does, with its own Archive under them.
+                  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1183
+                  (pickedProjectId ? (
+                    projectChatList(false)
+                  ) : (
+                    <>
+                      {homeChatCount > 0 && (
+                        <div className="tw-min-h-0 tw-overflow-y-auto">
+                          <CopilotHomeChats
+                            {...chatData}
+                            picks={picks}
+                            getTeammate={getTeammate}
+                            projectNamesById={projectNamesById}
+                            onOpen={openListedChat}
+                            onFocusLost={focusAllChats}
+                            oneLine={oneLine}
+                          />
+                        </div>
                       )}
-                    </div>
-                  )
+                      <div
+                        className={cn("tw-shrink-0", oneLine ? "tw-pb-1.5 tw-pt-0.5" : "tw-pt-2")}
+                      >
+                        <AllChatsLink
+                          buttonRef={homeListEndRef}
+                          onClick={() => setView("all")}
+                          short={oneLine}
+                        />
+                      </div>
+                    </>
+                  ))
                 }
               />
             ) : (

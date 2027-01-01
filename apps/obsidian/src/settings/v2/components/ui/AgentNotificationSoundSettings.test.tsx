@@ -21,8 +21,7 @@ describe("AgentNotificationSoundSettings", () => {
       );
 
       expect(screen.getByText("Notification")).not.toBeNull();
-      expect(screen.getByText("Plays a short sound when an agent finishes a turn.")).not.toBeNull();
-      expect(screen.getByText("Choose which sound to play.")).not.toBeNull();
+      expect(screen.getByText("Play a sound when an agent finishes.")).not.toBeNull();
       expect(screen.getByDisplayValue("Piano key")).not.toBeNull();
     });
 

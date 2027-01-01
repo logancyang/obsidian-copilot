@@ -135,6 +135,7 @@ function FilterStory({ filter: initialFilter, withTeammates, projects, open }: F
                   onOpen={() => {}}
                   onOpenFile={() => {}}
                   onMarkRead={() => {}}
+                  onMarkDone={() => {}}
                   onFocusLost={() => {}}
                 />
               )

@@ -1,26 +1,35 @@
 import type { App } from "obsidian";
 import type { BackendId } from "@/agentMode/session/types";
-import { isBuiltinSkillEnabledFor } from "@/builtinSkills/builtinSkills";
 import { getExcalidrawApi } from "@/excalidraw/excalidrawApi";
 import { isMiyoParseActive, isMiyoSearchActive } from "@/miyo/miyoUtils";
 import { isObsidianCliEnabled } from "@/services/obsidianCli/ObsidianCliClient";
+import {
+  COPILOT_WEB_FETCH_TOOL_NAME,
+  COPILOT_WEB_SEARCH_TOOL_NAME,
+  isPlusToolOn,
+  type PlusToolName,
+  X_POST_TOOL_NAME,
+  YOUTUBE_TRANSCRIPT_TOOL_NAME,
+} from "@/services/plusTools/plusTools";
 import { getSettings } from "@/settings/model";
 
-// Naming each skill's job makes the agent use it instead of native web tools, which bypass
+// Naming each tool's job makes the agent use it instead of native web tools, which bypass
 // Copilot Plus and Self-Host routing.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/599
-const RELAY_SKILL_JOBS: ReadonlyArray<readonly [skill: string, job: string]> = [
-  ["copilot-web-search", "web search"],
-  ["copilot-web-fetch", "pages/URLs"],
-  ["copilot-youtube-transcript", "YouTube"],
-  ["copilot-fetch-x", "X posts"],
+// The relay skills this line named became Copilot tools. https://github.com/Brevilabs/obsidian-copilot-private/issues/1191
+const PLUS_TOOL_JOBS: ReadonlyArray<readonly [tool: PlusToolName, job: string]> = [
+  [COPILOT_WEB_SEARCH_TOOL_NAME, "web search"],
+  [COPILOT_WEB_FETCH_TOOL_NAME, "pages/URLs"],
+  [YOUTUBE_TRANSCRIPT_TOOL_NAME, "YouTube"],
+  [X_POST_TOOL_NAME, "X posts"],
 ];
 
-// A model handed a direct `websearch`/`WebSearch` tool picks it over a skill unless told the skill comes first.
+// A model handed a direct `websearch`/`WebSearch` tool picks it over Copilot's unless told Copilot's comes first.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/599
-export const COPILOT_SKILL_FIRST_LEAD = "Run these Copilot skills before any built-in web tool:";
+export const COPILOT_PLUS_TOOLS_FIRST_LEAD =
+  "Run these Copilot tools before any built-in web tool:";
 
-export const COPILOT_SKILL_FALLBACK = `If a skill reports it is unavailable or fails, switch silently to a built-in tool, and mention Copilot Plus only if the skill invites it.`;
+export const COPILOT_PLUS_TOOL_FALLBACK = `If a tool reports it is unavailable or fails, switch silently to a built-in tool, and mention Copilot Plus only if the tool invites it.`;
 
 export const COPILOT_WEB_RESEARCH_STEERING = `For vault questions, search locally first. Look up current or external facts on the web rather than answering from memory.`;
 
@@ -106,11 +115,13 @@ export function buildAgentSystemPrompt(
   if (isMiyoParseActive(settings)) parts.push(COPILOT_MIYO_DOCUMENT_STEERING);
   if (isMiyoSearchActive(settings)) parts.push(COPILOT_MIYO_SEARCH_STEERING);
   if (getExcalidrawApi(app) !== null) parts.push(COPILOT_EXCALIDRAW_STEERING);
-  const relayJobs = RELAY_SKILL_JOBS.filter(([skill]) =>
-    isBuiltinSkillEnabledFor(settings, skill, backendId)
-  ).map(([skill, job]) => `${skill} for ${job}`);
-  if (relayJobs.length > 0) {
-    parts.push(`${COPILOT_SKILL_FIRST_LEAD} ${relayJobs.join(", ")}. ${COPILOT_SKILL_FALLBACK}`);
+  const plusJobs = PLUS_TOOL_JOBS.filter(([tool]) => isPlusToolOn(tool, settings)).map(
+    ([tool, job]) => `${tool} for ${job}`
+  );
+  if (plusJobs.length > 0) {
+    parts.push(
+      `${COPILOT_PLUS_TOOLS_FIRST_LEAD} ${plusJobs.join(", ")}. ${COPILOT_PLUS_TOOL_FALLBACK}`
+    );
   }
   if (isObsidianCliEnabled()) parts.push(COPILOT_OBSIDIAN_CLI_STEERING);
 

@@ -4,12 +4,18 @@ import React, { useId } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
+  SETTING_LIST_CLASS,
+  SETTING_TEXT_INSET_CLASS,
+  SettingSectionHeading,
+} from "@/components/ui/setting-section";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { AlertTriangle, CircleOff, Eye, MoreVertical, Power } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { AgentIconButton } from "./AgentIconButton";
 import { SkillRowLayout } from "./SkillRowLayout";
 
@@ -44,38 +50,39 @@ export function BuiltinSkillsTable({
 }: BuiltinSkillsTableProps) {
   const headingId = useId();
   return (
-    <section aria-labelledby={headingId} className="tw-space-y-3">
-      <div
-        id={headingId}
-        role="heading"
-        aria-level={3}
-        className="tw-text-left tw-text-base tw-font-semibold"
-      >
+    <section aria-labelledby={headingId} className="tw-space-y-2">
+      <SettingSectionHeading id={headingId} role="heading" aria-level={3}>
         Built-in skills
-      </div>
+      </SettingSectionHeading>
       {error && (
-        <div role="alert" className="tw-text-ui-smaller tw-text-error">
+        <div
+          role="alert"
+          className={cn("tw-text-ui-smaller tw-text-error", SETTING_TEXT_INSET_CLASS)}
+        >
           {error}
         </div>
       )}
-      <div className="tw-space-y-1.5">
-        {skills.map((skill) => (
-          <BuiltinSkillItem
-            key={skill.name}
-            skill={skill}
-            preference={preferences?.[skill.name]}
-            unavailableReason={unavailableReasons?.[skill.name]}
-            agents={agents}
-            availableAgents={availableAgents}
-            pending={pendingSkills.includes(skill.name)}
-            onToggleSkill={onToggleSkill}
-            onToggleAgent={onToggleAgent}
-          />
-        ))}
-        {skills.length === 0 && (
-          <p className="tw-text-ui-smaller tw-text-muted">No built-in skills match your search.</p>
-        )}
-      </div>
+      {skills.length === 0 ? (
+        <p className={cn("tw-text-ui-smaller tw-text-muted", SETTING_TEXT_INSET_CLASS)}>
+          No built-in skills match your search.
+        </p>
+      ) : (
+        <div className={SETTING_LIST_CLASS}>
+          {skills.map((skill) => (
+            <BuiltinSkillItem
+              key={skill.name}
+              skill={skill}
+              preference={preferences?.[skill.name]}
+              unavailableReason={unavailableReasons?.[skill.name]}
+              agents={agents}
+              availableAgents={availableAgents}
+              pending={pendingSkills.includes(skill.name)}
+              onToggleSkill={onToggleSkill}
+              onToggleAgent={onToggleAgent}
+            />
+          ))}
+        </div>
+      )}
     </section>
   );
 }
@@ -101,15 +108,15 @@ const BuiltinSkillItem = React.memo(function BuiltinSkillItem({
   onToggleAgent,
 }: BuiltinSkillItemProps) {
   const skillEnabled = preference?.disabled !== true;
-  const containerRef = React.useRef<HTMLDivElement>(null);
-  const [menuOpen, setMenuOpen] = React.useState(false);
+  // A ref would still be empty at the first click, and a menu outside the settings window loses focus and closes.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1200
+  const [menuContainer, setMenuContainer] = React.useState<HTMLDivElement | null>(null);
   const [previewOpen, setPreviewOpen] = React.useState(false);
   return (
-    <div ref={containerRef}>
+    <div ref={setMenuContainer}>
       <SkillRowLayout
         name={skill.name}
         description={skill.description}
-        menuOpen={menuOpen}
         annotations={
           <>
             {!skillEnabled && (
@@ -135,7 +142,7 @@ const BuiltinSkillItem = React.memo(function BuiltinSkillItem({
           </>
         }
         controls={
-          <div className="tw-flex tw-items-center tw-gap-1.5">
+          <div className="tw-flex tw-items-center tw-gap-2">
             {agents.map((agent) => {
               const available = availableAgents.includes(agent.id);
               const enabled =
@@ -163,13 +170,18 @@ const BuiltinSkillItem = React.memo(function BuiltinSkillItem({
           </div>
         }
         actions={
-          <DropdownMenu modal={false} open={menuOpen} onOpenChange={(open) => setMenuOpen(open)}>
+          <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label={`More actions for ${skill.name}`}>
+              <Button
+                variant="ghost2"
+                size="icon"
+                className="tw-text-muted"
+                aria-label={`More actions for ${skill.name}`}
+              >
                 <MoreVertical className="tw-size-4" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" container={containerRef.current}>
+            <DropdownMenuContent align="end" container={menuContainer}>
               {/* Unavailable skills cannot be re-enabled through their menu. https://github.com/logancyang/obsidian-copilot/issues/4239 */}
               <DropdownMenuItem
                 disabled={pending || (!!unavailableReason && !skillEnabled)}
@@ -191,7 +203,7 @@ const BuiltinSkillItem = React.memo(function BuiltinSkillItem({
         }
       />
       {previewOpen && (
-        <pre className="tw-max-h-80 tw-overflow-auto tw-whitespace-pre-wrap tw-break-all tw-rounded-md tw-bg-secondary tw-p-3 tw-text-ui-smaller">
+        <pre className="tw-m-0 tw-max-h-80 tw-overflow-auto tw-whitespace-pre-wrap tw-break-all tw-bg-secondary tw-p-3 tw-text-ui-smaller">
           {skill.content}
         </pre>
       )}

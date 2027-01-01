@@ -90,7 +90,7 @@ Open Copilot Chat and ask about a note you know is indexed on the host. For exam
 
 > Use Miyo to find my notes about making meetings more useful. Show me the matching notes before summarizing them.
 
-Check that the returned note is one you expected. **Unrestricted** searches everything Miyo has indexed; choose it only when that wider scope is what you want.
+Check that the returned note is one you expected. **Everything in Miyo** searches everything Miyo has indexed; choose it only when that wider scope is what you want.
 
 In this example, a Miyo search returns **Better team meetings.md** and the expected excerpt.
 

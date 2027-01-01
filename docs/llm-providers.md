@@ -24,7 +24,7 @@ prompts; review its terms before sending sensitive content.
 
 A Copilot Plus license, including the Plus that comes with Supporter, provides
 Copilot-hosted models. You do not need an API key from an AI provider. Enter
-your license under **Settings → Copilot → Basic → Copilot Plus → Enter a key**,
+your license under **Settings → Copilot → Basic → Copilot Plus → Enter license key**,
 then select **Apply**.
 
 Without a license, Copilot models appear with a lock. Click a locked row or its
@@ -34,7 +34,7 @@ enable a model; a license is still required to use it.
 
 Licensed models can appear in both places:
 
-- **Basic → Agents → Quick Chat** for regular Copilot chat on desktop, or **Basic → Quick Chat models** on mobile.
+- **Basic → Agents → Quick Chat** for regular Copilot chat on desktop, or **Basic → Quick Chat** on mobile.
 - **Basic → Agents → OpenCode** for Copilot Chat.
 
 They do not appear under Claude or Codex, because those agents use their own
@@ -60,12 +60,11 @@ with that provider.
 5. Select or enter at least one model, optionally click **Test**, then click
    **Save**.
 
-Each time you open **BYOK**, Copilot checks your configured providers again. A small
-“Verifying providers…” indicator appears while checks run, and each provider updates
-as its check finishes. **Verified** means the provider passed its connection or key
-check. **No key** or **Invalid key** means you should configure that provider again.
-**Check failed** can also mean a connection or rate-limit problem; hover over the
-badge for details and reopen the tab to retry. Saving provider changes also refreshes
+Each time you open **BYOK**, Copilot checks your providers again. A small spinner
+shows beside the title until the last check finishes. **Verified** means the provider
+passed its connection or key check. **No key** or **Invalid key** means you should
+configure that provider again. **Check failed** can also mean a connection or
+rate-limit problem; reopen the tab to retry. Saving provider changes also refreshes
 these checks. A successful check does not guarantee access to every model.
 
 The provider list and model catalog are loaded in the app, so this guide does
@@ -75,7 +74,7 @@ models, you can enter a model ID yourself.
 New chat models are enabled for Quick Chat and OpenCode by default. You can
 curate each list independently:
 
-- **Basic → Agents → Quick Chat** controls **Quick Chat models** and its
+- **Basic → Agents → Quick Chat** controls the models Quick Chat can use and its
   **Default model**.
 - **Basic → Agents → OpenCode** controls the models OpenCode can use and its
   **Default model**.

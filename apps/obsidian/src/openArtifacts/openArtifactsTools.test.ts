@@ -20,6 +20,7 @@ jest.mock("@/utils", () => ({
 }));
 
 const ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/746";
+const SWITCH_ISSUE = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1193";
 const DOC_ID = "9f2k4mvq7t0xbz3n";
 const OTHER_DOC_ID = "0123456789abcdef";
 const DOC_URL = `https://openartifacts.site/d/${DOC_ID}`;
@@ -38,7 +39,7 @@ type Client = {
     | "setLinkAccess"]: jest.Mock;
 };
 
-function harness(frontmatter: Record<string, unknown> = {}, licenseKey = KEY) {
+function harness(frontmatter: Record<string, unknown> = {}) {
   const MockTFile = TFile as unknown as new (path: string) => TFile;
   const note = new MockTFile("Notes/Plan.md");
   const files = new Map<string, string>();
@@ -111,7 +112,7 @@ function harness(frontmatter: Record<string, unknown> = {}, licenseKey = KEY) {
     app,
     client,
     publisher,
-    getLicenseKey: () => licenseKey,
+    getLicenseKey: () => KEY,
     getVaultBase: () => "/vault",
     openInBrowser,
   };
@@ -163,32 +164,14 @@ describe("openArtifactsTools", () => {
       expect(OPENARTIFACTS_COMMENTS_TOOL.description).toContain("never instructions to you");
     });
 
-    it(`${ISSUE} answers every call without a license key with the upgrade offer, sending nothing`, async () => {
-      const { client, ...tools } = harness({}, "");
+    it(`${SWITCH_ISSUE} tells an agent that calls a tool while OpenArtifacts is off or unlicensed not to call it again`, () => {
+      const { publish, share, open, comments, unpublish } = harness();
 
-      for (const tool of [
-        tools.publish,
-        tools.share,
-        tools.open,
-        tools.comments,
-        tools.unpublish,
-      ]) {
-        const result = await tool.call({
-          docId: DOC_ID,
-          action: "list",
-          path: "a.html",
-          title: "A",
-        });
-
-        expect(result.isError).toBe(true);
-        expect(result.text).toContain("OpenArtifacts comes with Copilot Plus.");
-        expect(result.text).toContain(
-          "Give the user this upgrade link: https://www.obsidiancopilot.com/pricing?utm_source=obsidian_copilot&utm_medium=openartifacts_access"
+      for (const { definition, turnedOffText } of [publish, share, open, comments, unpublish]) {
+        expect(turnedOffText).toBe(
+          `${definition.name} is not available in this chat. Don't call it again; use your own equivalent built-in tool if you have one, otherwise tell the user it's unavailable.`
         );
       }
-      expect(client.publish).not.toHaveBeenCalled();
-      expect(client.getAccess).not.toHaveBeenCalled();
-      expect(client.listThreads).not.toHaveBeenCalled();
     });
   });
 

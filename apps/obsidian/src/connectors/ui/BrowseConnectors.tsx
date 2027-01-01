@@ -12,12 +12,12 @@ import {
   ConnectorRow,
   FailedLoginStatus,
   LoginButton,
-  StatusLine,
   WaitingConnectorRow,
 } from "@/connectors/ui/ConnectorRow";
 import { Button, TextButton } from "@/components/ui/button";
 import { ObsidianNativeSelect, type SelectOption } from "@/components/ui/obsidian-native-select";
 import { SearchBar } from "@/components/ui/SearchBar";
+import { SETTING_LIST_CLASS } from "@/components/ui/setting-section";
 import { SettingsSubPageLayout } from "@/settings/v2/components/ui/SettingsSubPageLayout";
 import { Check, ExternalLink, Search } from "lucide-react";
 import React, { useMemo, useState } from "react";
@@ -92,7 +92,7 @@ export function BrowseConnectors({
       footer={
         <>
           {waitingLogin && hiddenWaitingService && (
-            <ul className="tw-m-0 tw-list-none tw-p-0">
+            <ul className={SETTING_LIST_CLASS}>
               <WaitingConnectorRow service={hiddenWaitingService} waitingLogin={waitingLogin} />
             </ul>
           )}
@@ -118,7 +118,7 @@ export function BrowseConnectors({
       {found.length === 0 ? (
         <NoConnectorFound query={query.trim()} />
       ) : (
-        <ul className="tw-m-0 tw-flex tw-list-none tw-flex-col tw-gap-2 tw-px-0 tw-py-4">
+        <ul className="-tw-mx-4 tw-my-0 tw-list-none tw-p-0">
           {found.map((service) => (
             <CatalogRow key={service.id} service={service} snapshot={snapshot} {...actions} />
           ))}
@@ -153,7 +153,7 @@ function CatalogRow({
         service={service}
         detail={<FailedLoginStatus service={service} failedLogin={failedLogin} />}
         actions={
-          <LoginButton variant="secondary" blockedBy={blockedBy} onClick={login}>
+          <LoginButton size="md" variant="secondary" blockedBy={blockedBy} onClick={login}>
             Try again
           </LoginButton>
         }
@@ -164,15 +164,15 @@ function CatalogRow({
   let actions: React.ReactNode;
   if (!connection) {
     actions = (
-      <LoginButton variant="secondary" blockedBy={blockedBy} onClick={login}>
+      <LoginButton size="md" variant="secondary" blockedBy={blockedBy} onClick={login}>
         Connect
       </LoginButton>
     );
   } else if (connection.status === "needs-login") {
     actions = (
       <>
-        <StatusLine tone="attention">Needs login</StatusLine>
-        <LoginButton blockedBy={blockedBy} onClick={login}>
+        <span className="tw-text-error">Needs login</span>
+        <LoginButton size="md" variant="secondary" blockedBy={blockedBy} onClick={login}>
           Reconnect
         </LoginButton>
       </>

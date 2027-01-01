@@ -1,4 +1,4 @@
-import { getSettings, resetSettings, setSettings, updateSetting } from "@/settings/model";
+import { resetSettings, setSettings } from "@/settings/model";
 import { buildAgentSystemPrompt } from "@/agentMode/backends/shared/agentSystemPrompt";
 import { detectBinary } from "@/utils/detectBinary";
 import { CODEX_QUESTION_CARD_STEERING, CodexBackend } from "./CodexBackend";
@@ -96,16 +96,6 @@ describe("CodexBackend", () => {
         );
       });
 
-      it("passes the plugin version to built-in Copilot Plus skills", async () => {
-        setSettings({ isPaidUser: true, plusLicenseKey: "plus-token", userId: "user-1" });
-
-        const desc = await new CodexBackend(APP, "4.0.0-preview-260802").buildSpawnDescriptor({
-          vaultBasePath: "/vault",
-        });
-
-        expect(desc.env.COPILOT_CLIENT_VERSION).toBe("4.0.0-preview-260802");
-      });
-
       it("https://github.com/Brevilabs/obsidian-copilot-private/issues/618 starts Codex in the read-only mode that asks before workspace edits", async () => {
         const desc = await new CodexBackend(APP).buildSpawnDescriptor({ vaultBasePath: "/vault" });
 
@@ -145,21 +135,14 @@ describe("CodexBackend", () => {
         expect(config.developer_instructions).not.toContain("drop Copilot prompt");
       });
 
-      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/599 names only the builtin skills enabled for Codex", async () => {
-        const agentMode = getSettings().agentMode;
-        updateSetting("agentMode", {
-          ...agentMode,
-          skills: {
-            ...agentMode.skills,
-            builtinPreferences: { "copilot-web-search": { disabledAgents: ["codex"] } },
-          },
-        });
+      it("https://github.com/Brevilabs/obsidian-copilot-private/issues/599 https://github.com/Brevilabs/obsidian-copilot-private/issues/1191 names only the Plus tools that are on in Codex's prompt", async () => {
+        setSettings({ isPaidUser: true, plusLicenseKey: "plus-token", premiumWebSearch: false });
 
         const desc = await new CodexBackend(APP).buildSpawnDescriptor({ vaultBasePath: "/vault" });
         const prompt = JSON.parse(desc.env.CODEX_CONFIG as string).developer_instructions;
 
-        expect(prompt).not.toContain("copilot-web-search");
-        expect(prompt).toContain("copilot-web-fetch for pages/URLs");
+        expect(prompt).not.toContain("copilot_web_search");
+        expect(prompt).toContain("youtube_transcript for YouTube");
       });
 
       it("https://github.com/Brevilabs/obsidian-copilot-private/issues/379 launches a Windows native bundle without detecting Node", async () => {

@@ -61,6 +61,7 @@ function renderChats(props: Partial<CopilotChatBarChatsProps>) {
         onOpen={onOpen}
         onOpenFile={jest.fn()}
         onMarkRead={jest.fn()}
+        onMarkDone={jest.fn()}
         onOpenAllChats={onOpenAllChats}
         {...props}
         {...next}

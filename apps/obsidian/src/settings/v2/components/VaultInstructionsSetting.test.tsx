@@ -14,8 +14,7 @@ describe("VaultInstructionsSetting", () => {
       );
 
       expect(
-        screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Custom vault instructions" })
-          .value
+        screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Custom instructions" }).value
       ).toBe("Cite every source.");
       expect(screen.getByRole("button", { name: "Open AGENTS.md" })).toBeTruthy();
     });
@@ -25,7 +24,7 @@ describe("VaultInstructionsSetting", () => {
       const onOpen = jest.fn();
       render(<VaultInstructionsSetting value="" onChange={onChange} onOpen={onOpen} />);
 
-      fireEvent.change(screen.getByRole("textbox", { name: "Custom vault instructions" }), {
+      fireEvent.change(screen.getByRole("textbox", { name: "Custom instructions" }), {
         target: { value: "Use short filenames." },
       });
       fireEvent.click(screen.getByRole("button", { name: "Open AGENTS.md" }));
