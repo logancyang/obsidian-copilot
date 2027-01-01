@@ -1491,6 +1491,18 @@ describe("AgentSession", () => {
     });
 
     describe("sendPrompt()", () => {
+      it("https://github.com/logancyang/obsidian-copilot/issues/5048 refuses a message in a chat whose agent session failed to start, so the chat does not wait for a reply that cannot come", async () => {
+        const mock = makeMockBackend();
+        mock.newSession.mockRejectedValueOnce(new Error("Authentication required"));
+        const session = startSession(mock);
+        await expect(session.ready).rejects.toThrow("Authentication required");
+
+        expect(() => session.sendPrompt("my first message")).toThrow("Session failed to start");
+
+        expect(mock.prompt).not.toHaveBeenCalled();
+        expect(session.hasUserVisibleMessages()).toBe(false);
+      });
+
       it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1094 holds the chat's first message until connector tools still loading reach the agent, and sends later messages at once", async () => {
         const mock = makeMockBackend();
         let finishLoading = (): void => {};
