@@ -17,6 +17,7 @@ jest.mock("@/utils/desktopRuntime", () => ({
 
 const ISSUE_833 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/833";
 const ISSUE_1032 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1032";
+const ISSUE_4833 = "https://github.com/logancyang/obsidian-copilot/issues/4833";
 
 function processResult(update: Partial<ObsidianCliProcessResult> = {}): ObsidianCliProcessResult {
   return {
@@ -57,6 +58,12 @@ describe("obsidianCliTool", () => {
         "Never reload or restart Obsidian, or reload, disable or uninstall Copilot"
       );
       expect(OBSIDIAN_CLI_TOOL.description).not.toMatch(/escalat|sandbox/i);
+    });
+
+    it(`sends PDFs and other binary files to the agent's other tools instead of any CLI command (${ISSUE_4833})`, () => {
+      expect(OBSIDIAN_CLI_TOOL.description).toContain(
+        "Never read a PDF, image or other binary file through it, with read, eval or any other command: read those with your other tools, and tell the user if none can extract the text."
+      );
     });
   });
 
