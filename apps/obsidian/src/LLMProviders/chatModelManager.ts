@@ -9,7 +9,7 @@ import {
 import { logError, logInfo, logWarn } from "@/logger";
 import { getSettings } from "@/settings/model";
 import { safeFetchNoThrow } from "@/utils";
-import { googleHostBaseUrl, groqHostBaseUrl } from "@/utils/providerBaseUrl";
+import { anthropicHostBaseUrl, googleHostBaseUrl, groqHostBaseUrl } from "@/utils/providerBaseUrl";
 import { ChatAnthropic } from "@langchain/anthropic";
 import { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { BaseLanguageModel } from "@langchain/core/language_models/base";
@@ -114,7 +114,7 @@ export default class ChatModelManager {
       [ChatModelProviders.ANTHROPIC]: {
         anthropicApiKey: customModel.apiKey || "",
         model: modelName,
-        anthropicApiUrl: customModel.baseUrl,
+        anthropicApiUrl: anthropicHostBaseUrl(customModel.baseUrl),
         clientOptions: {
           defaultHeaders: {
             "anthropic-dangerous-direct-browser-access": "true",

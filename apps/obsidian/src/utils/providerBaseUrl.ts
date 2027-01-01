@@ -13,6 +13,11 @@ export function normalizeBaseUrl(baseUrl: string | undefined): string {
   return (baseUrl ?? "").trim().replace(/\/+$/, "").toLowerCase();
 }
 
+// The Anthropic client appends /v1 even when the saved catalog URL already contains it. https://github.com/logancyang/obsidian-copilot/issues/3641
+export function anthropicHostBaseUrl(baseUrl: string | undefined): string | undefined {
+  return trimBaseUrl(baseUrl)?.replace(/\/v1$/, "");
+}
+
 export function googleHostBaseUrl(baseUrl: string | undefined): string | undefined {
   const trimmed = trimBaseUrl(baseUrl);
   if (!trimmed) return undefined;

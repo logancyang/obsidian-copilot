@@ -1,4 +1,5 @@
 import {
+  anthropicHostBaseUrl,
   googleHostBaseUrl,
   groqHostBaseUrl,
   isCatalogProviderDefaultEndpoint,
@@ -14,6 +15,18 @@ describe("providerBaseUrl", () => {
 
     it("turns a missing base URL into an empty string", () => {
       expect(normalizeBaseUrl(undefined)).toBe("");
+    });
+  });
+
+  describe("anthropicHostBaseUrl()", () => {
+    it("keeps the provider prefix and drops only the final API version (https://github.com/logancyang/obsidian-copilot/issues/3641)", () => {
+      expect(anthropicHostBaseUrl(" https://gateway.example/v1/tenant/anthropic/v1// ")).toBe(
+        "https://gateway.example/v1/tenant/anthropic"
+      );
+      expect(anthropicHostBaseUrl("https://gateway.example/v1/tenant")).toBe(
+        "https://gateway.example/v1/tenant"
+      );
+      expect(anthropicHostBaseUrl("   ")).toBeUndefined();
     });
   });
 
