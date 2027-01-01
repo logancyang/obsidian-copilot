@@ -169,7 +169,7 @@ export const ByokPanel: React.FC = () => {
   };
 
   return (
-    <div className="tw-relative tw-flex tw-flex-col tw-gap-4 tw-py-4">
+    <div className="tw-relative tw-flex tw-flex-col tw-gap-4">
       <ProviderVerificationProgress pending={pendingChecks} />
       <div className="tw-flex tw-items-start tw-justify-between tw-gap-4">
         <div className="tw-flex tw-flex-col tw-gap-1">

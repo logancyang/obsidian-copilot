@@ -1,5 +1,5 @@
 import { Button, TextButton } from "@/components/ui/button";
-import { SettingSection } from "@/components/ui/setting-section";
+import { SettingSection, SettingSectionHeading } from "@/components/ui/setting-section";
 import { SettingSwitch } from "@/components/ui/setting-switch";
 import { createProductUrl, PRODUCT_URLS } from "@/lib/productLinks";
 import { cn } from "@/lib/utils";
@@ -247,7 +247,7 @@ export function PlusFeatures({
       {licenseCard}
       {toolsOnDesktopOnly ? (
         <div className="tw-space-y-2">
-          <div className="tw-text-xs tw-font-semibold tw-text-muted">{toolsHeading}</div>
+          <SettingSectionHeading>{toolsHeading}</SettingSectionHeading>
           <DesktopOnlySettingsPanel message="Agent tools are available on desktop." />
         </div>
       ) : (

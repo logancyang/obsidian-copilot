@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { SettingSection } from "@/components/ui/setting-section";
+import { SettingSection, SettingSectionHeading } from "@/components/ui/setting-section";
 import { SettingSlider } from "@/components/ui/setting-slider";
 import { SettingSwitch } from "@/components/ui/setting-switch";
 import { createProductUrl, PRODUCT_URLS } from "@/lib/productLinks";
@@ -495,7 +495,7 @@ export const MiyoSettings: React.FC = () => {
       </MiyoConnectionPanel>
 
       <div className="tw-space-y-2">
-        <div className="tw-text-xs tw-font-semibold tw-text-muted">Powered by Miyo</div>
+        <SettingSectionHeading>Powered by Miyo</SettingSectionHeading>
 
         <MiyoAvailabilityNotice
           enabled={settings.enableMiyo}
