@@ -71,6 +71,13 @@ export function createObsidianCliCall(
     } catch (error) {
       return { text: `The Obsidian CLI could not run: ${err2String(error)}`, isError: true };
     }
+    // When the subprocess fills its buffer, its output is incomplete even if it looks readable. https://github.com/logancyang/obsidian-copilot/issues/4821
+    if (!result.ok && result.errorCode === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") {
+      return {
+        text: "The Obsidian CLI stopped because it produced too much output. Request fewer results or shorter excerpts, or use file tools to read individual notes.",
+        isError: true,
+      };
+    }
     const output = [result.stdout.trim(), result.stderr.trim()].filter(Boolean).join("\n");
     if (result.ok) return withinBudget(output || "(no output)", false);
     const status = result.exitCode ?? result.signal ?? result.errorCode;
