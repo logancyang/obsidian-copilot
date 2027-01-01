@@ -4,12 +4,12 @@ import type { OpenArtifactsClient } from "@/openArtifacts/OpenArtifactsClient";
 import { createOpenArtifactsDocument } from "@/openArtifacts/openArtifactsDocument";
 import { getOpenArtifactsDocId } from "@/openArtifacts/openArtifactsFrontmatter";
 import {
-  missingLicenseFailure,
   operationFailure,
   type OpenArtifactsPublisher,
 } from "@/openArtifacts/OpenArtifactsPublisher";
 import type { OpenArtifactsAction, OpenArtifactsReceipt } from "@/openArtifacts/types";
 import { logWarn } from "@/logger";
+import { plusToolTurnedOffText } from "@/services/plusTools/plusTools";
 import { err2String } from "@/utils";
 import { toVaultRelative } from "@/utils/vaultPath";
 import { type App, normalizePath, TFile } from "obsidian";
@@ -19,6 +19,13 @@ export const OPENARTIFACTS_SHARE_TOOL_NAME = "openartifacts_share";
 export const OPENARTIFACTS_OPEN_TOOL_NAME = "openartifacts_open";
 export const OPENARTIFACTS_COMMENTS_TOOL_NAME = "openartifacts_comments";
 export const OPENARTIFACTS_UNPUBLISH_TOOL_NAME = "openartifacts_unpublish";
+export const OPENARTIFACTS_TOOL_NAMES: ReadonlySet<string> = new Set([
+  OPENARTIFACTS_PUBLISH_TOOL_NAME,
+  OPENARTIFACTS_SHARE_TOOL_NAME,
+  OPENARTIFACTS_OPEN_TOOL_NAME,
+  OPENARTIFACTS_COMMENTS_TOOL_NAME,
+  OPENARTIFACTS_UNPUBLISH_TOOL_NAME,
+]);
 
 // Codex cuts the middle out of any MCP output over about 40,000 UTF-8 bytes, so a long thread list comes back in parts.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/746
@@ -135,10 +142,6 @@ export const OPENARTIFACTS_UNPUBLISH_TOOL = Object.freeze({
 const RETRY_IN_DIALOG =
   "Tell the user, and that running Publish file to OpenArtifacts on this note offers Retry save, which does not contact OpenArtifacts again.";
 
-// Every user gets the tools; without a key, each call answers with the upgrade offer instead.
-// https://github.com/Brevilabs/obsidian-copilot-private/issues/746
-const NO_LICENSE_TEXT = failureText(missingLicenseFailure("publish"));
-
 type ToolResult = { text: string; isError: boolean };
 
 export interface OpenArtifactsTool {
@@ -177,13 +180,11 @@ export function createOpenArtifactsTools(deps: OpenArtifactsToolDeps): OpenArtif
     run: (input: Record<string, unknown>, licenseKey: string) => Promise<ToolResult>
   ): OpenArtifactsTool => ({
     definition,
-    turnedOffText: NO_LICENSE_TEXT,
+    turnedOffText: plusToolTurnedOffText(definition.name),
     call: async (args) => {
       const input = (args && typeof args === "object" ? args : {}) as Record<string, unknown>;
-      const licenseKey = deps.getLicenseKey();
-      if (!licenseKey) return failure(NO_LICENSE_TEXT);
       try {
-        return await run(input, licenseKey);
+        return await run(input, deps.getLicenseKey());
       } catch (error) {
         return failure(failureText(operationFailure("publish", error)));
       }

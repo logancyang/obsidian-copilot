@@ -18,24 +18,34 @@ export type PlusToolName = keyof typeof PLUS_TOOL_SWITCHES;
 
 const PLUS_TOOL_NAMES = Object.freeze(Object.keys(PLUS_TOOL_SWITCHES) as PlusToolName[]);
 
-type PlusToolGate = Pick<CopilotSettings, "isPaidUser" | "plusLicenseKey" | PlusToolSetting>;
+type PlusSwitch = PlusToolSetting | "openArtifacts";
+
+type PlusToolGate = Pick<CopilotSettings, "isPaidUser" | "plusLicenseKey" | PlusSwitch>;
 
 export function isPlusTool(toolName: string): toolName is PlusToolName {
   return (PLUS_TOOL_NAMES as readonly string[]).includes(toolName);
 }
 
-// Free users' agents spent calls on tools that could only refuse, so only a licensed user's agents see them.
+// Free users' agents spent calls on tools that could only refuse, so only a licensed user's agents see them, OpenArtifacts included.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1191
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1193
+export function isPlusSwitchOn(setting: PlusSwitch, settings: PlusToolGate): boolean {
+  return settings.isPaidUser === true && !!settings.plusLicenseKey && settings[setting] === true;
+}
+
 export function isPlusToolOn(toolName: PlusToolName, settings: PlusToolGate): boolean {
-  return (
-    settings.isPaidUser === true &&
-    !!settings.plusLicenseKey &&
-    settings[PLUS_TOOL_SWITCHES[toolName]] === true
-  );
+  return isPlusSwitchOn(PLUS_TOOL_SWITCHES[toolName], settings);
 }
 
 export function plusToolsChanged(prev: PlusToolGate, next: PlusToolGate): boolean {
-  return PLUS_TOOL_NAMES.some((name) => isPlusToolOn(name, prev) !== isPlusToolOn(name, next));
+  return (
+    PLUS_TOOL_NAMES.some((name) => isPlusToolOn(name, prev) !== isPlusToolOn(name, next)) ||
+    isPlusSwitchOn("openArtifacts", prev) !== isPlusSwitchOn("openArtifacts", next)
+  );
+}
+
+export function plusToolTurnedOffText(toolName: string): string {
+  return `${toolName} is not available in this chat. Don't call it again; use your own equivalent built-in tool if you have one, otherwise tell the user it's unavailable.`;
 }
 
 interface WebSearchAnswer {
@@ -117,7 +127,7 @@ function plusTool(
       // https://github.com/Brevilabs/obsidian-copilot-private/issues/1191
       _meta: { "anthropic/alwaysLoad": true },
     }),
-    turnedOffText: `${name} is not available in this chat. Don't call it again; use your own equivalent built-in tool if you have one, otherwise tell the user it's unavailable.`,
+    turnedOffText: plusToolTurnedOffText(name),
     runsOnUserService,
     call: async (args: unknown) => {
       const raw = (args as Record<string, unknown> | null | undefined)?.[argument];

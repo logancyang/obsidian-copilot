@@ -64,7 +64,10 @@ import {
 import { getExcalidrawApi } from "@/excalidraw/excalidrawApi";
 import { createExcalidrawTools, EXCALIDRAW_TOOL_NAMES } from "@/excalidraw/excalidrawTools";
 import { OpenArtifactsClient } from "@/openArtifacts/OpenArtifactsClient";
-import { createOpenArtifactsTools } from "@/openArtifacts/openArtifactsTools";
+import {
+  createOpenArtifactsTools,
+  OPENARTIFACTS_TOOL_NAMES,
+} from "@/openArtifacts/openArtifactsTools";
 import { getVaultBase } from "@/utils/vaultPath";
 import { buildNativeChatId } from "@/utils/nativeChatId";
 import { createLicensedActionGate } from "@/entitlement/paidActions";
@@ -124,6 +127,7 @@ import {
 import { isSelfHostModeValid } from "@/plusUtils";
 import {
   createPlusTools,
+  isPlusSwitchOn,
   isPlusTool,
   isPlusToolOn,
   plusToolsChanged,
@@ -244,8 +248,8 @@ function spawnModelConfigKey(
     .join("\n");
 }
 
-// The OpenArtifacts tools have no switch: a user without Copilot Plus gets the upgrade offer when they call one.
-// https://github.com/Brevilabs/obsidian-copilot-private/issues/746
+// The OpenArtifacts tools follow their Plus switch and the license, like the web tools, so free users' agents never see them.
+// https://github.com/Brevilabs/obsidian-copilot-private/issues/1193
 // The Excalidraw tools follow the Excalidraw plugin rather than a setting, so they appear only where drawings can be made.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/787
 // obsidian_cli follows Obsidian's per-device CLI setting, since every call fails while that setting is off.
@@ -268,6 +272,9 @@ export function isCopilotToolOn(toolName: string, settings: CopilotSettings, app
   }
   if (isPlusTool(toolName)) {
     return isPlusToolOn(toolName, settings);
+  }
+  if (OPENARTIFACTS_TOOL_NAMES.has(toolName)) {
+    return isPlusSwitchOn("openArtifacts", settings);
   }
   return true;
 }
@@ -596,6 +603,7 @@ export function createAgentSessionManager(
   subscribeToSystemPromptChange(refreshSystemPromptAffected);
   // Open chats list the Plus tools again when a switch or the license changes, and the agents that bake the
   // tool line into their prompt pick it up. https://github.com/Brevilabs/obsidian-copilot-private/issues/1191
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1193
   plugin.register(
     subscribeToSettingsChange((prev, next) => {
       if (!plusToolsChanged(prev, next)) return;

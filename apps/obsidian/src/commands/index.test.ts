@@ -53,6 +53,7 @@ describe("commands", () => {
       jest.mocked(getSettings).mockReturnValue({
         enableMiyo: false,
         miyoServerUrl: "",
+        openArtifacts: true,
       } as ReturnType<typeof getSettings>);
       mockRequestMiyoIndexRefresh.mockResolvedValue(undefined);
     });
@@ -121,6 +122,25 @@ describe("commands", () => {
 
       expect(command?.checkCallback?.(false)).toBe(true);
       expect(publish).toHaveBeenCalledWith(activeFile);
+    });
+
+    it("hides the OpenArtifacts palette command while OpenArtifacts is switched off, with a Markdown file open (https://github.com/Brevilabs/obsidian-copilot-private/issues/1193)", () => {
+      jest.mocked(getSettings).mockReturnValue({
+        openArtifacts: false,
+      } as ReturnType<typeof getSettings>);
+      const commands: Command[] = [];
+      const plugin = {
+        addCommand: jest.fn((command: Command) => commands.push(command)),
+        app: { workspace: { getActiveFile: jest.fn(() => markdownFile("Notes/Active.md")) } },
+      } as unknown as CopilotPlugin;
+      const publish = jest.fn().mockResolvedValue(undefined);
+
+      registerCommands(plugin, publish);
+
+      const command = commands.find(({ id }) => id === COMMAND_IDS.PUBLISH_FILE_TO_OPENARTIFACTS);
+      expect(command?.checkCallback?.(true)).toBe(false);
+      expect(command?.checkCallback?.(false)).toBe(false);
+      expect(publish).not.toHaveBeenCalled();
     });
 
     it.each([

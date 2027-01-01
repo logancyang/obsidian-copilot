@@ -81,6 +81,8 @@ export interface CopilotSettings {
   premiumWebSearch: boolean;
   youtubeTranscripts: boolean;
   xPosts: boolean;
+  openArtifacts: boolean;
+  aiBoostSearch: boolean;
   plusToolsMigration?: PlusToolsMigration;
   customPromptsFolder: string;
   chatNoteContextPath: string;
@@ -631,6 +633,14 @@ export function sanitizeSettings(settings: CopilotSettings): CopilotSettings {
 
   if (typeof sanitizedSettings.flagChatsWaitingOnYou !== "boolean") {
     sanitizedSettings.flagChatsWaitingOnYou = DEFAULT_SETTINGS.flagChatsWaitingOnYou;
+  }
+
+  if (typeof sanitizedSettings.openArtifacts !== "boolean") {
+    sanitizedSettings.openArtifacts = DEFAULT_SETTINGS.openArtifacts;
+  }
+
+  if (typeof sanitizedSettings.aiBoostSearch !== "boolean") {
+    sanitizedSettings.aiBoostSearch = DEFAULT_SETTINGS.aiBoostSearch;
   }
 
   Object.assign(sanitizedSettings, sanitizePlusToolSettings(rawSettings));
