@@ -1,8 +1,11 @@
 import { Button } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { SettingSection, SettingSectionHeading } from "@/components/ui/setting-section";
-import { SettingSlider } from "@/components/ui/setting-slider";
-import { SettingSwitch } from "@/components/ui/setting-switch";
+import { SettingItem } from "@/components/ui/setting-item";
+import {
+  SettingPageHeading,
+  SettingSection,
+  SettingSectionHeading,
+} from "@/components/ui/setting-section";
 import { createProductUrl, PRODUCT_URLS } from "@/lib/productLinks";
 import { useApp } from "@/context";
 import { usePlugin } from "@/contexts/PluginContext";
@@ -23,8 +26,6 @@ import {
   MIYO_CONNECT_DEEPLINK_URL,
 } from "@/miyo/miyoUtils";
 import { getMiyoConnectionMode } from "@/miyo/miyoRuntimePolicy";
-import { CapabilityRow } from "@/settings/v2/components/CapabilityRow";
-import { MiyoDocumentProcessingRow } from "@/miyo/settings/MiyoDocumentProcessingRow";
 import { MiyoConnectionPanel } from "@/miyo/ui/MiyoConnectionPanel";
 import { MiyoSearchFoldersPicker } from "@/miyo/ui/MiyoSearchFoldersPicker";
 import { useMiyoStatus } from "@/miyo/useMiyoStatus";
@@ -60,7 +61,7 @@ const RelayTag: React.FC = () => (
 function connectorStatusText(status: CapabilityStatus): string {
   switch (status) {
     case "available":
-      return "Connected — tunnel & sign-in active";
+      return "Connected";
     case "unavailable":
       return "Not set up — finish tunnel & sign-in in Miyo";
     default:
@@ -460,7 +461,12 @@ export const MiyoSettings: React.FC = () => {
   const shownSearchFolders = searchFolders?.key === searchFoldersKey ? searchFolders : undefined;
 
   return (
-    <div className="tw-space-y-4">
+    <div className="tw-space-y-5">
+      <SettingPageHeading
+        title="Miyo"
+        description="The companion app that lets Copilot find notes by meaning."
+      />
+
       <MiyoConnectionPanel
         activeMode={activeMode}
         enabled={settings.enableMiyo}
@@ -514,17 +520,13 @@ export const MiyoSettings: React.FC = () => {
                 )}
                 aria-disabled={!searchToggleUsable}
               >
-                <CapabilityRow
+                <SettingItem
+                  type="switch"
                   title="Semantic search for agents"
-                  description="Gives Copilot agents a Miyo search tool to find notes by meaning, not just keywords."
-                  control={
-                    <SettingSwitch
-                      checked={settings.enableMiyoSearchSkill}
-                      onCheckedChange={(next) => updateSetting("enableMiyoSearchSkill", next)}
-                      disabled={!searchToggleUsable}
-                      aria-label="Enable Miyo semantic search for agents"
-                    />
-                  }
+                  description="Find notes by meaning, not just keywords."
+                  checked={settings.enableMiyoSearchSkill}
+                  onCheckedChange={(next) => updateSetting("enableMiyoSearchSkill", next)}
+                  disabled={!searchToggleUsable}
                 />
               </div>
             )}
@@ -538,24 +540,18 @@ export const MiyoSettings: React.FC = () => {
             >
               {searchActive && (
                 <div>
-                  <CapabilityRow
-                    title="Search scope"
-                    description="Only the current vault, or everything Miyo has indexed."
-                    control={
-                      <SegmentedControl
-                        label="Search scope"
-                        options={[
-                          { label: "Current vault", value: "current" },
-                          { label: "Unrestricted", value: "unrestricted" },
-                        ]}
-                        value={settings.miyoSearchAll ? "unrestricted" : "current"}
-                        onChange={(value) =>
-                          updateSetting("miyoSearchAll", value === "unrestricted")
-                        }
-                        disabled={!capabilitiesEnabled}
-                      />
-                    }
-                  />
+                  <SettingItem type="custom" title="Search scope">
+                    <SegmentedControl
+                      label="Search scope"
+                      options={[
+                        { label: "Current vault", value: "current" },
+                        { label: "Everything in Miyo", value: "everything" },
+                      ]}
+                      value={settings.miyoSearchAll ? "everything" : "current"}
+                      onChange={(value) => updateSetting("miyoSearchAll", value === "everything")}
+                      disabled={!capabilitiesEnabled}
+                    />
+                  </SettingItem>
                   {showSearchFolders && (
                     <MiyoSearchFoldersPicker
                       folders={shownSearchFolders?.folders ?? undefined}
@@ -574,44 +570,36 @@ export const MiyoSettings: React.FC = () => {
               )}
 
               {searchActive && (
-                <CapabilityRow
+                <SettingItem
+                  type="slider"
                   title="Maximum results"
-                  description="The most notes one search returns to the agent. Fewer uses less context."
-                  control={
-                    <SettingSlider
-                      value={settings.miyoSearchMaxResults}
-                      onChange={(value) => updateSetting("miyoSearchMaxResults", value)}
-                      min={1}
-                      max={MIYO_SEARCH_NOTE_LIMIT}
-                      step={1}
-                      disabled={!capabilitiesEnabled}
-                      className="tw-w-full sm:tw-w-[300px]"
-                    />
-                  }
+                  description="Fewer uses less context."
+                  value={settings.miyoSearchMaxResults}
+                  onChange={(value) => updateSetting("miyoSearchMaxResults", value)}
+                  min={1}
+                  max={MIYO_SEARCH_NOTE_LIMIT}
+                  step={1}
+                  disabled={!capabilitiesEnabled}
                 />
               )}
 
               {searchActive && (
-                <CapabilityRow
+                <SettingItem
+                  type="slider"
                   title="Search variants"
-                  description="How many rephrasings of the question one search can add."
-                  control={
-                    <SettingSlider
-                      value={settings.miyoSearchMaxVariants}
-                      onChange={(value) => updateSetting("miyoSearchMaxVariants", value)}
-                      min={0}
-                      max={MIYO_SEARCH_MAX_VARIANTS}
-                      step={1}
-                      disabled={!capabilitiesEnabled}
-                      className="tw-w-full sm:tw-w-[300px]"
-                    />
-                  }
+                  description="How many ways to rephrase each search."
+                  value={settings.miyoSearchMaxVariants}
+                  onChange={(value) => updateSetting("miyoSearchMaxVariants", value)}
+                  min={0}
+                  max={MIYO_SEARCH_MAX_VARIANTS}
+                  step={1}
+                  disabled={!capabilitiesEnabled}
                 />
               )}
 
               <MiyoStatusRow
                 title="Search chat"
-                description="Search your ChatGPT / Claude chats indexed by Miyo."
+                description="Search your ChatGPT and Claude chats."
                 status={status.chatSync}
                 statusText={chatSyncStatusText(status.chatSync)}
                 actionLabel="Manage in Miyo"
@@ -625,9 +613,12 @@ export const MiyoSettings: React.FC = () => {
 
             {/* Not connection-gated: a user must be able to turn Miyo parsing off to recover from a parse error: https://github.com/Brevilabs/obsidian-copilot-private/issues/466 */}
             <div className="tw-px-4">
-              <MiyoDocumentProcessingRow
-                enabled={settings.enableMiyoDocumentProcessing}
-                onEnabledChange={(next) => updateSetting("enableMiyoDocumentProcessing", next)}
+              <SettingItem
+                type="switch"
+                title="Miyo document processing"
+                description="Read PDF and EPUB files on your computer."
+                checked={settings.enableMiyoDocumentProcessing}
+                onCheckedChange={(next) => updateSetting("enableMiyoDocumentProcessing", next)}
               />
             </div>
           </div>
@@ -640,7 +631,7 @@ export const MiyoSettings: React.FC = () => {
               Connector <RelayTag />
             </>
           }
-          description="Let ChatGPT / Claude access files through Miyo. Separate from Copilot’s connection above."
+          description="Let ChatGPT and Claude access files through Miyo."
           status={status.connector}
           statusText={connectorStatusText(status.connector)}
           actionLabel="Set up in Miyo"

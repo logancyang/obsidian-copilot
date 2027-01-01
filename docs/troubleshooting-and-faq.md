@@ -163,7 +163,7 @@ See [Copilot Commands and Quick Ask](custom-commands.md#quick-ask) for selection
 
 ## Logs and bug reports
 
-Use **Advanced → Debugging & support → Report an issue** for any Copilot problem, Copilot Chat or Quick Chat alike. Turn on **Debug mode** in the same section first and reproduce the problem, so the logs you send actually contain it.
+Use **Advanced → Report an issue** for any Copilot problem, Copilot Chat or Quick Chat alike. Turn on **Debug mode** on the same tab first and reproduce the problem, so the logs you send actually contain it.
 
 ### Filing a report
 
@@ -182,7 +182,7 @@ When Copilot makes a reply fail, the same card appears under it, carrying the er
 
 - **Review & report** opens **Report an issue** with the draft already in the description: what happened, what you said, and steps to reproduce, or the error for a failed reply, plus which agent, model and chat it came from. Every available attachment starts ticked, so untick anything you would rather not send. Edit the description freely, then continue with the steps above. Once the upload lands, the card shows the report ID.
 - **Dismiss** removes the card. Nothing is sent.
-- **Don't offer again** removes the card and turns off **Offer feedback reports in Copilot Chat** in **Advanced → Debugging & support**.
+- **Don't offer again** removes the card and turns off **Offer feedback reports in Copilot Chat** in **Advanced**.
 
 ### What gets sent, and what does not
 
@@ -213,7 +213,7 @@ That deletion covers the uploaded copy only. The zip on your own computer is you
 
 ### Choose what Copilot records
 
-These are under **Settings → Copilot → Advanced → Debugging & support**:
+These are under **Settings → Copilot → Advanced**:
 
 - **Agent activity log** (on) records messages between Copilot and the agent, so a report has recent activity. It stays on this device, outside your vault, and can contain prompts and note text. Turn it off to stop.
 - **Debug mode** (off) logs chat activity to the developer console and selects the chat log when you report an issue.
@@ -221,7 +221,7 @@ These are under **Settings → Copilot → Advanced → Debugging & support**:
 
 ### Collecting logs by hand
 
-Run **Copilot: Open Copilot log file** from the command palette to save the Copilot log into your vault as a note and open it. The agent activity log can be opened or cleared under **Advanced → Debugging & support → Agent activity log**.
+Run **Copilot: Open Copilot log file** from the command palette to save the Copilot log into your vault as a note and open it. The agent activity log can be opened or cleared under **Advanced → Agent activity log**.
 
 Logs and screenshots can contain prompts, note contents, paths, and tool inputs. Review them before attaching anything to a public issue.
 

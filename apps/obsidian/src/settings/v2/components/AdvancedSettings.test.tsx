@@ -14,6 +14,13 @@ describe("AdvancedSettings", () => {
   describe("AdvancedSettings()", () => {
     beforeEach(() => setSettings(DEFAULT_SETTINGS));
 
+    it("starts with the page heading and what the tab is for (https://github.com/Brevilabs/obsidian-copilot-private/issues/1200)", () => {
+      render(<AdvancedSettings />);
+
+      expect(screen.getByRole("heading", { level: 2, name: "Advanced" })).toBeTruthy();
+      expect(screen.getByText("Report a problem and choose what Copilot logs.")).toBeTruthy();
+    });
+
     it("leaves AI chat status to the Plus tab (https://github.com/Brevilabs/obsidian-copilot-private/issues/1194)", () => {
       setSettings({ ...DEFAULT_SETTINGS, isPaidUser: true });
       render(<AdvancedSettings />);

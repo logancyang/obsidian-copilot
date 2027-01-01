@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import React from "react";
-import { SettingSection, SettingSectionHeading } from "./setting-section";
+import { SettingPageHeading, SettingSection, SettingSectionHeading } from "./setting-section";
 
 const ISSUE_1200 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1200";
 
@@ -22,6 +22,22 @@ describe("setting-section", () => {
       );
 
       expect(screen.getByRole("heading", { level: 3, name: "Connectors" })).toBeTruthy();
+    });
+  });
+
+  describe("SettingPageHeading()", () => {
+    it(`names the tab, says what it is for and offers its main action (${ISSUE_1200})`, () => {
+      render(
+        <SettingPageHeading
+          title="Connectors"
+          description="Connect your agents to other apps."
+          action={<button type="button">Browse connectors</button>}
+        />
+      );
+
+      expect(screen.getByRole("heading", { level: 2, name: "Connectors" })).toBeTruthy();
+      expect(screen.getByText("Connect your agents to other apps.")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Browse connectors" })).toBeTruthy();
     });
   });
 

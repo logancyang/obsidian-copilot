@@ -4,7 +4,7 @@ import React, { useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { useCustomCommands } from "@/commands/state";
 import { MobileCard, MobileCardDropdownAction } from "@/components/ui/mobile-card";
-import { CopyPlus, GripVertical, Info, PenLine, Plus, Trash2 } from "lucide-react";
+import { CopyPlus, GripVertical, PenLine, Plus, Trash2 } from "lucide-react";
 
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -44,10 +44,9 @@ import { generateCopyCommandName, sortCommandsByOrder } from "@/commands/customC
 import { generateDefaultCommands } from "@/commands/migrator";
 import { CustomCommand } from "@/commands/type";
 import { ConfirmModal } from "@/components/modals/ConfirmModal";
-import { deriveCustomPromptsFolder } from "@/settings/copilotFolder";
 import { useApp } from "@/context";
 import { SettingItem } from "@/components/ui/setting-item";
-import { SettingSection } from "@/components/ui/setting-section";
+import { SettingPageHeading, SettingSection } from "@/components/ui/setting-section";
 import { Notice } from "obsidian";
 import { safeAsyncHandler } from "@/utils/safeAsyncHandler";
 
@@ -165,6 +164,8 @@ const MobileCommandCard: React.FC<{
   );
 };
 
+const ROW_BORDER_CLASS = cn("tw-border-0 tw-border-b tw-border-solid tw-border-border");
+
 const SortableTableRow: React.FC<{
   command: CustomCommand;
   commands: CustomCommand[];
@@ -191,21 +192,20 @@ const SortableTableRow: React.FC<{
       ref={setNodeRef}
       style={style}
       className={cn(
-        "tw-transition-colors",
+        ROW_BORDER_CLASS,
+        "last:tw-border-b-0",
         isDragging &&
           "tw-relative tw-z-[100] tw-cursor-grabbing tw-shadow-lg tw-backdrop-blur-sm tw-border-accent/50"
       )}
     >
-      <TableCell className="tw-w-10">
-        <div
-          {...attributes}
-          {...listeners}
-          className="tw-flex tw-cursor-grab tw-items-center tw-justify-center"
-        >
-          <GripVertical className="tw-size-4" />
+      <TableCell className="tw-px-4 tw-font-medium">
+        <div className="tw-flex tw-items-center tw-gap-2.5">
+          <div {...attributes} {...listeners} className="tw-flex tw-cursor-grab tw-text-faint">
+            <GripVertical className="tw-size-3.5" />
+          </div>
+          {command.title}
         </div>
       </TableCell>
-      <TableCell>{command.title}</TableCell>
       <TableCell className="tw-text-center">
         <Checkbox
           checked={command.showInContextMenu}
@@ -252,8 +252,9 @@ const SortableTableRow: React.FC<{
               );
               modal.open();
             }}
+            aria-label="Edit command"
           >
-            <PenLine className="tw-size-4" />
+            <PenLine className="tw-size-3.5" />
           </Button>
           <Button
             variant="ghost"
@@ -261,7 +262,7 @@ const SortableTableRow: React.FC<{
             onClick={safeAsyncHandler(async () => onCopy(command))}
             aria-label="Duplicate command"
           >
-            <CopyPlus className="tw-size-4" />
+            <CopyPlus className="tw-size-3.5" />
           </Button>
           <Button
             variant="ghost"
@@ -276,8 +277,9 @@ const SortableTableRow: React.FC<{
                 "Cancel"
               ).open();
             }}
+            aria-label="Delete command"
           >
-            <Trash2 className="tw-size-4" />
+            <Trash2 className="tw-size-3.5" />
           </Button>
         </div>
       </TableCell>
@@ -294,7 +296,6 @@ export const CommandSettings: React.FC = () => {
 
   const settings = useSettingsValue();
   const { options, resolveSelectionId } = useChatBackendModelOptions(false);
-  const customPromptsFolder = deriveCustomPromptsFolder(settings);
   const containerRef = useRef<HTMLDivElement>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -400,23 +401,12 @@ export const CommandSettings: React.FC = () => {
   );
 
   return (
-    <div className="tw-space-y-4" ref={containerRef}>
-      <section className={cn("tw-flex tw-flex-col tw-gap-4")}>
-        <div className="tw-flex tw-flex-col tw-gap-2">
-          <div className="tw-text-xl tw-font-bold">Custom commands</div>
-          <div className="tw-text-sm tw-text-muted">
-            Preset prompts you trigger from the editor right-click menu or with a <code>/</code>{" "}
-            command in chat.
-          </div>
-        </div>
-
-        <div className="tw-flex tw-items-start tw-gap-2 tw-rounded-md tw-border tw-border-solid tw-border-border tw-p-4 tw-text-muted tw-bg-interactive-accent/10">
-          <Info className="tw-size-5 tw-shrink-0 tw-text-accent" />{" "}
-          <div>
-            Commands load automatically from the Markdown files in your custom commands folder{" "}
-            <strong>{customPromptsFolder}</strong>. Editing a file updates its command.
-          </div>
-        </div>
+    <div ref={containerRef}>
+      <section className="tw-flex tw-flex-col tw-gap-5">
+        <SettingPageHeading
+          title="Custom commands"
+          description="Saved prompts. Run them from the right-click menu or by typing / in chat."
+        />
 
         <SettingSection>
           <QuickCommandModelSetting
@@ -427,7 +417,7 @@ export const CommandSettings: React.FC = () => {
           <SettingItem
             type="switch"
             title="Command templating"
-            description="Fill in variables like {activenote}, {foldername}, or {#tag} in commands. Turn off to send commands exactly as written."
+            description="Fill in variables like {activenote} or {#tag}."
             checked={settings.enableCustomPromptTemplating}
             onCheckedChange={(checked) => {
               updateSetting("enableCustomPromptTemplating", checked);
@@ -436,7 +426,6 @@ export const CommandSettings: React.FC = () => {
           <SettingItem
             type="select"
             title="Command sort order"
-            description="How commands are ordered in the slash menu."
             value={settings.promptSortStrategy}
             onChange={(value) => updateSetting("promptSortStrategy", value)}
             options={[
@@ -444,10 +433,11 @@ export const CommandSettings: React.FC = () => {
               { label: "Alphabetical", value: PromptSortStrategy.ALPHABETICAL },
               { label: "Manual", value: PromptSortStrategy.MANUAL },
             ]}
+            controlClassName="sm:tw-w-[220px]"
           />
         </SettingSection>
 
-        <div className="tw-flex tw-flex-col tw-gap-4">
+        <div className="tw-flex tw-flex-col tw-gap-5">
           <div className="tw-flex tw-w-full tw-justify-between tw-gap-2 md:tw-justify-end">
             <div>
               <Button
@@ -466,7 +456,7 @@ export const CommandSettings: React.FC = () => {
             </div>
             <Button
               variant="default"
-              className="tw-gap-2"
+              className="tw-h-[30px] tw-gap-1.5 tw-px-3 tw-text-ui-small"
               onClick={() => {
                 const newCommand: CustomCommand = {
                   ...EMPTY_COMMAND,
@@ -482,47 +472,24 @@ export const CommandSettings: React.FC = () => {
                 modal.open();
               }}
             >
-              <Plus className="tw-size-2 md:tw-size-4" />
+              <Plus className="tw-size-3.5" />
               Add command
             </Button>
           </div>
 
-          <div className="tw-hidden md:tw-block">
+          <div className="tw-hidden tw-overflow-hidden tw-rounded-xl tw-border tw-border-solid tw-border-border md:tw-block">
             <DndContext
               sensors={sensors}
               collisionDetection={closestCenter}
               onDragEnd={(event) => void handleDragEnd(event)}
             >
               <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="tw-w-10"></TableHead>
-                    <TableHead>Name</TableHead>
-                    <TableHead className="tw-w-24 tw-text-center">
-                      <div className="tw-flex tw-items-center tw-justify-center tw-gap-1">
-                        Right-click
-                        <HelpTooltip
-                          content={
-                            <div className="tw-max-w-xs tw-text-xs">
-                              Shows the command when you right-click in the editor.
-                            </div>
-                          }
-                        />
-                      </div>
-                    </TableHead>
-                    <TableHead className="tw-w-28 tw-text-center">
-                      <div className="tw-flex tw-items-center tw-justify-center tw-gap-1">
-                        Slash menu
-                        <HelpTooltip
-                          content={
-                            <div className="tw-max-w-xs tw-text-xs">
-                              Shows the command in the chat's / menu.
-                            </div>
-                          }
-                        />
-                      </div>
-                    </TableHead>
-                    <TableHead className="tw-w-32 tw-text-center">Actions</TableHead>
+                <TableHeader className="tw-text-xs">
+                  <TableRow className={ROW_BORDER_CLASS}>
+                    <TableHead className="tw-px-4 tw-text-normal">Name</TableHead>
+                    <TableHead className="tw-w-28 tw-text-center">Right-click</TableHead>
+                    <TableHead className="tw-w-28 tw-text-center">Slash menu</TableHead>
+                    <TableHead className="tw-w-36 tw-text-center">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <SortableContext
@@ -532,7 +499,7 @@ export const CommandSettings: React.FC = () => {
                   <TableBody>
                     {commands.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={5} className="tw-py-8 tw-text-center tw-text-muted">
+                        <TableCell colSpan={4} className="tw-py-8 tw-text-center tw-text-muted">
                           No custom commands yet.
                         </TableCell>
                       </TableRow>

@@ -69,7 +69,7 @@ export class MiyoSemanticRetriever extends BaseRetriever {
   private async searchMiyo(query: string): Promise<Document[]> {
     const settings = getSettings();
     const folderName = settings.miyoSearchAll ? undefined : getMiyoFolderName(this.app);
-    // Extra folders widen only the Current vault scope; Unrestricted already spans every folder.
+    // Extra folders widen only the Current vault scope; Everything in Miyo already spans every folder.
     // https://github.com/logancyang/obsidian-copilot/issues/3508
     const extraFolders =
       folderName === undefined

@@ -74,7 +74,7 @@ describe("miyoSearchTool", () => {
       );
       expect(description).toContain("Use it alongside grep for exact names and terms");
       expect(description).toContain(
-        "or everything Miyo has when Copilot's search scope is Unrestricted"
+        "or everything Miyo has when Copilot's search scope is Everything in Miyo"
       );
       expect(description).toContain("Cite the path of any note you use");
       expect(description).toContain(
@@ -202,7 +202,7 @@ describe("miyoSearchTool", () => {
       ]);
     });
 
-    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/735 strips the vault folder in Unrestricted scope too", async () => {
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/735 strips the vault folder in Everything in Miyo scope too", async () => {
       const { deps } = setup(
         { miyoSearchAll: true },
         { chunks: [chunk({ path: "step-1/notes/Trip planning.md" })] }
@@ -365,7 +365,7 @@ describe("miyoSearchTool", () => {
       expect(result.text).toContain("Folder not registered: step-1");
     });
 
-    it("searches every Miyo folder in Unrestricted scope, ignoring the vault and the ticked folders", async () => {
+    it("searches every Miyo folder in Everything in Miyo scope, ignoring the vault and the ticked folders", async () => {
       const { client, deps } = setup({
         miyoSearchAll: true,
         miyoExtraSearchFolders: ["Research"],
