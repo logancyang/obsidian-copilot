@@ -30,7 +30,7 @@ To give OpenCode models, do one of these:
 
 - **Plus:** [add your license](plus-getting-started.md#2-add-your-license). The premium models appear on their own.
 - **Your API key:** [add a provider](llm-providers.md#bring-your-own-key-byok) on the **BYOK** tab.
-- **A local model:** [add Ollama or LM Studio](llm-providers.md#local-and-custom-endpoints) on the **BYOK** tab.
+- **A local model:** follow the guide for [Ollama](ollama.md) or [LM Studio](lm-studio.md).
 
 ## Claude
 

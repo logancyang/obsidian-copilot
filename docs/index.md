@@ -53,6 +53,9 @@ Pick the guide for what you have:
 ## Your own models and services
 
 - [API keys and local models](llm-providers.md): use your own provider, Ollama or LM Studio.
+- [Run Copilot on a local model with Ollama](ollama.md): install Ollama, download a model and connect it.
+- [Run Copilot on a local model with LM Studio](lm-studio.md): do the same in LM Studio's app.
+- [Let Copilot set up a local model](local-model-with-copilot.md): have Copilot install Ollama and download Qwen 4 for you.
 - [Self-Host Mode](self-host.md): use your own web search provider and put local models first.
 - [Plans and privacy](copilot-plus-and-self-host.md): what each plan includes and where your data goes.
 
