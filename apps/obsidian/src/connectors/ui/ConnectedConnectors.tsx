@@ -22,7 +22,8 @@ import {
   type CustomConnectorActions,
 } from "@/connectors/ui/CustomConnectorRow";
 import { Button, QuietButton } from "@/components/ui/button";
-import { SETTING_LIST_CLASS } from "@/components/ui/setting-section";
+import { SETTING_LIST_CLASS, SETTING_TEXT_INSET_CLASS } from "@/components/ui/setting-section";
+import { cn } from "@/lib/utils";
 import { ConnectorsPageHeading } from "@/connectors/ui/ConnectorsPageHeading";
 import { ChevronRight, Lock, Plug, Plus, RotateCw, Unplug } from "lucide-react";
 import React, { useState } from "react";
@@ -124,7 +125,10 @@ export function ConnectedConnectors({
         {firstLogin}
         {listed.map(({ row }) => row)}
       </ul>
-      <QuietButton className="tw-gap-1.5 tw-self-start" onClick={onAddCustom}>
+      <QuietButton
+        className={cn("tw-gap-1.5 tw-self-start", SETTING_TEXT_INSET_CLASS)}
+        onClick={onAddCustom}
+      >
         <Plus className="tw-size-3.5" />
         Add custom connector
       </QuietButton>

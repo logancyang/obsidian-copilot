@@ -15,7 +15,7 @@ import {
   NOTIFICATION_SOUND_OPTIONS,
   isNotificationSoundId,
 } from "@/utils/notificationSoundCatalog";
-import { SettingSection, SettingSectionHeading } from "@/components/ui/setting-section";
+import { SettingSection } from "@/components/ui/setting-section";
 import {
   SettingTabStrip,
   TabContent,
@@ -100,9 +100,8 @@ export const AgentSettings: React.FC<AgentSettingsProps> = ({
 
   return (
     <section className="tw-space-y-5">
-      <div className="tw-flex tw-flex-col">
-        <SettingSectionHeading className="tw-mb-3">Agents</SettingSectionHeading>
-        <div ref={tabStripRef}>
+      <SettingSection label="Agents">
+        <div ref={tabStripRef} className="tw-py-2.5">
           <SettingTabStrip
             tabs={tabs}
             selectedId={selectedTabId}
@@ -128,7 +127,7 @@ export const AgentSettings: React.FC<AgentSettingsProps> = ({
         >
           <QuickChatPanel />
         </TabContent>
-      </div>
+      </SettingSection>
 
       <SettingSection label="All agents">
         <SettingItem
@@ -187,9 +186,9 @@ const BackendPanel: React.FC<{
   const showCloudWarning = backendNeedsSelfHostWarning(descriptor, settings);
 
   return (
-    <div className="tw-space-y-3">
+    <>
       {showCloudWarning && (
-        <div className="tw-flex tw-items-start tw-gap-2 tw-rounded-lg tw-border tw-border-solid tw-px-3 tw-py-2.5 tw-text-xs tw-text-normal tw-bg-warning/10 tw-border-warning/40">
+        <div className="tw-my-2.5 tw-flex tw-items-start tw-gap-2 tw-rounded-lg tw-border tw-border-solid tw-px-3 tw-py-2.5 tw-text-xs tw-text-normal tw-bg-warning/10 tw-border-warning/40">
           <AlertTriangle className="tw-mt-0.5 tw-size-4 tw-shrink-0 tw-text-warning" />
           <div className="tw-leading-relaxed">
             <span className="tw-font-semibold">Cloud service.</span> Self-Host Mode is on, but{" "}
@@ -198,60 +197,58 @@ const BackendPanel: React.FC<{
           </div>
         </div>
       )}
-      <SettingSection>
-        <AgentBackendHeader
-          displayName={descriptor.displayName}
-          installState={installState}
-          authStatus={descriptor.auth ? auth.status : undefined}
-          signingIn={auth.signingIn}
-          signInUrl={auth.url}
-          onSignIn={auth.signIn}
-          managedInstall={managedInstall}
-          onUpdate={update}
-          resolvedPath={resolvedPath ? formatBinaryPathForDisplay(resolvedPath) : null}
-          onConfigure={() => descriptor.openInstallUI(plugin.app, plugin.manifest)}
-          destination={descriptor.dataDestination?.(settings, getVaultBase(plugin.app))}
-        />
+      <AgentBackendHeader
+        displayName={descriptor.displayName}
+        installState={installState}
+        authStatus={descriptor.auth ? auth.status : undefined}
+        signingIn={auth.signingIn}
+        signInUrl={auth.url}
+        onSignIn={auth.signIn}
+        managedInstall={managedInstall}
+        onUpdate={update}
+        resolvedPath={resolvedPath ? formatBinaryPathForDisplay(resolvedPath) : null}
+        onConfigure={() => descriptor.openInstallUI(plugin.app, plugin.manifest)}
+        destination={descriptor.dataDestination?.(settings, getVaultBase(plugin.app))}
+      />
 
-        {installState.kind === "ready" && manager && (
-          <AgentDefaultModelSetting descriptor={descriptor} manager={manager} />
-        )}
+      {installState.kind === "ready" && manager && (
+        <AgentDefaultModelSetting descriptor={descriptor} manager={manager} />
+      )}
 
-        {installState.kind === "ready" && (
-          <div className="tw-py-4">
-            <ConfiguredModelEnableList descriptor={descriptor} />
-          </div>
-        )}
+      {installState.kind === "ready" && (
+        <div className="tw-py-4">
+          <ConfiguredModelEnableList descriptor={descriptor} />
+        </div>
+      )}
 
-        {Panel && <Panel app={plugin.app} />}
+      {Panel && <Panel app={plugin.app} />}
 
-        {/* Only agents whose backend can read and remove its saved rules offer the page.
+      {/* Only agents whose backend can read and remove its saved rules offer the page.
             https://github.com/Brevilabs/obsidian-copilot-private/issues/865 */}
-        {approvedRules && (
-          <SettingItem
-            type="custom"
-            title="Approved rules"
-            description={`Actions ${descriptor.displayName} may take without asking.`}
+      {approvedRules && (
+        <SettingItem
+          type="custom"
+          title="Approved rules"
+          description={`Actions ${descriptor.displayName} may take without asking.`}
+        >
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={() =>
+              subPage.open(
+                <ApprovedRulesPage
+                  agentName={descriptor.displayName}
+                  store={approvedRules}
+                  app={plugin.app}
+                  onBack={subPage.close}
+                />
+              )
+            }
           >
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={() =>
-                subPage.open(
-                  <ApprovedRulesPage
-                    agentName={descriptor.displayName}
-                    store={approvedRules}
-                    app={plugin.app}
-                    onBack={subPage.close}
-                  />
-                )
-              }
-            >
-              Edit approved rules
-            </Button>
-          </SettingItem>
-        )}
-      </SettingSection>
-    </div>
+            Edit approved rules
+          </Button>
+        </SettingItem>
+      )}
+    </>
   );
 };

@@ -1,5 +1,9 @@
 import { Button, TextButton } from "@/components/ui/button";
-import { SettingSection, SettingSectionHeading } from "@/components/ui/setting-section";
+import {
+  SETTING_TEXT_INSET_CLASS,
+  SettingSection,
+  SettingSectionHeading,
+} from "@/components/ui/setting-section";
 import { SettingSwitch } from "@/components/ui/setting-switch";
 import { createProductUrl, PRODUCT_URLS } from "@/lib/productLinks";
 import { cn } from "@/lib/utils";
@@ -252,7 +256,12 @@ export function PlusFeatures({
       </SettingSection>
       {/* Free users get one plans line instead of a lock tag on every row. https://github.com/Brevilabs/obsidian-copilot-private/issues/1194 */}
       {!hasLicense && (
-        <div className="tw-flex tw-items-center tw-gap-2 tw-px-2 tw-text-ui-small tw-text-muted">
+        <div
+          className={cn(
+            "tw-flex tw-items-center tw-gap-2 tw-text-ui-small tw-text-muted",
+            SETTING_TEXT_INSET_CLASS
+          )}
+        >
           <Lock className="tw-size-3.5 tw-flex-none" />
           Everything on this tab comes with Copilot Plus.
           <a
@@ -265,7 +274,7 @@ export function PlusFeatures({
           </a>
         </div>
       )}
-      <p className="tw-m-0 tw-text-xs tw-text-muted">
+      <p className={cn("tw-m-0 tw-text-xs tw-text-muted", SETTING_TEXT_INSET_CLASS)}>
         Copilot Plus features need to send some of your data to Copilot servers. We don&apos;t train
         on it, and we don&apos;t keep it, except for pages you publish.{" "}
         <a

@@ -1,4 +1,5 @@
 import { QuietButton } from "@/components/ui/button";
+import { SETTING_TEXT_INSET_CLASS } from "@/components/ui/setting-section";
 import { StatusPill } from "@/components/ui/status-pill";
 import { createProductUrl, PRODUCT_URLS } from "@/lib/productLinks";
 import { cn } from "@/lib/utils";
@@ -21,7 +22,12 @@ export interface LicenseStatusBarProps {
 
 export function LicenseStatusBar({ planLabel, usage, onRemove }: LicenseStatusBarProps) {
   return (
-    <section className="tw-flex tw-flex-wrap tw-items-center tw-gap-x-3 tw-border-0 tw-border-b tw-border-solid tw-border-border tw-pb-3">
+    <section
+      className={cn(
+        "tw-flex tw-flex-wrap tw-items-center tw-gap-x-3 tw-border-0 tw-border-b tw-border-solid tw-border-border tw-pb-3",
+        SETTING_TEXT_INSET_CLASS
+      )}
+    >
       <div className="tw-flex tw-items-center tw-gap-2 tw-whitespace-nowrap tw-text-sm tw-font-semibold">
         Copilot license
         <StatusPill tone="success" className="tw-capitalize">

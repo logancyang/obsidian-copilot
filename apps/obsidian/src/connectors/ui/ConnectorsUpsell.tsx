@@ -70,7 +70,7 @@ export function ConnectorsUpsell({
             <li
               key={service.id}
               aria-labelledby={`${listId}-${service.id}`}
-              className="tw-flex tw-items-center tw-gap-3 tw-rounded-md tw-border tw-border-solid tw-border-border tw-bg-primary tw-px-3 tw-py-2"
+              className="tw-flex tw-items-center tw-gap-3 tw-rounded-md tw-border tw-border-solid tw-border-border tw-bg-primary tw-px-4 tw-py-2"
             >
               <ConnectorLogo service={service} />
               <div className="tw-min-w-0 tw-flex-1">

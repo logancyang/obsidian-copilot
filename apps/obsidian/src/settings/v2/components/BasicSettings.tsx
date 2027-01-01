@@ -2,7 +2,7 @@ import { ConfirmModal } from "@/components/modals/ConfirmModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SettingItem } from "@/components/ui/setting-item";
-import { SettingSection, SettingSectionHeading } from "@/components/ui/setting-section";
+import { SettingSection } from "@/components/ui/setting-section";
 import { DEFAULT_OPEN_AREA, SEND_SHORTCUT } from "@/constants";
 import { useApp } from "@/context";
 import { openAgentsFile, writeAgentsFile } from "@/instructions/agentsFile";
@@ -48,10 +48,9 @@ const AgentsSection: React.FC<AgentsSectionProps> = (props) => {
     return (
       <>
         <DesktopOnlySettingsPanel message="Agent settings are available on desktop." />
-        <div className="tw-space-y-2">
-          <SettingSectionHeading>Quick Chat</SettingSectionHeading>
+        <SettingSection label="Quick Chat">
           <QuickChatPanel />
-        </div>
+        </SettingSection>
       </>
     );
   }

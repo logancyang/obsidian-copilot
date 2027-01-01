@@ -3,7 +3,11 @@ import type { AgentBrand, BackendId } from "@/agentMode/session/types";
 import React, { useId } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { SETTING_LIST_CLASS, SettingSectionHeading } from "@/components/ui/setting-section";
+import {
+  SETTING_LIST_CLASS,
+  SETTING_TEXT_INSET_CLASS,
+  SettingSectionHeading,
+} from "@/components/ui/setting-section";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { AlertTriangle, CircleOff, Eye, MoreVertical, Power } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { AgentIconButton } from "./AgentIconButton";
 import { SkillRowLayout } from "./SkillRowLayout";
 
@@ -50,12 +55,17 @@ export function BuiltinSkillsTable({
         Built-in skills
       </SettingSectionHeading>
       {error && (
-        <div role="alert" className="tw-text-ui-smaller tw-text-error">
+        <div
+          role="alert"
+          className={cn("tw-text-ui-smaller tw-text-error", SETTING_TEXT_INSET_CLASS)}
+        >
           {error}
         </div>
       )}
       {skills.length === 0 ? (
-        <p className="tw-text-ui-smaller tw-text-muted">No built-in skills match your search.</p>
+        <p className={cn("tw-text-ui-smaller tw-text-muted", SETTING_TEXT_INSET_CLASS)}>
+          No built-in skills match your search.
+        </p>
       ) : (
         <div className={SETTING_LIST_CLASS}>
           {skills.map((skill) => (

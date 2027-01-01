@@ -9,6 +9,8 @@ export const SETTING_LIST_ROW_CLASS = cn(
   "tw-flex tw-flex-wrap tw-items-center tw-gap-x-3 tw-gap-y-2 tw-py-2.5 tw-pl-4 tw-pr-3"
 );
 
+export const SETTING_TEXT_INSET_CLASS = cn("tw-px-[17px]");
+
 interface SettingSectionProps {
   label?: React.ReactNode;
   children: React.ReactNode;
@@ -21,7 +23,11 @@ export function SettingSectionHeading({
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("tw-text-base tw-font-semibold tw-leading-5 tw-text-normal", className)}
+      className={cn(
+        "tw-text-base tw-font-semibold tw-leading-5 tw-text-normal",
+        SETTING_TEXT_INSET_CLASS,
+        className
+      )}
       {...props}
     />
   );
@@ -40,7 +46,14 @@ export function SettingPageHeading({ title, description, action }: SettingPageHe
         <SettingSectionHeading role="heading" aria-level={2}>
           {title}
         </SettingSectionHeading>
-        <div className="tw-text-ui-small tw-leading-[18px] tw-text-muted">{description}</div>
+        <div
+          className={cn(
+            "tw-text-ui-small tw-leading-[18px] tw-text-muted",
+            SETTING_TEXT_INSET_CLASS
+          )}
+        >
+          {description}
+        </div>
       </div>
       {action}
     </div>

@@ -476,7 +476,7 @@ export const CommandSettings: React.FC = () => {
             </Button>
           </div>
 
-          <div className="tw-hidden tw-overflow-hidden tw-rounded-xl tw-border tw-border-solid tw-border-border md:tw-block">
+          <div className="tw-hidden tw-overflow-hidden tw-rounded-xl tw-border tw-border-solid tw-border-border tw-bg-primary md:tw-block">
             <DndContext
               sensors={sensors}
               collisionDetection={closestCenter}
