@@ -48,6 +48,9 @@ process.stdout.write('{"matchedRules":[]}\\n');
 `;
 
 describe("codexApprovedRules", () => {
+  // Windows runners can take over 5 seconds to start the fake Codex process. https://github.com/Brevilabs/obsidian-copilot-private/issues/1197
+  jest.setTimeout(30_000);
+
   let codexHome: string;
   let inheritedHome: string;
   let userHome: string;
