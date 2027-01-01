@@ -123,6 +123,9 @@ class HomeColumn extends React.Component<HomeColumnProps> {
         [{ transform: `translateY(${shift}px)` }, { transform: "translateY(0)" }],
         GLIDE
       ),
+      // The moving column and the old chats reach past the page, which would flash a scrollbar. Only the motion is clipped,
+      // so a pane too short for the home still scrolls. https://github.com/Brevilabs/obsidian-copilot-private/issues/1202
+      column.parentElement!.animate([{ overflow: "clip" }, { overflow: "clip" }], GLIDE),
       ...this.fadingParts().map((part) => part.animate([{ opacity: 0 }, { opacity: 1 }], FADE_IN)),
     ];
     for (const copy of shown.leaving) {
