@@ -1,4 +1,4 @@
-import { resetSettings, setSettings, updateSetting } from "@/settings/model";
+import { resetSettings, setSettings } from "@/settings/model";
 import { buildAgentSystemPrompt } from "@/agentMode/backends/shared/agentSystemPrompt";
 import { detectBinary } from "@/utils/detectBinary";
 import { CODEX_QUESTION_CARD_STEERING, CodexBackend } from "./CodexBackend";
@@ -96,16 +96,6 @@ describe("CodexBackend", () => {
         );
       });
 
-      it("passes the plugin version to built-in Copilot Plus skills", async () => {
-        setSettings({ isPaidUser: true, plusLicenseKey: "plus-token", userId: "user-1" });
-
-        const desc = await new CodexBackend(APP, "4.0.0-preview-260802").buildSpawnDescriptor({
-          vaultBasePath: "/vault",
-        });
-
-        expect(desc.env.COPILOT_CLIENT_VERSION).toBe("4.0.0-preview-260802");
-      });
-
       it("https://github.com/Brevilabs/obsidian-copilot-private/issues/618 starts Codex in the read-only mode that asks before workspace edits", async () => {
         const desc = await new CodexBackend(APP).buildSpawnDescriptor({ vaultBasePath: "/vault" });
 
@@ -146,7 +136,7 @@ describe("CodexBackend", () => {
       });
 
       it("https://github.com/Brevilabs/obsidian-copilot-private/issues/599 https://github.com/Brevilabs/obsidian-copilot-private/issues/1191 names only the Plus tools that are on in Codex's prompt", async () => {
-        updateSetting("premiumWebSearch", false);
+        setSettings({ isPaidUser: true, plusLicenseKey: "plus-token", premiumWebSearch: false });
 
         const desc = await new CodexBackend(APP).buildSpawnDescriptor({ vaultBasePath: "/vault" });
         const prompt = JSON.parse(desc.env.CODEX_CONFIG as string).developer_instructions;

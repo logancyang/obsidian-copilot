@@ -280,21 +280,6 @@ describe("agentMode", () => {
       } as unknown as CopilotPlugin;
     });
 
-    it("refreshes built-in availability when a license key is removed without a paid-status change https://github.com/logancyang/obsidian-copilot/issues/4239", async () => {
-      createAgentSessionManager({} as App, plugin, customAgents);
-      await mockManager.registerPreload.mock.calls[0][1];
-      mockRefresh.mockClear();
-      emitSettingsChange(
-        { ...mockSettings, isPaidUser: true, plusLicenseKey: "test-license" },
-        { ...mockSettings, isPaidUser: true, plusLicenseKey: "" }
-      );
-      expect(mockRefresh).toHaveBeenCalledTimes(1);
-      await mockRefresh.mock.results[0].value;
-      expect(reconcile).toHaveBeenLastCalledWith(
-        expect.objectContaining({ settings: expect.objectContaining({ plusLicenseKey: "" }) })
-      );
-    });
-
     it("gives the preloader and the manager the same start services, built from the plugin's version and model registries", () => {
       createAgentSessionManager({} as App, plugin, customAgents);
 
@@ -313,20 +298,6 @@ describe("agentMode", () => {
 
       expect(jest.mocked(AgentSessionManager).mock.calls[0][1].chatHistoryLastAccessedAt).toBe(
         chatHistoryLastAccessedAt
-      );
-    });
-
-    it("opens the plugin's current self-host web search channel each time a backend asks, and fails when the plugin has none", async () => {
-      createAgentSessionManager({} as App, plugin, customAgents);
-      const { getSelfHostWebSearchChannel } = jest.mocked(AgentModelPreloader).mock.calls[0][1];
-      const channel = { url: "http://127.0.0.1:4100/search", token: "t0k3n" };
-
-      plugin.selfHostWebSearchAgentBridge = { getChannel: async () => channel, dispose: jest.fn() };
-      await expect(getSelfHostWebSearchChannel()).resolves.toBe(channel);
-
-      plugin.selfHostWebSearchAgentBridge = undefined;
-      expect(() => getSelfHostWebSearchChannel()).toThrow(
-        "Copilot self-host web search channel is unavailable."
       );
     });
 

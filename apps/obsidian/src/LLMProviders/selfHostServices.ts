@@ -1,16 +1,7 @@
 import { type Youtube4llmResponse } from "@/LLMProviders/brevilabsClient";
 import { logError, logInfo } from "@/logger";
-import { isSelfHostModeValid } from "@/plusUtils";
 import { getSettings } from "@/settings/model";
 import { safeFetchNoThrow } from "@/utils";
-import { requireNodeModule } from "@/utils/desktopRuntime";
-import {
-  readRequestText,
-  RequestBodyTooLargeError,
-  startLoopbackServer,
-  writeJson,
-  type LoopbackServer,
-} from "@/utils/loopbackServer";
 
 const FIRECRAWL_SEARCH_URL = "https://api.firecrawl.dev/v2/search";
 const PERPLEXITY_CHAT_URL = "https://api.perplexity.ai/chat/completions";
@@ -19,11 +10,6 @@ const PARALLEL_SEARCH_QUERY_MAX_LENGTH = 200;
 const PARALLEL_OBJECTIVE_MAX_LENGTH = 5000;
 const EXA_SEARCH_URL = "https://api.exa.ai/search";
 const SUPADATA_TRANSCRIPT_URL = "https://api.supadata.ai/v1/transcript";
-/** Bounds agent-controlled input. https://github.com/Brevilabs/obsidian-copilot-private/issues/165 */
-const AGENT_SEARCH_REQUEST_MAX_BYTES = 64 * 1024;
-
-type IncomingMessage = import("node:http").IncomingMessage;
-type ServerResponse = import("node:http").ServerResponse;
 
 const SUPADATA_POLL_INTERVAL = 2000;
 const SUPADATA_POLL_TIMEOUT = 60000;
@@ -31,93 +17,6 @@ const SUPADATA_POLL_TIMEOUT = 60000;
 export interface SelfHostWebSearchResult {
   content: string;
   citations: string[];
-}
-
-export interface SelfHostWebSearchAgentChannel {
-  url: string;
-  token: string;
-}
-
-export interface SelfHostWebSearchAgentBridge {
-  getChannel(): Promise<Readonly<SelfHostWebSearchAgentChannel>>;
-  dispose(): void;
-}
-
-export function createSelfHostWebSearchAgentBridge(
-  isModeValid: () => boolean = isSelfHostModeValid,
-  hasSearchKey: () => boolean = hasSelfHostSearchKey,
-  search: (query: string) => Promise<SelfHostWebSearchResult> = selfHostWebSearch
-): Readonly<SelfHostWebSearchAgentBridge> {
-  let server: LoopbackServer | null = null;
-  let channelPromise: Promise<Readonly<SelfHostWebSearchAgentChannel>> | null = null;
-  let disposed = false;
-
-  const runSearch = async (query: string): Promise<SelfHostWebSearchResult> => {
-    // Fail closed rather than fall back to a native web tool when the entitlement is unavailable.
-    // https://github.com/Brevilabs/obsidian-copilot-private/issues/165
-    if (!isModeValid()) {
-      throw new Error("Self-host web search is not available for this session.");
-    }
-    if (!hasSearchKey()) {
-      throw new Error("Add an API key for the selected self-host search provider.");
-    }
-    return search(query);
-  };
-
-  const startChannel = async (): Promise<Readonly<SelfHostWebSearchAgentChannel>> => {
-    const crypto = requireNodeModule<typeof import("node:crypto")>("crypto");
-    const token = crypto.randomBytes(32).toString("hex");
-    server = startLoopbackServer("self-host web search channel", (request, response) =>
-      handleAgentSearchRequest(request, response, token, runSearch)
-    );
-    return Object.freeze({ url: `${await server.origin}/search`, token });
-  };
-
-  return Object.freeze({
-    getChannel(): Promise<Readonly<SelfHostWebSearchAgentChannel>> {
-      if (disposed) {
-        return Promise.reject(new Error("Self-host web search channel is closed."));
-      }
-      channelPromise ??= startChannel();
-      return channelPromise;
-    },
-    dispose(): void {
-      disposed = true;
-      server?.close();
-      server = null;
-      channelPromise = null;
-    },
-  });
-}
-
-async function handleAgentSearchRequest(
-  request: IncomingMessage,
-  response: ServerResponse,
-  token: string,
-  search: (query: string) => Promise<SelfHostWebSearchResult>
-): Promise<void> {
-  // Loopback only, per-lifecycle token, single route, so another vault or local webpage cannot select this instance.
-  // https://github.com/Brevilabs/obsidian-copilot-private/issues/165
-  if (request.method !== "POST" || request.url !== "/search") {
-    writeJson(response, 404, { error: "Not found." });
-    return;
-  }
-  if (request.headers.authorization !== `Bearer ${token}`) {
-    writeJson(response, 401, { error: "Unauthorized." });
-    return;
-  }
-
-  try {
-    const query = await readRequestText(request, AGENT_SEARCH_REQUEST_MAX_BYTES);
-    if (!query.trim()) {
-      writeJson(response, 400, { error: "A non-empty query is required." });
-      return;
-    }
-    writeJson(response, 200, await search(query));
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    writeJson(response, error instanceof RequestBodyTooLargeError ? 413 : 500, { error: message });
-  }
 }
 
 interface FirecrawlSearchResult {

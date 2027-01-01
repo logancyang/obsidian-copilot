@@ -401,7 +401,7 @@ describe("descriptor", () => {
     });
 
     describe("createBackendProcess()", () => {
-      it("builds the OpenCode backend from the start services' model registries and self-host web search channel", () => {
+      it("builds the OpenCode backend from the start services' client version and model registries", () => {
         const construct = jest
           .spyOn(opencodeBackendModule, "OpencodeBackend")
           .mockImplementation(() => ({}) as never);
@@ -421,7 +421,6 @@ describe("descriptor", () => {
               clientVersion: "4.1.0",
               providerRegistry: services.modelManagement.providerRegistry,
               backendConfigRegistry: services.modelManagement.backendConfigRegistry,
-              getSelfHostWebSearchChannel: services.getSelfHostWebSearchChannel,
             })
           );
         } finally {

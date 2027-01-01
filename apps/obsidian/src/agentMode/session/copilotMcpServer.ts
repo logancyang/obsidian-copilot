@@ -1,9 +1,5 @@
 import type { ChatStateHost } from "@/agentMode/session/chatExtension";
-import {
-  offerFeedback,
-  type RunsCopilotScript,
-  type RunsOnUserService,
-} from "@/agentMode/session/feedback/feedbackOffer";
+import { offerFeedback, type RunsOnUserService } from "@/agentMode/session/feedback/feedbackOffer";
 import type { AgentMcpServer, BackendId } from "@/agentMode/session/types";
 import { logWarn } from "@/logger";
 import { requireNodeModule } from "@/utils/desktopRuntime";
@@ -143,10 +139,7 @@ interface SessionHandlers {
   listing: ToolListing;
 }
 
-function sendFeedbackTool(
-  runsCopilotScript: RunsCopilotScript,
-  runsOnUserService: RunsOnUserService
-): HostedTool {
+function sendFeedbackTool(runsOnUserService: RunsOnUserService): HostedTool {
   return Object.freeze({
     definition: SEND_FEEDBACK_TOOL,
     turnedOffText: OFFER_RESULT_TEXT.turned_off,
@@ -157,15 +150,13 @@ function sendFeedbackTool(
       }
       return {
         text: OFFER_RESULT_TEXT[
-          chat ? offerFeedback(chat, draft, runsCopilotScript, runsOnUserService) : "unattributed"
+          chat ? offerFeedback(chat, draft, runsOnUserService) : "unattributed"
         ],
         isError: false,
       };
     },
   });
 }
-
-const RUNS_NO_COPILOT_SCRIPT: RunsCopilotScript = () => false;
 
 type ToolSwitch = (toolName: string) => boolean;
 
@@ -195,11 +186,10 @@ type JsonRpcReply = { result: unknown } | { error: { code: number; message: stri
 export function createCopilotMcpServer(
   isToolOn: ToolSwitch,
   tools: readonly HostedTool[],
-  toolProvider?: ToolProvider,
-  runsCopilotScript: RunsCopilotScript = RUNS_NO_COPILOT_SCRIPT
+  toolProvider?: ToolProvider
 ): CopilotMcpServer {
   const hostedTools: readonly HostedTool[] = Object.freeze([
-    sendFeedbackTool(runsCopilotScript, (toolName) =>
+    sendFeedbackTool((toolName) =>
       tools.some(
         ({ definition, runsOnUserService }) =>
           definition.name === toolName && runsOnUserService?.() === true

@@ -6,10 +6,7 @@ import { AcpBackend, AcpSpawnDescriptor, type ChatPromptInput } from "@/agentMod
 import { buildSimpleSpawnDescriptor } from "@/agentMode/backends/shared/simpleBinaryBackend";
 import { buildAgentSystemPrompt } from "@/agentMode/backends/shared/agentSystemPrompt";
 import { pythonUtf8Env } from "@/agentMode/backends/shared/pythonUtf8Env";
-import {
-  buildBuiltinSkillEnv,
-  sanitizeBuiltinSkillEnvOverrides,
-} from "@/agentMode/backends/shared/builtinSkillEnv";
+import { buildBuiltinSkillEnv } from "@/agentMode/backends/shared/builtinSkillEnv";
 import type { PlanUsageReading } from "@/agentMode/session/planUsage";
 import type { TurnDiff } from "@/agentMode/session/types";
 import { defaultCodexHome, readCodexPlanUsage } from "./codexPlanUsage";
@@ -34,10 +31,7 @@ export class CodexBackend implements AcpBackend {
 
   private codexHome: string | null = null;
 
-  constructor(
-    private readonly app: App,
-    private readonly clientVersion = ""
-  ) {}
+  constructor(private readonly app: App) {}
 
   // Codex finds MCP tools only through its tool search, so each chat is told the Copilot tools it is offered, per chat because the developer instructions are shared by every chat in the process.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/986
@@ -52,10 +46,10 @@ export class CodexBackend implements AcpBackend {
     const descriptor = buildSimpleSpawnDescriptor(
       settings.agentMode?.backends?.codex?.binaryPath,
       "Codex isn't set up. Install or detect it in Settings → Copilot → Basic → Agents.",
-      sanitizeBuiltinSkillEnvOverrides(settings.agentMode?.backends?.codex?.envOverrides),
+      settings.agentMode?.backends?.codex?.envOverrides,
       {
         ...pythonUtf8Env(),
-        ...(await buildBuiltinSkillEnv(this.clientVersion)),
+        ...buildBuiltinSkillEnv(),
         // The supported adapter derives its initial ACP mode from this variable.
         // User env overrides still win.
         // The adapter's "read-only" mode asks before each workspace edit, like

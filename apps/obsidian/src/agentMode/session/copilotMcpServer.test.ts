@@ -679,42 +679,6 @@ describe("copilotMcpServer", () => {
       });
     });
 
-    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/1026 raises a send_feedback call's card after a failed shell command that the server's script check marks as Copilot's", async () => {
-      server.dispose();
-      server = createCopilotMcpServer(
-        (toolName) => toolName === "send_feedback",
-        [],
-        undefined,
-        (input) => (input as { command?: string }).command === "sh web-search.sh"
-      );
-      const chat = fakeChat(
-        fakeChatView([
-          { id: "u1", sender: USER_SENDER, message: "search", isVisible: true, timestamp: null },
-          {
-            id: "a1",
-            sender: AI_SENDER,
-            message: "",
-            isVisible: true,
-            timestamp: null,
-            parts: [
-              {
-                kind: "tool_call",
-                id: "search",
-                title: "sh web-search.sh",
-                status: "failed",
-                input: { command: "sh web-search.sh" },
-              },
-            ],
-          },
-        ])
-      );
-      const channel = await server.connect("session-a", "codex", () => chat);
-
-      await post(channel, rpc(3, "tools/call", { name: "send_feedback", arguments: COMPLAINT }));
-
-      expect(offerIn(chat)).toMatchObject({ draft: COMPLAINT_DRAFT, status: "open" });
-    });
-
     it.each([
       ["no card after it ran on a service the user set up", true, null, /^Not offered/],
       ["a card after it ran on Copilot's service", false, "open", /^Shown/],

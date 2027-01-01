@@ -2,7 +2,7 @@ import { EnvOverridesSetting } from "@/agentMode/backends/shared/EnvOverridesSet
 import { ClaudeAutoMemorySetting } from "@/agentMode/backends/claude/ui/ClaudeAutoMemorySetting";
 import { ClaudeAutoModePermissionSetting } from "@/agentMode/backends/claude/ui/ClaudeAutoModePermissionSetting";
 import { SettingItem } from "@/components/ui/setting-item";
-import type { App, PluginManifest } from "obsidian";
+import type { App } from "obsidian";
 import { useSettingsValue } from "@/settings/model";
 import { openWithSystemDefault } from "@/utils/openWithSystemDefault";
 import { getVaultBase } from "@/utils/vaultPath";
@@ -15,13 +15,11 @@ import {
 
 interface Props {
   app: App;
-  manifest: PluginManifest;
 }
 
-export const ClaudeSettingsPanel: React.FC<Props> = ({ app, manifest }) => {
+export const ClaudeSettingsPanel: React.FC<Props> = ({ app }) => {
   const settings = useSettingsValue();
   const vaultBase = getVaultBase(app);
-  const clientVersion = manifest.version;
   const autoMemory = settings.agentMode?.backends?.claude?.autoMemory;
   const envOverridesKey = JSON.stringify(settings.agentMode?.backends?.claude?.envOverrides ?? {});
   const [memoryFolder, setMemoryFolder] = React.useState<string | undefined>();
@@ -29,13 +27,13 @@ export const ClaudeSettingsPanel: React.FC<Props> = ({ app, manifest }) => {
   React.useEffect(() => {
     if (!vaultBase) return;
     let current = true;
-    void findClaudeAutoMemoryFolder(vaultBase, clientVersion).then((folder) => {
+    void findClaudeAutoMemoryFolder(vaultBase).then((folder) => {
       if (current) setMemoryFolder(folder);
     });
     return () => {
       current = false;
     };
-  }, [vaultBase, clientVersion, autoMemory, envOverridesKey]);
+  }, [vaultBase, autoMemory, envOverridesKey]);
 
   return (
     <>
