@@ -227,28 +227,6 @@ export const BasicSettings: React.FC<BasicSettingsProps> = ({
       </React.Suspense>
 
       <SettingSection label="General">
-        <SettingItem
-          type="select"
-          title="Open plugin in"
-          value={settings.defaultOpenArea}
-          onChange={(value) => updateSetting("defaultOpenArea", value as DEFAULT_OPEN_AREA)}
-          options={[
-            { label: "Sidebar view", value: DEFAULT_OPEN_AREA.VIEW },
-            { label: "Editor", value: DEFAULT_OPEN_AREA.EDITOR },
-          ]}
-        />
-
-        <SettingItem
-          type="select"
-          title="Send shortcut"
-          value={settings.defaultSendShortcut}
-          onChange={(value) => updateSetting("defaultSendShortcut", value as SEND_SHORTCUT)}
-          options={[
-            { label: "Enter", value: SEND_SHORTCUT.ENTER },
-            { label: "Shift + Enter", value: SEND_SHORTCUT.SHIFT_ENTER },
-          ]}
-        />
-
         <div ref={tabManagementRow}>
           <SettingItem
             type="switch"
@@ -272,6 +250,13 @@ export const BasicSettings: React.FC<BasicSettingsProps> = ({
           onCheckedChange={(checked) => updateSetting("noteSelectionToolbar", checked)}
         />
 
+        <SettingItem
+          type="switch"
+          title="Autosave chats as Markdown"
+          checked={settings.autosaveChat}
+          onCheckedChange={(checked) => updateSetting("autosaveChat", checked)}
+        />
+
         {isDesktopRuntime() && (
           <AgentNotificationSoundSettings
             enabled={settings.agentMode.notificationSound}
@@ -293,10 +278,25 @@ export const BasicSettings: React.FC<BasicSettingsProps> = ({
         )}
 
         <SettingItem
-          type="switch"
-          title="Autosave chats as Markdown"
-          checked={settings.autosaveChat}
-          onCheckedChange={(checked) => updateSetting("autosaveChat", checked)}
+          type="select"
+          title="Open plugin in"
+          value={settings.defaultOpenArea}
+          onChange={(value) => updateSetting("defaultOpenArea", value as DEFAULT_OPEN_AREA)}
+          options={[
+            { label: "Sidebar view", value: DEFAULT_OPEN_AREA.VIEW },
+            { label: "Editor", value: DEFAULT_OPEN_AREA.EDITOR },
+          ]}
+        />
+
+        <SettingItem
+          type="select"
+          title="Send shortcut"
+          value={settings.defaultSendShortcut}
+          onChange={(value) => updateSetting("defaultSendShortcut", value as SEND_SHORTCUT)}
+          options={[
+            { label: "Enter", value: SEND_SHORTCUT.ENTER },
+            { label: "Shift + Enter", value: SEND_SHORTCUT.SHIFT_ENTER },
+          ]}
         />
 
         <SettingItem

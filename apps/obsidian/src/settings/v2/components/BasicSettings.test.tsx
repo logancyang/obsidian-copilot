@@ -156,18 +156,18 @@ describe("BasicSettings", () => {
       expect(screen.queryByText("Notification")).toBeNull();
     });
 
-    it("lists the General settings with the choices first, then the switches, then saving and instructions (https://github.com/Brevilabs/obsidian-copilot-private/issues/1200)", async () => {
+    it("lists the General settings with the switches first, then the dropdowns, then the text fields (https://github.com/Brevilabs/obsidian-copilot-private/issues/1200)", async () => {
       render(<BasicSettings />);
       await screen.findByRole("textbox", { name: "Custom instructions" });
       const titles = [
-        "Open plugin in",
-        "Send shortcut",
         "Enable tab management",
         "Auto-attach active note",
         "Note selection toolbar",
+        "Autosave chats as Markdown",
         "Notification",
         "Sound",
-        "Autosave chats as Markdown",
+        "Open plugin in",
+        "Send shortcut",
         "Chat note name template",
         "Copilot folder location",
         "Custom instructions",
