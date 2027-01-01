@@ -102,7 +102,7 @@ export const AgentSettings: React.FC<AgentSettingsProps> = ({
           setSettings((cur) => ({ agentMode: { ...cur.agentMode, activeBackend: value } }))
         }
         options={orderedDescriptors.map((d) => ({ label: d.displayName, value: d.id }))}
-        controlClassName="sm:tw-w-[220px]"
+        controlClassName="@lg/settings:tw-w-[220px]"
       />
       <div
         ref={tabStripRef}

@@ -366,7 +366,7 @@ export const CommandSettings: React.FC = () => {
   };
 
   const renderMobileView = () => (
-    <div className="tw-relative md:tw-hidden">
+    <div className="tw-relative @lg/settings:tw-hidden">
       <DndContext
         sensors={sensors}
         collisionDetection={closestCenter}
@@ -433,12 +433,12 @@ export const CommandSettings: React.FC = () => {
               { label: "Alphabetical", value: PromptSortStrategy.ALPHABETICAL },
               { label: "Manual", value: PromptSortStrategy.MANUAL },
             ]}
-            controlClassName="sm:tw-w-[220px]"
+            controlClassName="@lg/settings:tw-w-[220px]"
           />
         </SettingSection>
 
         <div className="tw-flex tw-flex-col tw-gap-5">
-          <div className="tw-flex tw-w-full tw-justify-between tw-gap-2 md:tw-justify-end">
+          <div className="tw-flex tw-w-full tw-justify-end tw-gap-2">
             <Button
               variant="secondary"
               size="md"
@@ -476,7 +476,7 @@ export const CommandSettings: React.FC = () => {
             </Button>
           </div>
 
-          <div className="tw-hidden tw-overflow-hidden tw-rounded-xl tw-border tw-border-solid tw-border-border tw-bg-primary md:tw-block">
+          <div className="tw-hidden tw-overflow-hidden tw-rounded-xl tw-border tw-border-solid tw-border-border tw-bg-primary @lg/settings:tw-block">
             <DndContext
               sensors={sensors}
               collisionDetection={closestCenter}
@@ -486,9 +486,13 @@ export const CommandSettings: React.FC = () => {
                 <TableHeader className="tw-text-xs">
                   <TableRow className={ROW_BORDER_CLASS}>
                     <TableHead className="tw-px-4 tw-text-normal">Name</TableHead>
-                    <TableHead className="tw-w-28 tw-text-center">Right-click</TableHead>
-                    <TableHead className="tw-w-28 tw-text-center">Slash menu</TableHead>
-                    <TableHead className="tw-w-36 tw-text-center">Actions</TableHead>
+                    <TableHead className="tw-w-20 tw-whitespace-nowrap tw-text-center">
+                      Right-click
+                    </TableHead>
+                    <TableHead className="tw-w-20 tw-whitespace-nowrap tw-text-center">
+                      Slash menu
+                    </TableHead>
+                    <TableHead className="tw-w-32 tw-text-center">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <SortableContext
