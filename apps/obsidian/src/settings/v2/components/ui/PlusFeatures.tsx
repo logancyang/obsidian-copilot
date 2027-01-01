@@ -164,7 +164,7 @@ function PlusFeatureRow({ id, control, note }: PlusFeatureRowProps) {
       {!control && (
         <span
           data-testid="plus-feature-icon"
-          className="tw-flex tw-size-8 tw-flex-none tw-items-center tw-justify-center tw-rounded-md tw-bg-interactive-accent-hsl/15 tw-text-accent"
+          className="tw-flex tw-size-8 tw-flex-none tw-items-center tw-justify-center tw-rounded-md tw-text-accent tw-bg-interactive-accent/20"
         >
           <Icon className="tw-size-4" />
         </span>

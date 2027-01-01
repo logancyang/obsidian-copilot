@@ -40,7 +40,7 @@ export const AgentIconButton: React.FC<AgentIconButtonProps> = ({
         "tw-box-border tw-flex tw-size-[30px] tw-items-center tw-justify-center tw-rounded-md tw-border tw-border-solid tw-transition-colors",
         disabled ? "tw-cursor-not-allowed tw-opacity-40" : "hover:tw-border-interactive-accent",
         enabled
-          ? "tw-border-interactive-accent tw-bg-interactive-accent-hsl/15 tw-text-accent"
+          ? "tw-border-interactive-accent tw-text-accent tw-bg-interactive-accent/20"
           : "tw-border-border tw-bg-transparent tw-text-faint"
       )}
     >
