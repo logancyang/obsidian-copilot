@@ -201,7 +201,12 @@ export function RowMenu({ name, items }: RowMenuProps): React.ReactElement {
     <div ref={menuContainer}>
       <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost2" size="icon" aria-label={`More actions for ${name}`}>
+          <Button
+            variant="ghost2"
+            size="icon"
+            className="tw-text-muted"
+            aria-label={`More actions for ${name}`}
+          >
             <MoreVertical className="tw-size-4" />
           </Button>
         </DropdownMenuTrigger>

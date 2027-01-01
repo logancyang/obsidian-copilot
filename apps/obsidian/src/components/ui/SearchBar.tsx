@@ -30,7 +30,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         autoFocus={autoFocus}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="!tw-pl-[34px] !tw-pr-9 !tw-text-ui-small placeholder:tw-text-ui-small placeholder:tw-text-faint md:!tw-text-ui-small"
+        className="!tw-pl-[34px] !tw-pr-9 !tw-text-ui-small placeholder:tw-text-ui-small placeholder:tw-text-faint"
       />
       {value && (
         <Button

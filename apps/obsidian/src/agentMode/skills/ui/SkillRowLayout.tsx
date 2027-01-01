@@ -37,8 +37,10 @@ export function SkillRowLayout({
           </div>
         )}
       </div>
-      {controls}
-      {actions}
+      <div className="tw-flex tw-shrink-0 tw-items-center tw-gap-3">
+        {controls}
+        {actions}
+      </div>
     </div>
   );
 }

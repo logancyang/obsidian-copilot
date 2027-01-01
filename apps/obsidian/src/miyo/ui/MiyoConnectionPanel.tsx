@@ -39,14 +39,14 @@ export function MiyoConnectionPanel({
   const statusLabel = checking ? "Checking…" : connected ? "Connected" : "Offline";
   return (
     <SettingSection>
-      <div className="tw-space-y-3 tw-py-3.5">
+      <div className="tw-flex tw-flex-col tw-items-start tw-gap-3 tw-py-3.5">
         <span id={`${groupId}-label`} className="tw-sr-only">
           Connection
         </span>
         <div
           role="radiogroup"
           aria-labelledby={`${groupId}-label`}
-          className="tw-flex tw-flex-wrap tw-gap-3"
+          className="tw-flex tw-w-full tw-flex-wrap tw-gap-3"
         >
           {(["local", "remote"] as const).map((value) => {
             const unavailable = value === "local" && !localSupported;
@@ -95,7 +95,7 @@ export function MiyoConnectionPanel({
           })}
         </div>
         {mode === "remote" ? (
-          <div className="tw-space-y-2">
+          <div className="tw-w-full tw-space-y-2">
             <label htmlFor={`${groupId}-address`} className="tw-block tw-text-xs tw-font-medium">
               Server address
             </label>
@@ -114,7 +114,7 @@ export function MiyoConnectionPanel({
               href={downloadUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="tw-text-accent"
+              className="tw-text-accent tw-no-underline hover:tw-underline"
             >
               Download
             </a>

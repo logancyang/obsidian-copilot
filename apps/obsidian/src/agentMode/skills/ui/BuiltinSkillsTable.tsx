@@ -162,7 +162,12 @@ const BuiltinSkillItem = React.memo(function BuiltinSkillItem({
         actions={
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost2" size="icon" aria-label={`More actions for ${skill.name}`}>
+              <Button
+                variant="ghost2"
+                size="icon"
+                className="tw-text-muted"
+                aria-label={`More actions for ${skill.name}`}
+              >
                 <MoreVertical className="tw-size-4" />
               </Button>
             </DropdownMenuTrigger>

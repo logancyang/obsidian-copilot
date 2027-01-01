@@ -148,16 +148,12 @@ function findProblem({
   }
 }
 
-function AgentPath({ path, destination }: { path: string | null; destination?: Destination }) {
+function AgentPath({ path }: { path: string | null }) {
+  if (!path) return null;
   return (
-    <>
-      {path && (
-        <TruncatedText className="tw-w-auto tw-min-w-0 tw-font-mono tw-text-xs tw-text-muted">
-          {path}
-        </TruncatedText>
-      )}
-      {destination && <DestinationIcon destination={destination} />}
-    </>
+    <TruncatedText className="tw-w-auto tw-min-w-0 tw-font-mono tw-text-xs tw-text-muted">
+      {path}
+    </TruncatedText>
   );
 }
 
@@ -179,9 +175,10 @@ export function AgentBackendHeader(props: AgentBackendHeaderProps) {
               Ready
             </StatusPill>
           )}
-          <AgentPath path={resolvedPath} destination={destination} />
+          <AgentPath path={resolvedPath} />
+          {destination && <DestinationIcon destination={destination} />}
         </div>
-        <Button variant="secondary" className={"tw-shrink-0"} onClick={onConfigure}>
+        <Button variant="secondary" size="md" className="tw-shrink-0" onClick={onConfigure}>
           Configure
         </Button>
       </div>
@@ -202,15 +199,12 @@ export function AgentBackendHeader(props: AgentBackendHeaderProps) {
             />
           )}
           {problem.title}
+          {destination && <DestinationIcon destination={destination} />}
         </div>
         <div className="tw-select-text tw-text-xs tw-leading-4 tw-text-muted [overflow-wrap:anywhere]">
           {problem.detail}
         </div>
-        {!problem.hidePath && (resolvedPath || destination) && (
-          <div className="tw-flex tw-min-w-0 tw-items-center tw-gap-2.5 tw-leading-4">
-            <AgentPath path={resolvedPath} destination={destination} />
-          </div>
-        )}
+        {!problem.hidePath && <AgentPath path={resolvedPath} />}
       </div>
       <div className="tw-flex tw-flex-none tw-flex-row-reverse tw-items-center tw-justify-end tw-gap-3 sm:tw-flex-row">
         {!problem.hideConfigure && (

@@ -33,7 +33,7 @@ export const DebuggingSupportSection: React.FC<DebuggingSupportSectionProps> = (
       title="Report an issue"
       description="Review a screenshot and recent logs, upload them privately, then open a GitHub issue."
     >
-      <Button variant="default" size="sm" onClick={onReportIssue}>
+      <Button variant="default" size="md" onClick={onReportIssue}>
         Report an issue
       </Button>
     </SettingItem>
@@ -61,10 +61,10 @@ export const DebuggingSupportSection: React.FC<DebuggingSupportSectionProps> = (
     >
       <div className="tw-flex tw-items-center tw-gap-2">
         <SettingSwitch checked={frameLogEnabled} onCheckedChange={onFrameLogChange} />
-        <Button variant="secondary" size="sm" onClick={onOpenFrameLog}>
+        <Button variant="secondary" size="md" onClick={onOpenFrameLog}>
           Open
         </Button>
-        <Button variant="secondary" size="sm" onClick={onClearFrameLog}>
+        <Button variant="secondary" size="md" onClick={onClearFrameLog}>
           Clear
         </Button>
       </div>
