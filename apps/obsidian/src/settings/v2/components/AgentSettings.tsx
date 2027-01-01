@@ -235,7 +235,7 @@ const BackendPanel: React.FC<{
           >
             <Button
               variant="secondary"
-              size="sm"
+              size="md"
               onClick={() =>
                 subPage.open(
                   <ApprovedRulesPage

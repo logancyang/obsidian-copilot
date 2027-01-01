@@ -20,7 +20,12 @@ const SEARCH_PROVIDER_KEY_FIELDS = {
 } as const satisfies Record<SelfHostSearchProvider, keyof ReturnType<typeof useSettingsValue>>;
 
 const SignUpLink: React.FC<{ href: string }> = ({ href }) => (
-  <a href={href} target="_blank" rel="noopener noreferrer" className="tw-text-accent">
+  <a
+    href={href}
+    target="_blank"
+    rel="noopener noreferrer"
+    className="tw-text-accent tw-no-underline hover:tw-underline"
+  >
     Sign up <ArrowUpRight className="tw-inline tw-size-3 tw-align-text-bottom" />
   </a>
 );
@@ -100,7 +105,7 @@ export const SelfHostSettings: React.FC = () => {
           >
             <Button
               variant="secondary"
-              size="sm"
+              size="md"
               onClick={() => setSelectedTab(BYOK_TAB_ID)}
               disabled={!selfHostOn}
             >

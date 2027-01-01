@@ -4,6 +4,7 @@ import React from "react";
 const TONES = {
   success: "tw-bg-success tw-text-success",
   error: "tw-bg-error tw-text-error",
+  accent: "tw-bg-interactive-accent-hsl/15 tw-text-accent",
   neutral: "tw-border tw-border-solid tw-border-border tw-text-muted",
 } as const;
 

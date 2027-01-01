@@ -487,7 +487,7 @@ export const MiyoSettings: React.FC = () => {
         {!settings.enableMiyo || hasPendingConnection ? (
           <Button
             variant="secondary"
-            size="default"
+            size="md"
             onClick={() => void saveAndConnect()}
             disabled={refreshing}
           >

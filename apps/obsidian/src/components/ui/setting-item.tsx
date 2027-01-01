@@ -214,12 +214,12 @@ export function SettingItem(props: SettingItemProps) {
   return (
     <div
       className={cn(
-        "tw-flex tw-w-full tw-flex-col tw-items-start tw-justify-between tw-gap-4 sm:tw-min-h-[56px] sm:tw-flex-row sm:tw-items-center sm:tw-gap-6",
+        "tw-flex tw-w-full tw-flex-col tw-items-start tw-justify-between tw-gap-4 sm:tw-min-h-[56px] sm:tw-flex-row sm:tw-flex-wrap sm:tw-items-center sm:tw-gap-x-6 sm:tw-gap-y-3",
         description ? "tw-py-3.5" : "tw-py-2.5",
         className
       )}
     >
-      <div className="tw-w-full tw-space-y-1.5 sm:tw-w-auto sm:tw-max-w-[400px]">
+      <div className="tw-w-full tw-space-y-1.5 sm:tw-w-auto sm:tw-max-w-[400px] sm:tw-flex-1 sm:tw-basis-48">
         <div
           id={titleId}
           className="tw-flex tw-items-center tw-gap-2 tw-text-sm tw-font-medium tw-leading-4"
@@ -228,7 +228,7 @@ export function SettingItem(props: SettingItemProps) {
         </div>
         {description && <div className="tw-text-xs tw-leading-4 tw-text-muted">{description}</div>}
       </div>
-      <div className="tw-w-full tw-flex-1 sm:tw-flex sm:tw-justify-end">{renderControl()}</div>
+      <div className="tw-w-full sm:tw-w-auto sm:tw-max-w-full">{renderControl()}</div>
     </div>
   );
 }

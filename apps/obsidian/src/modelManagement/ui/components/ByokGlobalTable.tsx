@@ -51,7 +51,7 @@ export const ByokGlobalTable: React.FC<ByokGlobalTableProps> = ({
       <div
         className={cn(
           "tw-flex tw-flex-col tw-items-center tw-justify-center",
-          "tw-rounded-md tw-border tw-border-solid tw-border-border tw-p-6",
+          "tw-rounded-xl tw-border tw-border-solid tw-border-border tw-p-6",
           "tw-text-center tw-text-sm tw-text-muted"
         )}
         data-testid="byok-table-empty"
@@ -172,7 +172,7 @@ const ProviderCard: React.FC<ProviderCardProps> = ({
                   size="icon"
                   onClick={(e) => e.stopPropagation()}
                   aria-label={`More actions for ${provider.displayName}`}
-                  className="tw-shrink-0"
+                  className="tw-shrink-0 tw-text-muted"
                 >
                   <MoreVertical className="tw-size-4" />
                 </Button>

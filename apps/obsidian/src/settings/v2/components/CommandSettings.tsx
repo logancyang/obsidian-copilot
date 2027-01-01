@@ -439,21 +439,20 @@ export const CommandSettings: React.FC = () => {
 
         <div className="tw-flex tw-flex-col tw-gap-5">
           <div className="tw-flex tw-w-full tw-justify-between tw-gap-2 md:tw-justify-end">
-            <div>
-              <Button
-                variant="secondary"
-                onClick={() =>
-                  new ConfirmModal(
-                    app,
-                    generateDefaultCommands,
-                    "This will add default commands to your custom prompts folder. Do you want to continue?",
-                    "Generate default commands"
-                  ).open()
-                }
-              >
-                Generate defaults
-              </Button>
-            </div>
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={() =>
+                new ConfirmModal(
+                  app,
+                  generateDefaultCommands,
+                  "This will add default commands to your custom prompts folder. Do you want to continue?",
+                  "Generate default commands"
+                ).open()
+              }
+            >
+              Generate defaults
+            </Button>
             <Button
               variant="default"
               size="md"

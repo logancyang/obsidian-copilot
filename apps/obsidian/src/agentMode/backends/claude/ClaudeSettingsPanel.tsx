@@ -60,7 +60,7 @@ export const ClaudeSettingsPanel: React.FC<Props> = ({ app }) => {
               href="https://claude.com/chrome"
               target="_blank"
               rel="noopener noreferrer"
-              className="tw-text-accent"
+              className="tw-text-accent tw-no-underline hover:tw-underline"
             >
               Claude in Chrome extension
             </a>

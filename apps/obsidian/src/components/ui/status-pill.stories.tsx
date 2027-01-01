@@ -17,3 +17,7 @@ export const ErrorTone: StoryObj<StatusPillProps> = {
 export const Neutral: StoryObj<StatusPillProps> = {
   args: { tone: "neutral", children: "Checking…" },
 };
+
+export const Accent: StoryObj<StatusPillProps> = {
+  args: { tone: "accent", children: 3 },
+};

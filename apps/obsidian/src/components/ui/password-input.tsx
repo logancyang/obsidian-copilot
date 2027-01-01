@@ -9,7 +9,6 @@ interface PasswordInputProps {
   placeholder?: string;
   disabled?: boolean;
   className?: string;
-  inputClassName?: string;
   label?: string;
   invalid?: boolean;
   autoFocus?: boolean;
@@ -21,7 +20,6 @@ export function PasswordInput({
   placeholder,
   disabled,
   className,
-  inputClassName,
   label,
   invalid,
   autoFocus,
@@ -44,7 +42,7 @@ export function PasswordInput({
         label={label}
         aria-invalid={invalid || undefined}
         autoFocus={autoFocus}
-        className={cn("tw-w-full !tw-pr-7", invalid && "!tw-border-error", inputClassName)}
+        className={cn("tw-w-full !tw-pr-7", invalid && "!tw-border-error")}
       />
       <div
         onClick={() => !disabled && setShowPassword(!showPassword)}

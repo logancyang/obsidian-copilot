@@ -78,7 +78,7 @@ export const SelfHostWebSearchSettings: React.FC<SelfHostWebSearchSettingsProps>
             href={config.signupUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="tw-text-accent"
+            className="tw-text-accent tw-no-underline hover:tw-underline"
           >
             Sign up <ArrowUpRight className="tw-inline tw-size-3 tw-align-text-bottom" />
           </a>

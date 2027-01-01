@@ -98,7 +98,7 @@ module.exports = {
         success: "var(--background-modifier-success)",
         "success-rgb": "rgba(var(--background-modifier-success-rgb),<alpha-value>)",
         message: "var(--background-modifier-message)",
-        "form-field": "var(--background-form-field)",
+        "form-field": "var(--background-modifier-form-field)",
       },
       interactive: {
         normal: "var(--interactive-normal)",

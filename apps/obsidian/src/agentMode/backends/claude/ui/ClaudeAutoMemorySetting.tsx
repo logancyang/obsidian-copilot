@@ -36,7 +36,7 @@ export const ClaudeAutoMemorySetting: React.FC<ClaudeAutoMemorySettingProps> = (
       />
       {memoryFolder && (
         <SettingItem type="custom" title="Memory files">
-          <Button variant="secondary" size="sm" onClick={() => onOpen(memoryFolder)}>
+          <Button variant="secondary" size="md" onClick={() => onOpen(memoryFolder)}>
             Open
           </Button>
         </SettingItem>

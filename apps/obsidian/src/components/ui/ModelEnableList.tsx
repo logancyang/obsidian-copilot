@@ -7,6 +7,7 @@ import { DestinationIcon } from "@/components/ui/DestinationIcon";
 import { ModelCapabilityIcons, hasCapabilityIcons } from "@/components/ui/model-display";
 import { SearchBar } from "@/components/ui/SearchBar";
 import { SettingSwitch } from "@/components/ui/setting-switch";
+import { StatusPill } from "@/components/ui/status-pill";
 import type { ModelCapability } from "@/constants";
 import { cn } from "@/lib/utils";
 import type { Destination } from "@/types/destination";
@@ -55,11 +56,7 @@ const EnabledCountBadge: React.FC<EnabledCountBadgeProps> = ({ rows }) => {
   // A zero badge on every unused provider would bury the ones that hold selections.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/631
   if (count === 0) return null;
-  return (
-    <Badge variant="accent" className="tw-shrink-0 tw-px-1.5 tw-py-0 tw-font-normal">
-      {count}
-    </Badge>
-  );
+  return <StatusPill tone="accent">{count}</StatusPill>;
 };
 
 export const ModelEnableList: React.FC<ModelEnableListProps> = ({

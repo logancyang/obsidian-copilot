@@ -36,7 +36,7 @@ export const SkillLoadIssues: React.FC<SkillLoadIssuesProps> = ({ issues, onView
         <p className="tw-mx-0 tw-mb-0 tw-mt-0.5 tw-text-normal">The skills have format errors.</p>
       </div>
       <div className="tw-flex tw-shrink-0 tw-gap-1">
-        <Button variant="secondary" size="sm" onClick={onViewDetails}>
+        <Button variant="secondary" size="md" onClick={onViewDetails}>
           View details
         </Button>
       </div>

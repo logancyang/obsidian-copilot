@@ -62,7 +62,7 @@ export const MiyoStatusRow: React.FC<MiyoStatusRowProps> = ({
     {remoteInstruction ? (
       <span className="tw-text-xs tw-text-muted">{remoteInstruction}</span>
     ) : (
-      <Button variant="secondary" size="sm" onClick={onAction} disabled={disabled}>
+      <Button variant="secondary" size="md" onClick={onAction} disabled={disabled}>
         {actionLabel} <ArrowUpRight className="tw-size-3" />
       </Button>
     )}

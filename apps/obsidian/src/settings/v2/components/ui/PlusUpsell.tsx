@@ -18,7 +18,7 @@ export function PlusUpsell({ onSeePlans, onEnterKey, onSeeFeatures, keyField }: 
         <span className="tw-font-semibold tw-text-accent">Copilot Plus</span>
         <span className="tw-text-muted">Current plan: Free</span>
       </div>
-      <div className="tw-text-lg tw-font-semibold tw-leading-normal">
+      <div className="tw-text-lg tw-font-semibold tw-leading-tight">
         Give your agent better tools and a team
       </div>
       <div className="tw-text-sm tw-leading-5 tw-text-muted">
