@@ -27,6 +27,7 @@ const TRANSCRIPT: readonly AgentChatMessage[] = [
 
 const ISSUE_4483 = "https://github.com/logancyang/obsidian-copilot/issues/4483";
 const ISSUE_1026 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1026";
+const ISSUE_1191 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1191";
 
 function toolCall(
   id: string,
@@ -179,6 +180,16 @@ describe("feedbackOffer", () => {
       const chat = fakeChat(fakeChatView(transcriptEndingWith(failure)));
 
       expect(offerFeedback(chat, DRAFT, RUNS_NO_SCRIPT)).toBe("not_copilot");
+      expect(chat.readChatState(FEEDBACK_OFFER)).toBeNull();
+    });
+
+    it(`${ISSUE_1191} shows no card when the latest failed tool is a Copilot tool that ran on a service the user set up, such as their own search provider`, () => {
+      const chat = fakeChat(
+        fakeChatView(transcriptEndingWith(failedTool("search", "copilot_web_search")))
+      );
+      const runsOnUserService = (toolName: string) => toolName === "copilot_web_search";
+
+      expect(offerFeedback(chat, DRAFT, RUNS_NO_SCRIPT, runsOnUserService)).toBe("not_copilot");
       expect(chat.readChatState(FEEDBACK_OFFER)).toBeNull();
     });
 

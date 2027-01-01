@@ -1,5 +1,9 @@
 import type { ChatStateHost } from "@/agentMode/session/chatExtension";
-import { offerFeedback, type RunsCopilotScript } from "@/agentMode/session/feedback/feedbackOffer";
+import {
+  offerFeedback,
+  type RunsCopilotScript,
+  type RunsOnUserService,
+} from "@/agentMode/session/feedback/feedbackOffer";
 import type { AgentMcpServer, BackendId } from "@/agentMode/session/types";
 import { logWarn } from "@/logger";
 import { requireNodeModule } from "@/utils/desktopRuntime";
@@ -111,6 +115,7 @@ export interface HostedTool {
   // A hint can be worded for the chat that lists it, as a description can.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/999
   promptHint?: string | ((listing: ToolListing) => string);
+  runsOnUserService?: () => boolean;
   call: (args: unknown, chat: ChatStateHost | null) => Promise<HostedToolResult>;
 }
 
@@ -138,7 +143,10 @@ interface SessionHandlers {
   listing: ToolListing;
 }
 
-function sendFeedbackTool(runsCopilotScript: RunsCopilotScript): HostedTool {
+function sendFeedbackTool(
+  runsCopilotScript: RunsCopilotScript,
+  runsOnUserService: RunsOnUserService
+): HostedTool {
   return Object.freeze({
     definition: SEND_FEEDBACK_TOOL,
     turnedOffText: OFFER_RESULT_TEXT.turned_off,
@@ -149,7 +157,7 @@ function sendFeedbackTool(runsCopilotScript: RunsCopilotScript): HostedTool {
       }
       return {
         text: OFFER_RESULT_TEXT[
-          chat ? offerFeedback(chat, draft, runsCopilotScript) : "unattributed"
+          chat ? offerFeedback(chat, draft, runsCopilotScript, runsOnUserService) : "unattributed"
         ],
         isError: false,
       };
@@ -191,7 +199,12 @@ export function createCopilotMcpServer(
   runsCopilotScript: RunsCopilotScript = RUNS_NO_COPILOT_SCRIPT
 ): CopilotMcpServer {
   const hostedTools: readonly HostedTool[] = Object.freeze([
-    sendFeedbackTool(runsCopilotScript),
+    sendFeedbackTool(runsCopilotScript, (toolName) =>
+      tools.some(
+        ({ definition, runsOnUserService }) =>
+          definition.name === toolName && runsOnUserService?.() === true
+      )
+    ),
     ...tools,
   ]);
   const handlersByToken = new Map<string, SessionHandlers>();

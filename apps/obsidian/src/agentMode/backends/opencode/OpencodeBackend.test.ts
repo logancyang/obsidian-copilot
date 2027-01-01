@@ -1024,41 +1024,28 @@ describe("OpencodeBackend", () => {
       expect(cfg.agents.build.system).toBe(copilotChat);
     });
 
-    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/599 names only the builtin skills enabled for a paid OpenCode user in both agent prompts", async () => {
-      setSettings({ isPaidUser: true, plusLicenseKey: "test-license" });
-      const agentMode = getSettings().agentMode;
-      updateSetting("agentMode", {
-        ...agentMode,
-        skills: {
-          ...agentMode.skills,
-          builtinPreferences: { "copilot-web-search": { disabledAgents: ["opencode"] } },
-        },
-      });
+    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/599 https://github.com/Brevilabs/obsidian-copilot-private/issues/1191 names only the Plus tools that are on for a paid OpenCode user in both agent prompts", async () => {
+      setSettings({ isPaidUser: true, plusLicenseKey: "test-license", premiumWebSearch: false });
 
       const cfg = await buildOpencodeConfig(getSettings(), NO_MODELS_DEPS);
 
       for (const id of ["copilot-build", "build"]) {
-        expect(cfg.agents[id].system).not.toContain("copilot-web-search");
-        expect(cfg.agents[id].system).toContain("copilot-web-fetch for pages/URLs");
+        expect(cfg.agents[id].system).not.toContain("copilot_web_search");
+        expect(cfg.agents[id].system).toContain("youtube_transcript for YouTube");
       }
     });
 
-    it("omits every Plus relay skill from both OpenCode agent prompts when paid access is inactive https://github.com/logancyang/obsidian-copilot/issues/4239", async () => {
+    it("omits every Plus tool from both OpenCode agent prompts when paid access is inactive https://github.com/logancyang/obsidian-copilot/issues/4239 https://github.com/Brevilabs/obsidian-copilot-private/issues/1191", async () => {
       setSettings({ isPaidUser: false, plusLicenseKey: "test-license" });
-      const agentMode = getSettings().agentMode;
-      updateSetting("agentMode", {
-        ...agentMode,
-        skills: { ...agentMode.skills, builtinPreferences: {} },
-      });
 
       const cfg = await buildOpencodeConfig(getSettings(), NO_MODELS_DEPS);
 
       for (const id of ["copilot-build", "build"]) {
         for (const name of [
-          "copilot-web-search",
-          "copilot-web-fetch",
-          "copilot-youtube-transcript",
-          "copilot-fetch-x",
+          "copilot_web_search",
+          "copilot_web_fetch",
+          "youtube_transcript",
+          "x_post",
         ]) {
           expect(cfg.agents[id].system).not.toContain(name);
         }

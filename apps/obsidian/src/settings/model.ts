@@ -19,6 +19,10 @@ import type {
   Provider,
 } from "@/modelManagement";
 import { TOP_LEVEL_SECRET_FIELDS } from "@/services/settingsSecretTransforms";
+import {
+  type PlusToolsMigration,
+  sanitizePlusToolSettings,
+} from "@/settings/migrations/plusToolsMigration";
 import { isNotificationSoundId, type NotificationSoundId } from "@/utils/notificationSoundCatalog";
 import { type SortStrategy, isSortStrategy } from "@/utils/recentUsageManager";
 import {
@@ -74,6 +78,10 @@ export interface CopilotSettings {
   enableTabManagement: boolean;
   chatTabsOnboardingSeen: boolean;
   flagChatsWaitingOnYou: boolean;
+  premiumWebSearch: boolean;
+  youtubeTranscripts: boolean;
+  xPosts: boolean;
+  plusToolsMigration?: PlusToolsMigration;
   customPromptsFolder: string;
   chatNoteContextPath: string;
   chatNoteContextTags: string[];
@@ -624,6 +632,8 @@ export function sanitizeSettings(settings: CopilotSettings): CopilotSettings {
   if (typeof sanitizedSettings.flagChatsWaitingOnYou !== "boolean") {
     sanitizedSettings.flagChatsWaitingOnYou = DEFAULT_SETTINGS.flagChatsWaitingOnYou;
   }
+
+  Object.assign(sanitizedSettings, sanitizePlusToolSettings(rawSettings));
 
   // Settings saved before this switch existed must keep showing the note selection toolbar. https://github.com/Brevilabs/obsidian-copilot-private/issues/1105
   if (typeof sanitizedSettings.noteSelectionToolbar !== "boolean") {

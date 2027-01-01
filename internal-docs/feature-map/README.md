@@ -52,7 +52,7 @@ The feature file a change touches defines its coverage set. Also drive every jou
 
 - [projects](projects.md): create and pick a project, manage its files and link context in a chat.
 - [relevant-notes](relevant-notes.md): Relevant Notes over the Copilot home and in its own pane.
-- [builtin-skills](builtin-skills.md): bundled skills, Plus availability, and saved agent choices.
+- [builtin-skills](builtin-skills.md): bundled Obsidian skills and saved agent choices.
 - [agent-setup](agent-setup.md): choose and install an agent, sign in, default model and effort.
 - [report-issue](report-issue.md): the Report an issue flow.
 

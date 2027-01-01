@@ -14,8 +14,8 @@ import {
   COPILOT_FEEDBACK_POINTER,
   COPILOT_OBSIDIAN_CLI_STEERING,
   COPILOT_PROMPT_BASE,
-  COPILOT_SKILL_FIRST_LEAD,
-  COPILOT_SKILL_FALLBACK,
+  COPILOT_PLUS_TOOL_FALLBACK,
+  COPILOT_PLUS_TOOLS_FIRST_LEAD,
   COPILOT_VAULT_HYGIENE,
   COPILOT_WEB_RESEARCH_STEERING,
   COPILOT_WINDOWS_SHELL_STEERING,
@@ -47,6 +47,7 @@ const ISSUE_833 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/
 const ISSUE_3816 = "https://github.com/logancyang/obsidian-copilot/issues/3816";
 const ISSUE_3868 = "https://github.com/logancyang/obsidian-copilot/issues/3868";
 const ISSUE_3867 = "https://github.com/logancyang/obsidian-copilot/issues/3867";
+const ISSUE_1191 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1191";
 const ISSUE_986 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/986";
 const ISSUE_1148 = "https://github.com/Brevilabs/obsidian-copilot-private/issues/1148";
 const AGENT = "opencode";
@@ -57,14 +58,20 @@ const EXCALIDRAW_APP = {
       id === "obsidian-excalidraw-plugin" ? { ea: { executeCLI: jest.fn() } } : null,
   },
 } as unknown as App;
-const ALL_RELAY_SKILLS_LINE =
-  "Run these Copilot skills before any built-in web tool: copilot-web-search for web search, copilot-web-fetch for pages/URLs, copilot-youtube-transcript for YouTube, copilot-fetch-x for X posts.";
+const ALL_PLUS_TOOLS_LINE =
+  "Run these Copilot tools before any built-in web tool: copilot_web_search for web search, copilot_web_fetch for pages/URLs, youtube_transcript for YouTube, x_post for X posts.";
 
 function setBuiltinPreferences(
   builtinPreferences: NonNullable<CopilotSettings["agentMode"]["skills"]["builtinPreferences"]>
 ): void {
   const agentMode = getSettings().agentMode;
   updateSetting("agentMode", { ...agentMode, skills: { ...agentMode.skills, builtinPreferences } });
+}
+
+function setPlusToolSwitches(on: boolean): void {
+  updateSetting("premiumWebSearch", on);
+  updateSetting("youtubeTranscripts", on);
+  updateSetting("xPosts", on);
 }
 
 function resetPromptState(): void {
@@ -94,7 +101,7 @@ describe("agentSystemPrompt", () => {
           for (const enableMiyoSearchSkill of [false, true]) {
             updateSetting("enableMiyoSearchSkill", enableMiyoSearchSkill);
             const prompt = buildAgentSystemPrompt(AGENT, APP, undefined, "win32");
-            expect(Buffer.byteLength(prompt, "utf8")).toBeLessThan(3330);
+            expect(Buffer.byteLength(prompt, "utf8")).toBeLessThan(3400);
             expect(prompt).not.toMatch(
               /NEVER search for the same|After 1-2 searches|Never claim you do not have access|delimiter row of dashes|## Task planning/
             );
@@ -103,14 +110,13 @@ describe("agentSystemPrompt", () => {
       }
     });
 
-    it("omits every relay skill while Plus is inactive and restores enabled skills after renewal https://github.com/logancyang/obsidian-copilot/issues/4239", () => {
-      setBuiltinPreferences({});
+    it(`omits every Plus tool while Plus is inactive and restores them after renewal https://github.com/logancyang/obsidian-copilot/issues/4239 ${ISSUE_1191}`, () => {
       updateSetting("isPaidUser", false);
       for (const agent of ["claude", "codex", "opencode"] as const) {
-        expect(buildAgentSystemPrompt(agent, APP)).not.toContain(COPILOT_SKILL_FIRST_LEAD);
+        expect(buildAgentSystemPrompt(agent, APP)).not.toContain(COPILOT_PLUS_TOOLS_FIRST_LEAD);
       }
       updateSetting("isPaidUser", true);
-      expect(buildAgentSystemPrompt("codex", APP)).toContain(COPILOT_SKILL_FIRST_LEAD);
+      expect(buildAgentSystemPrompt("codex", APP)).toContain(COPILOT_PLUS_TOOLS_FIRST_LEAD);
     });
 
     it("starts with the Copilot base prompt and includes the folder-mention directive by default", () => {
@@ -123,12 +129,7 @@ describe("agentSystemPrompt", () => {
     it(`places settings-dependent lines after the always-on text, so toggling them keeps the cached prefix (${ISSUE_441})`, () => {
       updateSetting("agentMode", { ...getSettings().agentMode, offerFeedbackCards: false });
       updateSetting("enableMiyoSearchSkill", false);
-      setBuiltinPreferences({
-        "copilot-web-search": { disabled: true },
-        "copilot-web-fetch": { disabled: true },
-        "copilot-youtube-transcript": { disabled: true },
-        "copilot-fetch-x": { disabled: true },
-      });
+      setPlusToolSwitches(false);
       mockIsObsidianCliEnabled.mockReturnValue(false);
       const alwaysOn = buildAgentSystemPrompt(AGENT, APP);
 
@@ -136,13 +137,13 @@ describe("agentSystemPrompt", () => {
       updateSetting("enableMiyo", true);
       updateSetting("enableMiyoDocumentProcessing", true);
       updateSetting("enableMiyoSearchSkill", true);
-      setBuiltinPreferences({});
+      setPlusToolSwitches(true);
       mockIsObsidianCliEnabled.mockReturnValue(true);
       const allOn = buildAgentSystemPrompt(AGENT, APP);
 
       expect(allOn.startsWith(`${alwaysOn}\n\n`)).toBe(true);
       expect(allOn).toContain(COPILOT_MIYO_SEARCH_STEERING);
-      expect(allOn).toContain(`${ALL_RELAY_SKILLS_LINE} ${COPILOT_SKILL_FALLBACK}`);
+      expect(allOn).toContain(`${ALL_PLUS_TOOLS_LINE} ${COPILOT_PLUS_TOOL_FALLBACK}`);
       expect(allOn.endsWith(COPILOT_OBSIDIAN_CLI_STEERING)).toBe(true);
     });
 
@@ -220,47 +221,35 @@ describe("agentSystemPrompt", () => {
       }
     );
 
-    it("steers every agent to the enabled Copilot relay skills first, regardless of Plus status", () => {
-      setBuiltinPreferences({});
+    it(`steers every agent to the Plus tools that are on before its own web tools by default (${ISSUE_599} ${ISSUE_1191})`, () => {
       for (const agent of ["claude", "codex", "opencode"]) {
-        const prompt = buildAgentSystemPrompt(agent, APP);
-        expect(prompt).toContain(`${ALL_RELAY_SKILLS_LINE} ${COPILOT_SKILL_FALLBACK}`);
+        expect(buildAgentSystemPrompt(agent, APP)).toContain(
+          `${ALL_PLUS_TOOLS_LINE} ${COPILOT_PLUS_TOOL_FALLBACK}`
+        );
       }
-
-      const nonPlus = buildAgentSystemPrompt(AGENT, APP);
-      updateSetting("isPaidUser", true);
-      expect(buildAgentSystemPrompt(AGENT, APP)).toBe(nonPlus);
     });
 
-    it("omits web search and web fetch skills under default settings https://github.com/Brevilabs/obsidian-copilot-private/issues/629", () => {
+    it(`names only YouTube and X while premium web search is off (${ISSUE_1191})`, () => {
+      updateSetting("premiumWebSearch", false);
+
       expect(buildAgentSystemPrompt(AGENT, APP)).toContain(
-        "Run these Copilot skills before any built-in web tool: copilot-youtube-transcript for YouTube, copilot-fetch-x for X posts."
+        "Run these Copilot tools before any built-in web tool: youtube_transcript for YouTube, x_post for X posts."
       );
     });
 
-    it(`names a skill disabled for one agent only in the other agents' prompts (${ISSUE_599})`, () => {
-      setBuiltinPreferences({ "copilot-web-search": { disabledAgents: ["opencode"] } });
+    it(`ignores a saved per-agent opt-out of a retired relay skill, because one switch per tool controls every agent (${ISSUE_1191})`, () => {
+      setBuiltinPreferences({ "copilot-web-search": { disabledAgents: ["codex"] } });
 
-      expect(buildAgentSystemPrompt("opencode", APP)).toContain(
-        "Run these Copilot skills before any built-in web tool: copilot-web-fetch for pages/URLs, copilot-youtube-transcript for YouTube, copilot-fetch-x for X posts."
-      );
-      expect(buildAgentSystemPrompt("opencode", APP)).not.toContain("copilot-web-search");
-      expect(buildAgentSystemPrompt("claude", APP)).toContain(ALL_RELAY_SKILLS_LINE);
-      expect(buildAgentSystemPrompt("codex", APP)).toContain(ALL_RELAY_SKILLS_LINE);
+      expect(buildAgentSystemPrompt("codex", APP)).toContain(ALL_PLUS_TOOLS_LINE);
     });
 
-    it(`omits the skill line but keeps vault-first research guidance when no relay skill is enabled for the agent (${ISSUE_599})`, () => {
-      setBuiltinPreferences({
-        "copilot-web-search": { disabled: true },
-        "copilot-web-fetch": { disabled: true },
-        "copilot-youtube-transcript": { disabledAgents: ["codex"] },
-        "copilot-fetch-x": { disabledAgents: ["codex"] },
-      });
+    it(`omits the tool line but keeps vault-first research guidance when every Plus tool is off (${ISSUE_599} ${ISSUE_1191})`, () => {
+      setPlusToolSwitches(false);
 
       const prompt = buildAgentSystemPrompt("codex", APP);
 
-      expect(prompt).not.toContain("copilot-");
-      expect(prompt).not.toContain(COPILOT_SKILL_FALLBACK);
+      expect(prompt).not.toContain(COPILOT_PLUS_TOOLS_FIRST_LEAD);
+      expect(prompt).not.toContain(COPILOT_PLUS_TOOL_FALLBACK);
       expect(prompt).toContain(COPILOT_WEB_RESEARCH_STEERING);
     });
 

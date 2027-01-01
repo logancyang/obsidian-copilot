@@ -130,8 +130,6 @@ describe("model", () => {
         skills: {
           folder: "copilot/skills",
           builtinPreferences: {
-            "copilot-web-search": { disabled: true },
-            "copilot-web-fetch": { disabled: true },
             "json-canvas": { disabledAgents: ["claude", "codex"] },
           },
         },
@@ -521,7 +519,7 @@ describe("model", () => {
           skills: {
             folder: "copilot/skills",
             builtinPreferences: {
-              "copilot-web-search": { disabled: true, disabledAgents: ["opencode", 3] },
+              "obsidian-markdown": { disabled: true, disabledAgents: ["opencode", 3] },
               invalid: null,
               malformedArray: [],
             },
@@ -529,8 +527,50 @@ describe("model", () => {
         },
       } as unknown as CopilotSettings);
       expect(result.agentMode.skills.builtinPreferences).toEqual({
-        "copilot-web-search": { disabled: true, disabledAgents: ["opencode"] },
+        "obsidian-markdown": { disabled: true, disabledAgents: ["opencode"] },
       });
+    });
+
+    it("turns saved relay skill preferences into the Plus tool switches and a change record, then drops the retired preferences https://github.com/Brevilabs/obsidian-copilot-private/issues/1191", () => {
+      const saved = {
+        ...DEFAULT_SETTINGS,
+        agentMode: {
+          ...DEFAULT_SETTINGS.agentMode,
+          skills: {
+            folder: "copilot/skills",
+            builtinPreferences: {
+              "copilot-web-search": { disabled: true },
+              "copilot-web-fetch": { disabled: true },
+              "copilot-youtube-transcript": { disabled: true },
+              "copilot-fetch-x": { disabledAgents: ["codex"] },
+            },
+          },
+        },
+      } as Record<string, unknown>;
+      delete saved.premiumWebSearch;
+      delete saved.youtubeTranscripts;
+      delete saved.xPosts;
+
+      const result = sanitizeSettings(saved as unknown as CopilotSettings);
+
+      expect(result).toMatchObject({
+        premiumWebSearch: true,
+        youtubeTranscripts: false,
+        xPosts: true,
+        plusToolsMigration: { turnedOn: ["premiumWebSearch", "xPosts"] },
+      });
+      expect(result.agentMode.skills.builtinPreferences).toEqual({});
+    });
+
+    it("gives fresh-install defaults every Plus tool switch on and no change record https://github.com/Brevilabs/obsidian-copilot-private/issues/1191", () => {
+      const result = sanitizeSettings({ ...DEFAULT_SETTINGS });
+
+      expect(result).toMatchObject({
+        premiumWebSearch: true,
+        youtubeTranscripts: true,
+        xPosts: true,
+      });
+      expect(result.plusToolsMigration).toBeUndefined();
     });
 
     it.each(["parallel", "exa"] as const)(
@@ -1000,7 +1040,7 @@ describe("model", () => {
       false,
       [],
       {},
-      { "copilot-web-search": { disabled: false, disabledAgents: [] } },
+      { "obsidian-markdown": { disabled: false, disabledAgents: [] } },
     ])(
       "keeps absent, malformed, or default preferences empty: %p https://github.com/logancyang/obsidian-copilot/issues/3022",
       (raw) => {
@@ -1009,19 +1049,21 @@ describe("model", () => {
       }
     );
 
-    it("drops retired names, including saved miyo-search and miyo-parse opt-outs, and malformed entries while preserving sparse overrides for known skills and absent agents https://github.com/logancyang/obsidian-copilot/issues/3022 https://github.com/Brevilabs/obsidian-copilot-private/issues/736 https://github.com/Brevilabs/obsidian-copilot-private/issues/740", () => {
+    it("drops retired names, including saved miyo-search, miyo-parse and relay skill opt-outs, and malformed entries while preserving sparse overrides for known skills and absent agents https://github.com/logancyang/obsidian-copilot/issues/3022 https://github.com/Brevilabs/obsidian-copilot-private/issues/736 https://github.com/Brevilabs/obsidian-copilot-private/issues/740 https://github.com/Brevilabs/obsidian-copilot-private/issues/1191", () => {
       expect(
         sanitizeBuiltinPreferences({
+          "obsidian-markdown": { disabled: true },
+          "obsidian-bases": { disabled: false, disabledAgents: ["uninstalled-agent", 3] },
           "copilot-web-search": { disabled: true },
-          "copilot-web-fetch": { disabled: false, disabledAgents: ["uninstalled-agent", 3] },
+          "copilot-fetch-x": { disabledAgents: ["codex"] },
           "miyo-search": { disabled: true, disabledAgents: ["codex"] },
           "copilot-read-pdf": null,
           "miyo-parse": { disabledAgents: ["claude"] },
           "retired-skill": { disabled: true },
         })
       ).toEqual({
-        "copilot-web-search": { disabled: true },
-        "copilot-web-fetch": { disabledAgents: ["uninstalled-agent"] },
+        "obsidian-markdown": { disabled: true },
+        "obsidian-bases": { disabledAgents: ["uninstalled-agent"] },
       });
     });
   });

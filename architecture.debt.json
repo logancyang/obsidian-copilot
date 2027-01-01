@@ -1,6 +1,6 @@
 {
   "counts": {
-    "imports": 611,
+    "imports": 610,
     "clientAccess": 141
   },
   "imports": {
@@ -10,7 +10,6 @@
       "@/agentMode/skills"
     ],
     "apps/obsidian/src/agentMode/backends/shared/agentSystemPrompt.ts": [
-      "@/builtinSkills/builtinSkills",
       "@/excalidraw/excalidrawApi",
       "@/miyo/miyoUtils"
     ],
