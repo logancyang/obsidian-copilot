@@ -17,7 +17,7 @@ import {
 import { Button, TextButton } from "@/components/ui/button";
 import { ObsidianNativeSelect, type SelectOption } from "@/components/ui/obsidian-native-select";
 import { SearchBar } from "@/components/ui/SearchBar";
-import { SETTING_DIVIDERS_CLASS, SETTING_LIST_CLASS } from "@/components/ui/setting-section";
+import { SETTING_LIST_CLASS } from "@/components/ui/setting-section";
 import { SettingsSubPageLayout } from "@/settings/v2/components/ui/SettingsSubPageLayout";
 import { Check, ExternalLink, Search } from "lucide-react";
 import React, { useMemo, useState } from "react";
@@ -118,7 +118,7 @@ export function BrowseConnectors({
       {found.length === 0 ? (
         <NoConnectorFound query={query.trim()} />
       ) : (
-        <ul className={cn("-tw-mx-4 tw-my-0 tw-list-none tw-p-0", SETTING_DIVIDERS_CLASS)}>
+        <ul className="-tw-mx-4 tw-my-0 tw-list-none tw-p-0">
           {found.map((service) => (
             <CatalogRow key={service.id} service={service} snapshot={snapshot} {...actions} />
           ))}

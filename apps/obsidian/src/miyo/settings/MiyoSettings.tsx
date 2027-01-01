@@ -2,7 +2,6 @@ import { Button } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { SettingItem } from "@/components/ui/setting-item";
 import {
-  SETTING_DIVIDERS_CLASS,
   SETTING_LIST_CLASS,
   SettingPageHeading,
   SettingSection,
@@ -534,7 +533,6 @@ export const MiyoSettings: React.FC = () => {
 
           <div
             className={cn(
-              SETTING_DIVIDERS_CLASS,
               "[&>*]:tw-px-4",
               !capabilitiesEnabled && "tw-pointer-events-none tw-opacity-45"
             )}

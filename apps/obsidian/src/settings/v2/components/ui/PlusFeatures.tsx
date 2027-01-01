@@ -151,7 +151,7 @@ function PlusFeatureRow({ id, control, note }: PlusFeatureRowProps) {
   return (
     <div
       className={cn(
-        "tw-flex tw-border-0 tw-border-solid tw-py-4",
+        "tw-flex tw-py-2.5",
         control
           ? "tw-flex-col tw-items-start tw-justify-between tw-gap-4 sm:tw-flex-row sm:tw-items-center"
           : "tw-items-start tw-gap-3"
