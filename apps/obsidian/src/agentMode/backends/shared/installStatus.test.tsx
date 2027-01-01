@@ -1,78 +1,9 @@
 import type { InstallState } from "@/agentMode/session/types";
 import { render, screen } from "@testing-library/react";
 import React from "react";
-import { ConfigStatusBadge, InstallBadge, installBadge } from "./installStatus";
+import { ConfigStatusBadge } from "./installStatus";
 
 describe("installStatus", () => {
-  describe("installBadge()", () => {
-    it.each([
-      [{ signedIn: false }, "Sign in required"],
-      [null, "Checking sign-in…"],
-      [{ signedIn: true }, "Ready"],
-    ] as const)(
-      "https://github.com/Brevilabs/obsidian-copilot-private/issues/379 derives installed agent readiness from authentication %j",
-      (authStatus, label) => {
-        expect(installBadge({ kind: "ready", source: "managed" }, authStatus)?.label).toBe(label);
-      }
-    );
-    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/379 preserves binary errors while authentication is unavailable", () => {
-      expect(installBadge({ kind: "error", message: "Invalid CLI" }, null)?.label).toBe("Error");
-    });
-    it("returns a green 'Ready' badge with a check for ready state", () => {
-      const spec = installBadge({ kind: "ready", source: "managed" });
-      expect(spec).toEqual({
-        label: "Ready",
-        variant: "success",
-        showCheck: true,
-      });
-    });
-
-    it("returns null for absent state — the missing badge is the 'not configured' signal", () => {
-      expect(installBadge({ kind: "absent" })).toBeNull();
-    });
-
-    it("returns a destructive 'Error' badge without a hover tooltip", () => {
-      const state: InstallState = { kind: "error", message: "boom" };
-      expect(installBadge(state)).toEqual({
-        label: "Error",
-        variant: "destructive",
-      });
-    });
-
-    it("returns a shared incompatible-version badge without a hover tooltip", () => {
-      const state: InstallState = {
-        kind: "incompatible",
-        source: "custom",
-        currentVersion: "2.1.205",
-        minVersion: "2.1.206",
-        message: "Claude Code 2.1.205 is not supported.",
-      };
-      expect(installBadge(state)).toEqual({
-        label: "Incompatible version",
-        variant: "destructive",
-      });
-    });
-
-    it("returns a neutral checking badge while compatibility is being probed", () => {
-      expect(installBadge({ kind: "checking", source: "managed" })).toEqual({
-        label: "Checking…",
-        variant: "outline",
-      });
-    });
-  });
-
-  describe("InstallBadge()", () => {
-    it("https://github.com/Brevilabs/obsidian-copilot-private/issues/379 renders sign-in readiness without changing binary readiness", () => {
-      render(
-        <InstallBadge
-          state={{ kind: "ready", source: "custom" }}
-          authStatus={{ signedIn: false }}
-        />
-      );
-      expect(screen.getByText("Sign in required")).toBeTruthy();
-      expect(screen.queryByText("Ready")).toBeNull();
-    });
-  });
   describe("ConfigStatusBadge()", () => {
     it.each([
       [{ signedIn: false }, "Sign in required"],

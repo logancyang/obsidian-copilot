@@ -88,7 +88,8 @@ export interface BackendAuthUiState {
 
 export function useBackendAuthState(
   descriptor: BackendDescriptor,
-  callerProbeKey?: unknown
+  callerProbeKey?: unknown,
+  { keepSignInOnUnmount = false }: { keepSignInOnUnmount?: boolean } = {}
 ): BackendAuthUiState {
   const settings = useSettingsValue();
   // All surfaces must invalidate the same profile; installation paths may change without changing accounts.
@@ -105,7 +106,14 @@ export function useBackendAuthState(
   }, [auth]);
   // Backend replacement must stop the authentication process owned by this surface.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/379
-  React.useEffect(() => () => operationController.current?.abort(), [auth]);
+  // A settings tab unmounts whenever another tab is picked, which must not end a sign-in in the browser.
+  // https://github.com/Brevilabs/obsidian-copilot-private/issues/1200
+  React.useEffect(
+    () => () => {
+      if (!keepSignInOnUnmount) operationController.current?.abort();
+    },
+    [auth, keepSignInOnUnmount]
+  );
   const previousProbeKey = React.useRef(probeKey);
   const subscribe = React.useCallback(
     (subscriber: () => void) => (auth ? subscribeAuthState(auth, subscriber) : () => undefined),

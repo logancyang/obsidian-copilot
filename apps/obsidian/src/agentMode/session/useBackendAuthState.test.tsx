@@ -161,6 +161,33 @@ describe("useBackendAuthState", () => {
       await waitFor(() => expect(observer.result.current.status?.signedIn).toBe(false));
     });
 
+    it("keeps a sign-in going when its settings tab is left, and shows it again on return (https://github.com/Brevilabs/obsidian-copilot-private/issues/1200)", async () => {
+      const descriptor = makeDescriptor();
+      let finish!: (status: { signedIn: boolean }) => void;
+      descriptor.auth!.signIn = jest.fn(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          })
+      );
+      const useSettingsTab = () =>
+        useBackendAuthState(descriptor, undefined, { keepSignInOnUnmount: true });
+      const tab = renderHook(useSettingsTab);
+      await waitFor(() => expect(tab.result.current.status?.signedIn).toBe(false));
+      act(() => tab.result.current.signIn());
+      tab.unmount();
+
+      const reopened = renderHook(useSettingsTab);
+      expect(reopened.result.current.signingIn).toBe(true);
+      await act(async () => {
+        finish({ signedIn: true });
+      });
+      expect(reopened.result.current).toMatchObject({
+        signingIn: false,
+        status: { signedIn: true },
+      });
+    });
+
     it("https://github.com/Brevilabs/obsidian-copilot-private/issues/379 aborts the owned login when the backend changes", async () => {
       const descriptor = makeDescriptor();
       let finish!: (status: { signedIn: boolean }) => void;
