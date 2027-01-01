@@ -1,4 +1,5 @@
 import {
+  OBSIDIAN_CLI_TIMEOUT_MS,
   type ObsidianCliProcessResult,
   runObsidianCliArgs,
 } from "@/services/obsidianCli/ObsidianCliClient";
@@ -11,6 +12,12 @@ export const OBSIDIAN_CLI_TOOL_NAME = "obsidian_cli";
 // Codex cuts the middle out of any MCP output over about 40,000 UTF-8 bytes, so long listings end at a marked cut instead.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/833
 const OUTPUT_BUDGET_BYTES = 32_000;
+
+// Bounds a CLI that never answers, which would hold up every later search.
+// https://github.com/logancyang/obsidian-copilot/issues/4905
+const SEARCH_TIMEOUT_MS = 300_000;
+
+const SEARCH_COMMANDS: ReadonlySet<string> = new Set(["search", "search:context"]);
 
 export const OBSIDIAN_CLI_TOOL = Object.freeze({
   name: OBSIDIAN_CLI_TOOL_NAME,
@@ -34,6 +41,9 @@ Never reload or restart Obsidian, or reload, disable or uninstall Copilot, inclu
 
 export const OBSIDIAN_CLI_TURNED_OFF_TEXT = `${OBSIDIAN_CLI_TOOL_NAME} is not available because Obsidian's Command line interface setting (Settings → General) is off. Tell the user if the request needs the running app; don't call it again.`;
 
+const SEARCH_UNFINISHED_TEXT =
+  "No results yet: Obsidian is still reading the vault. Run the same search again to continue.";
+
 export interface ObsidianCliToolResult {
   text: string;
   isError: boolean;
@@ -42,12 +52,30 @@ export interface ObsidianCliToolResult {
 export interface ObsidianCliToolDeps {
   getVaultName: () => string;
   hostPluginId: string;
-  run: (command: string, args: string[]) => Promise<ObsidianCliProcessResult>;
+  run: (command: string, args: string[], timeoutMs?: number) => Promise<ObsidianCliProcessResult>;
 }
 
 export function createObsidianCliCall(
   deps: ObsidianCliToolDeps
 ): (input: unknown) => Promise<ObsidianCliToolResult> {
+  let lastSearch: Promise<unknown> = Promise.resolve();
+  const unfinishedSearches = new Map<string, Promise<ObsidianCliProcessResult>>();
+
+  // Obsidian reads every note for each search that starts before its note cache is full, so searches run at once multiply the wait; one at a time, the first fills the cache for the rest.
+  // Stopping the CLI leaves Obsidian reading, so a repeated search joins the one still running instead of reading the same notes beside it.
+  // https://github.com/logancyang/obsidian-copilot/issues/4905
+  function startOrJoinSearch(command: string, args: string[]): Promise<ObsidianCliProcessResult> {
+    const key = JSON.stringify(args);
+    const unfinished = unfinishedSearches.get(key);
+    if (unfinished) return unfinished;
+    const search = lastSearch
+      .then(() => deps.run(command, args, SEARCH_TIMEOUT_MS))
+      .finally(() => unfinishedSearches.delete(key));
+    unfinishedSearches.set(key, search);
+    lastSearch = search.catch(() => undefined);
+    return search;
+  }
+
   return async (input) => {
     const raw = (input as { args?: unknown } | null)?.args;
     if (!Array.isArray(raw) || raw.length === 0 || raw.some((arg) => typeof arg !== "string")) {
@@ -67,27 +95,58 @@ export function createObsidianCliCall(
 
     let result: ObsidianCliProcessResult;
     try {
-      result = await deps.run(command, [`vault=${deps.getVaultName()}`, ...args]);
+      const vaultArgs = [`vault=${deps.getVaultName()}`, ...args];
+      if (SEARCH_COMMANDS.has(command)) {
+        const finished = await resultWithinCallLimit(startOrJoinSearch(command, vaultArgs));
+        if (!finished) return { text: SEARCH_UNFINISHED_TEXT, isError: false };
+        result = finished;
+      } else {
+        result = await deps.run(command, vaultArgs);
+      }
     } catch (error) {
       return { text: `The Obsidian CLI could not run: ${err2String(error)}`, isError: true };
     }
     const output = [result.stdout.trim(), result.stderr.trim()].filter(Boolean).join("\n");
     if (result.ok) return withinBudget(output || "(no output)", false);
+    if (result.timedOut) {
+      const timedOut = `"${command}" timed out after ${Math.round(result.durationMs / 1000)}s`;
+      // Obsidian may still finish a command after its CLI is stopped, so repeating one that changes something could apply it twice.
+      // https://github.com/logancyang/obsidian-copilot/issues/4905
+      const message = SEARCH_COMMANDS.has(command)
+        ? `${timedOut}.`
+        : `${timedOut} and may still be running. Check whether it took effect before retrying.`;
+      return withinBudget(`${message}\n\n${output}`.trim(), true);
+    }
     const status = result.exitCode ?? result.signal ?? result.errorCode;
     return withinBudget(`The Obsidian CLI failed (${String(status)}). ${output}`.trim(), true);
   };
 }
 
+async function resultWithinCallLimit(
+  search: Promise<ObsidianCliProcessResult>
+): Promise<ObsidianCliProcessResult | null> {
+  let timer: number | undefined;
+  const limit = new Promise<null>((resolve) => {
+    timer = window.setTimeout(() => resolve(null), OBSIDIAN_CLI_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([search, limit]);
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 export async function runInRunningObsidian(
   command: string,
-  args: string[]
+  args: string[],
+  timeoutMs?: number
 ): Promise<ObsidianCliProcessResult> {
   const binary = resolveObsidianCliPath({
     platform: process.platform,
     resourcesPath: (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath,
     homeDir: requireNodeModule<typeof import("node:os")>("os").homedir(),
   });
-  return await runObsidianCliArgs(command, args, { binary: binary ?? undefined });
+  return await runObsidianCliArgs(command, args, { binary: binary ?? undefined, timeoutMs });
 }
 
 // Agents copy shell syntax (name="My Note"), but args reach the CLI without a shell, so the quotes would become part of the value.

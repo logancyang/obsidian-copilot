@@ -9,7 +9,7 @@ const OBSIDIAN_CLI_MACOS_FALLBACK_BINARIES = [
 
 // A search on a large vault can need more than 15 s; 45 s still kills the call before Codex's 60 s default MCP tool limit, so the agent gets this error rather than Codex's.
 // https://github.com/Brevilabs/obsidian-copilot-private/issues/1032
-const DEFAULT_OBSIDIAN_CLI_TIMEOUT_MS = 45_000;
+export const OBSIDIAN_CLI_TIMEOUT_MS = 45_000;
 
 const DEFAULT_OBSIDIAN_CLI_MAX_BUFFER_BYTES = 1_048_576;
 
@@ -25,6 +25,7 @@ export interface ObsidianCliProcessResult {
   binary: string;
   attemptedBinaries: string[];
   ok: boolean;
+  timedOut: boolean;
   stdout: string;
   stderr: string;
   exitCode: number | null;
@@ -151,10 +152,14 @@ async function executeOnce(
       (...outcome) => resolve(outcome)
     );
   });
+  // Node also kills the CLI when it prints more than maxBuffer allows, and only that kill carries this code; a kill from outside Copilot leaves child.killed false.
+  // https://github.com/logancyang/obsidian-copilot/issues/4905
+  const timedOut = child.killed && error?.code !== "ERR_CHILD_PROCESS_STDIO_MAXBUFFER";
   const outcome = {
     command,
     args,
     binary,
+    timedOut,
     attemptedBinaries: [...attemptedBinaries],
     stdout: stdout || "",
     stderr: stderr || "",
@@ -171,7 +176,7 @@ async function executeOnce(
   }
   // On macOS the CLI exits 0 when the timeout's SIGTERM stops it, so execFile reports a killed call as a success.
   // https://github.com/Brevilabs/obsidian-copilot-private/issues/1032
-  if (child.killed) {
+  if (timedOut) {
     return { ...outcome, ok: false, exitCode: null, errorCode: null, signal: "SIGTERM" };
   }
   return { ...outcome, ok: true, exitCode: 0, errorCode: null, signal: null };
@@ -186,7 +191,7 @@ export async function runObsidianCliArgs(
     throw new Error("Obsidian CLI commands are only supported in desktop Obsidian.");
   }
 
-  const timeoutMs = options.timeoutMs ?? DEFAULT_OBSIDIAN_CLI_TIMEOUT_MS;
+  const timeoutMs = options.timeoutMs ?? OBSIDIAN_CLI_TIMEOUT_MS;
   const maxBufferBytes = options.maxBufferBytes ?? DEFAULT_OBSIDIAN_CLI_MAX_BUFFER_BYTES;
   const execFile = getExecFileFunction();
   const candidateBinaries = resolveBinaryCandidates(options.binary);
