@@ -62,8 +62,8 @@ export class FullTextEngine {
     }
 
     const tokens = new Set<string>();
-    const lowered = str.toLowerCase();
-    let asciiSource = lowered;
+    const lowered = str.toLowerCase().normalize("NFC");
+    let wordSource = lowered;
 
     let tagMatches: RegExpMatchArray | null = null;
     try {
@@ -94,14 +94,16 @@ export class FullTextEngine {
           }
         }
         const escapedTag = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        asciiSource = asciiSource.replace(new RegExp(escapedTag, "gu"), " ");
+        wordSource = wordSource.replace(new RegExp(escapedTag, "gu"), " ");
       }
     }
 
-    const asciiWords = asciiSource.match(/[a-z0-9_]+/g) || [];
-    asciiWords.forEach((word) => tokens.add(word));
-
     const cjkPattern = /[\u4e00-\u9fff\u3040-\u309f\u30a0-\u30ff\uac00-\ud7af]+/g;
+    // Leave CJK runs to the existing bigrams instead of indexing each run as one word.
+    // https://github.com/logancyang/obsidian-copilot/issues/4919
+    const words = wordSource.replace(cjkPattern, " ").match(/[\p{L}\p{N}_][\p{L}\p{M}\p{N}_]*/gu);
+    words?.forEach((word) => tokens.add(word));
+
     const cjkMatches = str.match(cjkPattern) || [];
 
     for (const match of cjkMatches) {
